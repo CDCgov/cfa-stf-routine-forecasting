@@ -6,6 +6,5 @@ PACKAGE_ROOT = Path(__file__).resolve().parent
 NOWCASTAUTOGP_DIR = PACKAGE_ROOT / "nowcastautogp"
 FABLE_DIR = PACKAGE_ROOT / "fable"
 PYRENEW_HEW_DIR = PACKAGE_ROOT / "pyrenew_hew"
-UTILS_DIR = PACKAGE_ROOT / "utils"
 
 PRODUCTION_PRIORS = PYRENEW_HEW_DIR / "priors" / "prod_priors.py"

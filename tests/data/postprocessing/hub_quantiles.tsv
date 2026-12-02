@@ -1,0 +1,553 @@
+model_id	reference_date	target	horizon	target_end_date	location	horizon_timescale	resolution	disease	output_type	output_type_id	value
+reference_model	2026-09-02	inc covid hosp	-4	2026-08-29	US	days	daily	covid	quantile	0.01	0.030000000000000027
+reference_model	2026-09-02	inc covid hosp	-4	2026-08-29	US	days	daily	covid	quantile	0.025	0.07499999999999996
+reference_model	2026-09-02	inc covid hosp	-4	2026-08-29	US	days	daily	covid	quantile	0.05	0.1499999999999999
+reference_model	2026-09-02	inc covid hosp	-4	2026-08-29	US	days	daily	covid	quantile	0.1	0.30000000000000004
+reference_model	2026-09-02	inc covid hosp	-4	2026-08-29	US	days	daily	covid	quantile	0.15	0.44999999999999996
+reference_model	2026-09-02	inc covid hosp	-4	2026-08-29	US	days	daily	covid	quantile	0.2	0.6000000000000001
+reference_model	2026-09-02	inc covid hosp	-4	2026-08-29	US	days	daily	covid	quantile	0.25	0.75
+reference_model	2026-09-02	inc covid hosp	-4	2026-08-29	US	days	daily	covid	quantile	0.3	0.8999999999999999
+reference_model	2026-09-02	inc covid hosp	-4	2026-08-29	US	days	daily	covid	quantile	0.35	1
+reference_model	2026-09-02	inc covid hosp	-4	2026-08-29	US	days	daily	covid	quantile	0.4	1
+reference_model	2026-09-02	inc covid hosp	-4	2026-08-29	US	days	daily	covid	quantile	0.45	1
+reference_model	2026-09-02	inc covid hosp	-4	2026-08-29	US	days	daily	covid	quantile	0.5	1
+reference_model	2026-09-02	inc covid hosp	-4	2026-08-29	US	days	daily	covid	quantile	0.55	1
+reference_model	2026-09-02	inc covid hosp	-4	2026-08-29	US	days	daily	covid	quantile	0.6	1
+reference_model	2026-09-02	inc covid hosp	-4	2026-08-29	US	days	daily	covid	quantile	0.65	1
+reference_model	2026-09-02	inc covid hosp	-4	2026-08-29	US	days	daily	covid	quantile	0.7	1.7999999999999972
+reference_model	2026-09-02	inc covid hosp	-4	2026-08-29	US	days	daily	covid	quantile	0.75	3
+reference_model	2026-09-02	inc covid hosp	-4	2026-08-29	US	days	daily	covid	quantile	0.8	4.200000000000003
+reference_model	2026-09-02	inc covid hosp	-4	2026-08-29	US	days	daily	covid	quantile	0.85	5.399999999999999
+reference_model	2026-09-02	inc covid hosp	-4	2026-08-29	US	days	daily	covid	quantile	0.9	6.600000000000001
+reference_model	2026-09-02	inc covid hosp	-4	2026-08-29	US	days	daily	covid	quantile	0.95	7.799999999999997
+reference_model	2026-09-02	inc covid hosp	-4	2026-08-29	US	days	daily	covid	quantile	0.975	8.399999999999999
+reference_model	2026-09-02	inc covid hosp	-4	2026-08-29	US	days	daily	covid	quantile	0.99	8.759999999999998
+reference_model	2026-09-02	inc covid hosp	0	2026-09-02	US	days	daily	covid	quantile	0.01	0.030000000000000027
+reference_model	2026-09-02	inc covid hosp	0	2026-09-02	US	days	daily	covid	quantile	0.025	0.07499999999999996
+reference_model	2026-09-02	inc covid hosp	0	2026-09-02	US	days	daily	covid	quantile	0.05	0.1499999999999999
+reference_model	2026-09-02	inc covid hosp	0	2026-09-02	US	days	daily	covid	quantile	0.1	0.30000000000000004
+reference_model	2026-09-02	inc covid hosp	0	2026-09-02	US	days	daily	covid	quantile	0.15	0.44999999999999996
+reference_model	2026-09-02	inc covid hosp	0	2026-09-02	US	days	daily	covid	quantile	0.2	0.6000000000000001
+reference_model	2026-09-02	inc covid hosp	0	2026-09-02	US	days	daily	covid	quantile	0.25	0.75
+reference_model	2026-09-02	inc covid hosp	0	2026-09-02	US	days	daily	covid	quantile	0.3	0.8999999999999999
+reference_model	2026-09-02	inc covid hosp	0	2026-09-02	US	days	daily	covid	quantile	0.35	1
+reference_model	2026-09-02	inc covid hosp	0	2026-09-02	US	days	daily	covid	quantile	0.4	1
+reference_model	2026-09-02	inc covid hosp	0	2026-09-02	US	days	daily	covid	quantile	0.45	1
+reference_model	2026-09-02	inc covid hosp	0	2026-09-02	US	days	daily	covid	quantile	0.5	1
+reference_model	2026-09-02	inc covid hosp	0	2026-09-02	US	days	daily	covid	quantile	0.55	1
+reference_model	2026-09-02	inc covid hosp	0	2026-09-02	US	days	daily	covid	quantile	0.6	1
+reference_model	2026-09-02	inc covid hosp	0	2026-09-02	US	days	daily	covid	quantile	0.65	1
+reference_model	2026-09-02	inc covid hosp	0	2026-09-02	US	days	daily	covid	quantile	0.7	1.7999999999999972
+reference_model	2026-09-02	inc covid hosp	0	2026-09-02	US	days	daily	covid	quantile	0.75	3
+reference_model	2026-09-02	inc covid hosp	0	2026-09-02	US	days	daily	covid	quantile	0.8	4.200000000000003
+reference_model	2026-09-02	inc covid hosp	0	2026-09-02	US	days	daily	covid	quantile	0.85	5.399999999999999
+reference_model	2026-09-02	inc covid hosp	0	2026-09-02	US	days	daily	covid	quantile	0.9	6.600000000000001
+reference_model	2026-09-02	inc covid hosp	0	2026-09-02	US	days	daily	covid	quantile	0.95	7.799999999999997
+reference_model	2026-09-02	inc covid hosp	0	2026-09-02	US	days	daily	covid	quantile	0.975	8.399999999999999
+reference_model	2026-09-02	inc covid hosp	0	2026-09-02	US	days	daily	covid	quantile	0.99	8.759999999999998
+reference_model	2026-09-02	inc covid hosp	3	2026-09-05	US	days	daily	covid	quantile	0.01	0.030000000000000027
+reference_model	2026-09-02	inc covid hosp	3	2026-09-05	US	days	daily	covid	quantile	0.025	0.07499999999999996
+reference_model	2026-09-02	inc covid hosp	3	2026-09-05	US	days	daily	covid	quantile	0.05	0.1499999999999999
+reference_model	2026-09-02	inc covid hosp	3	2026-09-05	US	days	daily	covid	quantile	0.1	0.30000000000000004
+reference_model	2026-09-02	inc covid hosp	3	2026-09-05	US	days	daily	covid	quantile	0.15	0.44999999999999996
+reference_model	2026-09-02	inc covid hosp	3	2026-09-05	US	days	daily	covid	quantile	0.2	0.6000000000000001
+reference_model	2026-09-02	inc covid hosp	3	2026-09-05	US	days	daily	covid	quantile	0.25	0.75
+reference_model	2026-09-02	inc covid hosp	3	2026-09-05	US	days	daily	covid	quantile	0.3	0.8999999999999999
+reference_model	2026-09-02	inc covid hosp	3	2026-09-05	US	days	daily	covid	quantile	0.35	1
+reference_model	2026-09-02	inc covid hosp	3	2026-09-05	US	days	daily	covid	quantile	0.4	1
+reference_model	2026-09-02	inc covid hosp	3	2026-09-05	US	days	daily	covid	quantile	0.45	1
+reference_model	2026-09-02	inc covid hosp	3	2026-09-05	US	days	daily	covid	quantile	0.5	1
+reference_model	2026-09-02	inc covid hosp	3	2026-09-05	US	days	daily	covid	quantile	0.55	1
+reference_model	2026-09-02	inc covid hosp	3	2026-09-05	US	days	daily	covid	quantile	0.6	1
+reference_model	2026-09-02	inc covid hosp	3	2026-09-05	US	days	daily	covid	quantile	0.65	1
+reference_model	2026-09-02	inc covid hosp	3	2026-09-05	US	days	daily	covid	quantile	0.7	1.7999999999999972
+reference_model	2026-09-02	inc covid hosp	3	2026-09-05	US	days	daily	covid	quantile	0.75	3
+reference_model	2026-09-02	inc covid hosp	3	2026-09-05	US	days	daily	covid	quantile	0.8	4.200000000000003
+reference_model	2026-09-02	inc covid hosp	3	2026-09-05	US	days	daily	covid	quantile	0.85	5.399999999999999
+reference_model	2026-09-02	inc covid hosp	3	2026-09-05	US	days	daily	covid	quantile	0.9	6.600000000000001
+reference_model	2026-09-02	inc covid hosp	3	2026-09-05	US	days	daily	covid	quantile	0.95	7.799999999999997
+reference_model	2026-09-02	inc covid hosp	3	2026-09-05	US	days	daily	covid	quantile	0.975	8.399999999999999
+reference_model	2026-09-02	inc covid hosp	3	2026-09-05	US	days	daily	covid	quantile	0.99	8.759999999999998
+reference_model	2026-09-02	inc covid prop ed visits	-4	2026-08-29	US	days	daily	covid	quantile	0.01	3.000000000000003e-4
+reference_model	2026-09-02	inc covid prop ed visits	-4	2026-08-29	US	days	daily	covid	quantile	0.025	7.499999999999996e-4
+reference_model	2026-09-02	inc covid prop ed visits	-4	2026-08-29	US	days	daily	covid	quantile	0.05	0.0014999999999999992
+reference_model	2026-09-02	inc covid prop ed visits	-4	2026-08-29	US	days	daily	covid	quantile	0.1	0.0030000000000000005
+reference_model	2026-09-02	inc covid prop ed visits	-4	2026-08-29	US	days	daily	covid	quantile	0.15	0.0045
+reference_model	2026-09-02	inc covid prop ed visits	-4	2026-08-29	US	days	daily	covid	quantile	0.2	0.006000000000000001
+reference_model	2026-09-02	inc covid prop ed visits	-4	2026-08-29	US	days	daily	covid	quantile	0.25	0.0075
+reference_model	2026-09-02	inc covid prop ed visits	-4	2026-08-29	US	days	daily	covid	quantile	0.3	0.009
+reference_model	2026-09-02	inc covid prop ed visits	-4	2026-08-29	US	days	daily	covid	quantile	0.35	0.01
+reference_model	2026-09-02	inc covid prop ed visits	-4	2026-08-29	US	days	daily	covid	quantile	0.4	0.01
+reference_model	2026-09-02	inc covid prop ed visits	-4	2026-08-29	US	days	daily	covid	quantile	0.45	0.01
+reference_model	2026-09-02	inc covid prop ed visits	-4	2026-08-29	US	days	daily	covid	quantile	0.5	0.01
+reference_model	2026-09-02	inc covid prop ed visits	-4	2026-08-29	US	days	daily	covid	quantile	0.55	0.01
+reference_model	2026-09-02	inc covid prop ed visits	-4	2026-08-29	US	days	daily	covid	quantile	0.6	0.01
+reference_model	2026-09-02	inc covid prop ed visits	-4	2026-08-29	US	days	daily	covid	quantile	0.65	0.01
+reference_model	2026-09-02	inc covid prop ed visits	-4	2026-08-29	US	days	daily	covid	quantile	0.7	0.017999999999999974
+reference_model	2026-09-02	inc covid prop ed visits	-4	2026-08-29	US	days	daily	covid	quantile	0.75	0.03
+reference_model	2026-09-02	inc covid prop ed visits	-4	2026-08-29	US	days	daily	covid	quantile	0.8	0.04200000000000003
+reference_model	2026-09-02	inc covid prop ed visits	-4	2026-08-29	US	days	daily	covid	quantile	0.85	0.053999999999999986
+reference_model	2026-09-02	inc covid prop ed visits	-4	2026-08-29	US	days	daily	covid	quantile	0.9	0.06600000000000002
+reference_model	2026-09-02	inc covid prop ed visits	-4	2026-08-29	US	days	daily	covid	quantile	0.95	0.07799999999999997
+reference_model	2026-09-02	inc covid prop ed visits	-4	2026-08-29	US	days	daily	covid	quantile	0.975	0.08399999999999998
+reference_model	2026-09-02	inc covid prop ed visits	-4	2026-08-29	US	days	daily	covid	quantile	0.99	0.08759999999999998
+reference_model	2026-09-02	inc covid prop ed visits	0	2026-09-02	US	days	daily	covid	quantile	0.01	3.000000000000003e-4
+reference_model	2026-09-02	inc covid prop ed visits	0	2026-09-02	US	days	daily	covid	quantile	0.025	7.499999999999996e-4
+reference_model	2026-09-02	inc covid prop ed visits	0	2026-09-02	US	days	daily	covid	quantile	0.05	0.0014999999999999992
+reference_model	2026-09-02	inc covid prop ed visits	0	2026-09-02	US	days	daily	covid	quantile	0.1	0.0030000000000000005
+reference_model	2026-09-02	inc covid prop ed visits	0	2026-09-02	US	days	daily	covid	quantile	0.15	0.0045
+reference_model	2026-09-02	inc covid prop ed visits	0	2026-09-02	US	days	daily	covid	quantile	0.2	0.006000000000000001
+reference_model	2026-09-02	inc covid prop ed visits	0	2026-09-02	US	days	daily	covid	quantile	0.25	0.0075
+reference_model	2026-09-02	inc covid prop ed visits	0	2026-09-02	US	days	daily	covid	quantile	0.3	0.009
+reference_model	2026-09-02	inc covid prop ed visits	0	2026-09-02	US	days	daily	covid	quantile	0.35	0.01
+reference_model	2026-09-02	inc covid prop ed visits	0	2026-09-02	US	days	daily	covid	quantile	0.4	0.01
+reference_model	2026-09-02	inc covid prop ed visits	0	2026-09-02	US	days	daily	covid	quantile	0.45	0.01
+reference_model	2026-09-02	inc covid prop ed visits	0	2026-09-02	US	days	daily	covid	quantile	0.5	0.01
+reference_model	2026-09-02	inc covid prop ed visits	0	2026-09-02	US	days	daily	covid	quantile	0.55	0.01
+reference_model	2026-09-02	inc covid prop ed visits	0	2026-09-02	US	days	daily	covid	quantile	0.6	0.01
+reference_model	2026-09-02	inc covid prop ed visits	0	2026-09-02	US	days	daily	covid	quantile	0.65	0.01
+reference_model	2026-09-02	inc covid prop ed visits	0	2026-09-02	US	days	daily	covid	quantile	0.7	0.017999999999999974
+reference_model	2026-09-02	inc covid prop ed visits	0	2026-09-02	US	days	daily	covid	quantile	0.75	0.03
+reference_model	2026-09-02	inc covid prop ed visits	0	2026-09-02	US	days	daily	covid	quantile	0.8	0.04200000000000003
+reference_model	2026-09-02	inc covid prop ed visits	0	2026-09-02	US	days	daily	covid	quantile	0.85	0.053999999999999986
+reference_model	2026-09-02	inc covid prop ed visits	0	2026-09-02	US	days	daily	covid	quantile	0.9	0.06600000000000002
+reference_model	2026-09-02	inc covid prop ed visits	0	2026-09-02	US	days	daily	covid	quantile	0.95	0.07799999999999997
+reference_model	2026-09-02	inc covid prop ed visits	0	2026-09-02	US	days	daily	covid	quantile	0.975	0.08399999999999998
+reference_model	2026-09-02	inc covid prop ed visits	0	2026-09-02	US	days	daily	covid	quantile	0.99	0.08759999999999998
+reference_model	2026-09-02	inc covid prop ed visits	3	2026-09-05	US	days	daily	covid	quantile	0.01	3.000000000000003e-4
+reference_model	2026-09-02	inc covid prop ed visits	3	2026-09-05	US	days	daily	covid	quantile	0.025	7.499999999999996e-4
+reference_model	2026-09-02	inc covid prop ed visits	3	2026-09-05	US	days	daily	covid	quantile	0.05	0.0014999999999999992
+reference_model	2026-09-02	inc covid prop ed visits	3	2026-09-05	US	days	daily	covid	quantile	0.1	0.0030000000000000005
+reference_model	2026-09-02	inc covid prop ed visits	3	2026-09-05	US	days	daily	covid	quantile	0.15	0.0045
+reference_model	2026-09-02	inc covid prop ed visits	3	2026-09-05	US	days	daily	covid	quantile	0.2	0.006000000000000001
+reference_model	2026-09-02	inc covid prop ed visits	3	2026-09-05	US	days	daily	covid	quantile	0.25	0.0075
+reference_model	2026-09-02	inc covid prop ed visits	3	2026-09-05	US	days	daily	covid	quantile	0.3	0.009
+reference_model	2026-09-02	inc covid prop ed visits	3	2026-09-05	US	days	daily	covid	quantile	0.35	0.01
+reference_model	2026-09-02	inc covid prop ed visits	3	2026-09-05	US	days	daily	covid	quantile	0.4	0.01
+reference_model	2026-09-02	inc covid prop ed visits	3	2026-09-05	US	days	daily	covid	quantile	0.45	0.01
+reference_model	2026-09-02	inc covid prop ed visits	3	2026-09-05	US	days	daily	covid	quantile	0.5	0.01
+reference_model	2026-09-02	inc covid prop ed visits	3	2026-09-05	US	days	daily	covid	quantile	0.55	0.01
+reference_model	2026-09-02	inc covid prop ed visits	3	2026-09-05	US	days	daily	covid	quantile	0.6	0.01
+reference_model	2026-09-02	inc covid prop ed visits	3	2026-09-05	US	days	daily	covid	quantile	0.65	0.01
+reference_model	2026-09-02	inc covid prop ed visits	3	2026-09-05	US	days	daily	covid	quantile	0.7	0.017999999999999974
+reference_model	2026-09-02	inc covid prop ed visits	3	2026-09-05	US	days	daily	covid	quantile	0.75	0.03
+reference_model	2026-09-02	inc covid prop ed visits	3	2026-09-05	US	days	daily	covid	quantile	0.8	0.04200000000000003
+reference_model	2026-09-02	inc covid prop ed visits	3	2026-09-05	US	days	daily	covid	quantile	0.85	0.053999999999999986
+reference_model	2026-09-02	inc covid prop ed visits	3	2026-09-05	US	days	daily	covid	quantile	0.9	0.06600000000000002
+reference_model	2026-09-02	inc covid prop ed visits	3	2026-09-05	US	days	daily	covid	quantile	0.95	0.07799999999999997
+reference_model	2026-09-02	inc covid prop ed visits	3	2026-09-05	US	days	daily	covid	quantile	0.975	0.08399999999999998
+reference_model	2026-09-02	inc covid prop ed visits	3	2026-09-05	US	days	daily	covid	quantile	0.99	0.08759999999999998
+reference_model	2026-09-02	inc flu ed visits	-4	2026-08-29	US	days	daily	flu	quantile	0.01	0.030000000000000027
+reference_model	2026-09-02	inc flu ed visits	-4	2026-08-29	US	days	daily	flu	quantile	0.025	0.07499999999999996
+reference_model	2026-09-02	inc flu ed visits	-4	2026-08-29	US	days	daily	flu	quantile	0.05	0.1499999999999999
+reference_model	2026-09-02	inc flu ed visits	-4	2026-08-29	US	days	daily	flu	quantile	0.1	0.30000000000000004
+reference_model	2026-09-02	inc flu ed visits	-4	2026-08-29	US	days	daily	flu	quantile	0.15	0.44999999999999996
+reference_model	2026-09-02	inc flu ed visits	-4	2026-08-29	US	days	daily	flu	quantile	0.2	0.6000000000000001
+reference_model	2026-09-02	inc flu ed visits	-4	2026-08-29	US	days	daily	flu	quantile	0.25	0.75
+reference_model	2026-09-02	inc flu ed visits	-4	2026-08-29	US	days	daily	flu	quantile	0.3	0.8999999999999999
+reference_model	2026-09-02	inc flu ed visits	-4	2026-08-29	US	days	daily	flu	quantile	0.35	1
+reference_model	2026-09-02	inc flu ed visits	-4	2026-08-29	US	days	daily	flu	quantile	0.4	1
+reference_model	2026-09-02	inc flu ed visits	-4	2026-08-29	US	days	daily	flu	quantile	0.45	1
+reference_model	2026-09-02	inc flu ed visits	-4	2026-08-29	US	days	daily	flu	quantile	0.5	1
+reference_model	2026-09-02	inc flu ed visits	-4	2026-08-29	US	days	daily	flu	quantile	0.55	1
+reference_model	2026-09-02	inc flu ed visits	-4	2026-08-29	US	days	daily	flu	quantile	0.6	1
+reference_model	2026-09-02	inc flu ed visits	-4	2026-08-29	US	days	daily	flu	quantile	0.65	1
+reference_model	2026-09-02	inc flu ed visits	-4	2026-08-29	US	days	daily	flu	quantile	0.7	1.7999999999999972
+reference_model	2026-09-02	inc flu ed visits	-4	2026-08-29	US	days	daily	flu	quantile	0.75	3
+reference_model	2026-09-02	inc flu ed visits	-4	2026-08-29	US	days	daily	flu	quantile	0.8	4.200000000000003
+reference_model	2026-09-02	inc flu ed visits	-4	2026-08-29	US	days	daily	flu	quantile	0.85	5.399999999999999
+reference_model	2026-09-02	inc flu ed visits	-4	2026-08-29	US	days	daily	flu	quantile	0.9	6.600000000000001
+reference_model	2026-09-02	inc flu ed visits	-4	2026-08-29	US	days	daily	flu	quantile	0.95	7.799999999999997
+reference_model	2026-09-02	inc flu ed visits	-4	2026-08-29	US	days	daily	flu	quantile	0.975	8.399999999999999
+reference_model	2026-09-02	inc flu ed visits	-4	2026-08-29	US	days	daily	flu	quantile	0.99	8.759999999999998
+reference_model	2026-09-02	inc flu ed visits	0	2026-09-02	US	days	daily	flu	quantile	0.01	0.030000000000000027
+reference_model	2026-09-02	inc flu ed visits	0	2026-09-02	US	days	daily	flu	quantile	0.025	0.07499999999999996
+reference_model	2026-09-02	inc flu ed visits	0	2026-09-02	US	days	daily	flu	quantile	0.05	0.1499999999999999
+reference_model	2026-09-02	inc flu ed visits	0	2026-09-02	US	days	daily	flu	quantile	0.1	0.30000000000000004
+reference_model	2026-09-02	inc flu ed visits	0	2026-09-02	US	days	daily	flu	quantile	0.15	0.44999999999999996
+reference_model	2026-09-02	inc flu ed visits	0	2026-09-02	US	days	daily	flu	quantile	0.2	0.6000000000000001
+reference_model	2026-09-02	inc flu ed visits	0	2026-09-02	US	days	daily	flu	quantile	0.25	0.75
+reference_model	2026-09-02	inc flu ed visits	0	2026-09-02	US	days	daily	flu	quantile	0.3	0.8999999999999999
+reference_model	2026-09-02	inc flu ed visits	0	2026-09-02	US	days	daily	flu	quantile	0.35	1
+reference_model	2026-09-02	inc flu ed visits	0	2026-09-02	US	days	daily	flu	quantile	0.4	1
+reference_model	2026-09-02	inc flu ed visits	0	2026-09-02	US	days	daily	flu	quantile	0.45	1
+reference_model	2026-09-02	inc flu ed visits	0	2026-09-02	US	days	daily	flu	quantile	0.5	1
+reference_model	2026-09-02	inc flu ed visits	0	2026-09-02	US	days	daily	flu	quantile	0.55	1
+reference_model	2026-09-02	inc flu ed visits	0	2026-09-02	US	days	daily	flu	quantile	0.6	1
+reference_model	2026-09-02	inc flu ed visits	0	2026-09-02	US	days	daily	flu	quantile	0.65	1
+reference_model	2026-09-02	inc flu ed visits	0	2026-09-02	US	days	daily	flu	quantile	0.7	1.7999999999999972
+reference_model	2026-09-02	inc flu ed visits	0	2026-09-02	US	days	daily	flu	quantile	0.75	3
+reference_model	2026-09-02	inc flu ed visits	0	2026-09-02	US	days	daily	flu	quantile	0.8	4.200000000000003
+reference_model	2026-09-02	inc flu ed visits	0	2026-09-02	US	days	daily	flu	quantile	0.85	5.399999999999999
+reference_model	2026-09-02	inc flu ed visits	0	2026-09-02	US	days	daily	flu	quantile	0.9	6.600000000000001
+reference_model	2026-09-02	inc flu ed visits	0	2026-09-02	US	days	daily	flu	quantile	0.95	7.799999999999997
+reference_model	2026-09-02	inc flu ed visits	0	2026-09-02	US	days	daily	flu	quantile	0.975	8.399999999999999
+reference_model	2026-09-02	inc flu ed visits	0	2026-09-02	US	days	daily	flu	quantile	0.99	8.759999999999998
+reference_model	2026-09-02	inc flu ed visits	3	2026-09-05	US	days	daily	flu	quantile	0.01	0.030000000000000027
+reference_model	2026-09-02	inc flu ed visits	3	2026-09-05	US	days	daily	flu	quantile	0.025	0.07499999999999996
+reference_model	2026-09-02	inc flu ed visits	3	2026-09-05	US	days	daily	flu	quantile	0.05	0.1499999999999999
+reference_model	2026-09-02	inc flu ed visits	3	2026-09-05	US	days	daily	flu	quantile	0.1	0.30000000000000004
+reference_model	2026-09-02	inc flu ed visits	3	2026-09-05	US	days	daily	flu	quantile	0.15	0.44999999999999996
+reference_model	2026-09-02	inc flu ed visits	3	2026-09-05	US	days	daily	flu	quantile	0.2	0.6000000000000001
+reference_model	2026-09-02	inc flu ed visits	3	2026-09-05	US	days	daily	flu	quantile	0.25	0.75
+reference_model	2026-09-02	inc flu ed visits	3	2026-09-05	US	days	daily	flu	quantile	0.3	0.8999999999999999
+reference_model	2026-09-02	inc flu ed visits	3	2026-09-05	US	days	daily	flu	quantile	0.35	1
+reference_model	2026-09-02	inc flu ed visits	3	2026-09-05	US	days	daily	flu	quantile	0.4	1
+reference_model	2026-09-02	inc flu ed visits	3	2026-09-05	US	days	daily	flu	quantile	0.45	1
+reference_model	2026-09-02	inc flu ed visits	3	2026-09-05	US	days	daily	flu	quantile	0.5	1
+reference_model	2026-09-02	inc flu ed visits	3	2026-09-05	US	days	daily	flu	quantile	0.55	1
+reference_model	2026-09-02	inc flu ed visits	3	2026-09-05	US	days	daily	flu	quantile	0.6	1
+reference_model	2026-09-02	inc flu ed visits	3	2026-09-05	US	days	daily	flu	quantile	0.65	1
+reference_model	2026-09-02	inc flu ed visits	3	2026-09-05	US	days	daily	flu	quantile	0.7	1.7999999999999972
+reference_model	2026-09-02	inc flu ed visits	3	2026-09-05	US	days	daily	flu	quantile	0.75	3
+reference_model	2026-09-02	inc flu ed visits	3	2026-09-05	US	days	daily	flu	quantile	0.8	4.200000000000003
+reference_model	2026-09-02	inc flu ed visits	3	2026-09-05	US	days	daily	flu	quantile	0.85	5.399999999999999
+reference_model	2026-09-02	inc flu ed visits	3	2026-09-05	US	days	daily	flu	quantile	0.9	6.600000000000001
+reference_model	2026-09-02	inc flu ed visits	3	2026-09-05	US	days	daily	flu	quantile	0.95	7.799999999999997
+reference_model	2026-09-02	inc flu ed visits	3	2026-09-05	US	days	daily	flu	quantile	0.975	8.399999999999999
+reference_model	2026-09-02	inc flu ed visits	3	2026-09-05	US	days	daily	flu	quantile	0.99	8.759999999999998
+reference_model	2026-09-02	inc other ed visits	-4	2026-08-29	US	days	daily	rsv	quantile	0.01	0.030000000000000027
+reference_model	2026-09-02	inc other ed visits	-4	2026-08-29	US	days	daily	rsv	quantile	0.025	0.07499999999999996
+reference_model	2026-09-02	inc other ed visits	-4	2026-08-29	US	days	daily	rsv	quantile	0.05	0.1499999999999999
+reference_model	2026-09-02	inc other ed visits	-4	2026-08-29	US	days	daily	rsv	quantile	0.1	0.30000000000000004
+reference_model	2026-09-02	inc other ed visits	-4	2026-08-29	US	days	daily	rsv	quantile	0.15	0.44999999999999996
+reference_model	2026-09-02	inc other ed visits	-4	2026-08-29	US	days	daily	rsv	quantile	0.2	0.6000000000000001
+reference_model	2026-09-02	inc other ed visits	-4	2026-08-29	US	days	daily	rsv	quantile	0.25	0.75
+reference_model	2026-09-02	inc other ed visits	-4	2026-08-29	US	days	daily	rsv	quantile	0.3	0.8999999999999999
+reference_model	2026-09-02	inc other ed visits	-4	2026-08-29	US	days	daily	rsv	quantile	0.35	1
+reference_model	2026-09-02	inc other ed visits	-4	2026-08-29	US	days	daily	rsv	quantile	0.4	1
+reference_model	2026-09-02	inc other ed visits	-4	2026-08-29	US	days	daily	rsv	quantile	0.45	1
+reference_model	2026-09-02	inc other ed visits	-4	2026-08-29	US	days	daily	rsv	quantile	0.5	1
+reference_model	2026-09-02	inc other ed visits	-4	2026-08-29	US	days	daily	rsv	quantile	0.55	1
+reference_model	2026-09-02	inc other ed visits	-4	2026-08-29	US	days	daily	rsv	quantile	0.6	1
+reference_model	2026-09-02	inc other ed visits	-4	2026-08-29	US	days	daily	rsv	quantile	0.65	1
+reference_model	2026-09-02	inc other ed visits	-4	2026-08-29	US	days	daily	rsv	quantile	0.7	1.7999999999999972
+reference_model	2026-09-02	inc other ed visits	-4	2026-08-29	US	days	daily	rsv	quantile	0.75	3
+reference_model	2026-09-02	inc other ed visits	-4	2026-08-29	US	days	daily	rsv	quantile	0.8	4.200000000000003
+reference_model	2026-09-02	inc other ed visits	-4	2026-08-29	US	days	daily	rsv	quantile	0.85	5.399999999999999
+reference_model	2026-09-02	inc other ed visits	-4	2026-08-29	US	days	daily	rsv	quantile	0.9	6.600000000000001
+reference_model	2026-09-02	inc other ed visits	-4	2026-08-29	US	days	daily	rsv	quantile	0.95	7.799999999999997
+reference_model	2026-09-02	inc other ed visits	-4	2026-08-29	US	days	daily	rsv	quantile	0.975	8.399999999999999
+reference_model	2026-09-02	inc other ed visits	-4	2026-08-29	US	days	daily	rsv	quantile	0.99	8.759999999999998
+reference_model	2026-09-02	inc other ed visits	0	2026-09-02	US	days	daily	rsv	quantile	0.01	0.030000000000000027
+reference_model	2026-09-02	inc other ed visits	0	2026-09-02	US	days	daily	rsv	quantile	0.025	0.07499999999999996
+reference_model	2026-09-02	inc other ed visits	0	2026-09-02	US	days	daily	rsv	quantile	0.05	0.1499999999999999
+reference_model	2026-09-02	inc other ed visits	0	2026-09-02	US	days	daily	rsv	quantile	0.1	0.30000000000000004
+reference_model	2026-09-02	inc other ed visits	0	2026-09-02	US	days	daily	rsv	quantile	0.15	0.44999999999999996
+reference_model	2026-09-02	inc other ed visits	0	2026-09-02	US	days	daily	rsv	quantile	0.2	0.6000000000000001
+reference_model	2026-09-02	inc other ed visits	0	2026-09-02	US	days	daily	rsv	quantile	0.25	0.75
+reference_model	2026-09-02	inc other ed visits	0	2026-09-02	US	days	daily	rsv	quantile	0.3	0.8999999999999999
+reference_model	2026-09-02	inc other ed visits	0	2026-09-02	US	days	daily	rsv	quantile	0.35	1
+reference_model	2026-09-02	inc other ed visits	0	2026-09-02	US	days	daily	rsv	quantile	0.4	1
+reference_model	2026-09-02	inc other ed visits	0	2026-09-02	US	days	daily	rsv	quantile	0.45	1
+reference_model	2026-09-02	inc other ed visits	0	2026-09-02	US	days	daily	rsv	quantile	0.5	1
+reference_model	2026-09-02	inc other ed visits	0	2026-09-02	US	days	daily	rsv	quantile	0.55	1
+reference_model	2026-09-02	inc other ed visits	0	2026-09-02	US	days	daily	rsv	quantile	0.6	1
+reference_model	2026-09-02	inc other ed visits	0	2026-09-02	US	days	daily	rsv	quantile	0.65	1
+reference_model	2026-09-02	inc other ed visits	0	2026-09-02	US	days	daily	rsv	quantile	0.7	1.7999999999999972
+reference_model	2026-09-02	inc other ed visits	0	2026-09-02	US	days	daily	rsv	quantile	0.75	3
+reference_model	2026-09-02	inc other ed visits	0	2026-09-02	US	days	daily	rsv	quantile	0.8	4.200000000000003
+reference_model	2026-09-02	inc other ed visits	0	2026-09-02	US	days	daily	rsv	quantile	0.85	5.399999999999999
+reference_model	2026-09-02	inc other ed visits	0	2026-09-02	US	days	daily	rsv	quantile	0.9	6.600000000000001
+reference_model	2026-09-02	inc other ed visits	0	2026-09-02	US	days	daily	rsv	quantile	0.95	7.799999999999997
+reference_model	2026-09-02	inc other ed visits	0	2026-09-02	US	days	daily	rsv	quantile	0.975	8.399999999999999
+reference_model	2026-09-02	inc other ed visits	0	2026-09-02	US	days	daily	rsv	quantile	0.99	8.759999999999998
+reference_model	2026-09-02	inc other ed visits	3	2026-09-05	US	days	daily	rsv	quantile	0.01	0.030000000000000027
+reference_model	2026-09-02	inc other ed visits	3	2026-09-05	US	days	daily	rsv	quantile	0.025	0.07499999999999996
+reference_model	2026-09-02	inc other ed visits	3	2026-09-05	US	days	daily	rsv	quantile	0.05	0.1499999999999999
+reference_model	2026-09-02	inc other ed visits	3	2026-09-05	US	days	daily	rsv	quantile	0.1	0.30000000000000004
+reference_model	2026-09-02	inc other ed visits	3	2026-09-05	US	days	daily	rsv	quantile	0.15	0.44999999999999996
+reference_model	2026-09-02	inc other ed visits	3	2026-09-05	US	days	daily	rsv	quantile	0.2	0.6000000000000001
+reference_model	2026-09-02	inc other ed visits	3	2026-09-05	US	days	daily	rsv	quantile	0.25	0.75
+reference_model	2026-09-02	inc other ed visits	3	2026-09-05	US	days	daily	rsv	quantile	0.3	0.8999999999999999
+reference_model	2026-09-02	inc other ed visits	3	2026-09-05	US	days	daily	rsv	quantile	0.35	1
+reference_model	2026-09-02	inc other ed visits	3	2026-09-05	US	days	daily	rsv	quantile	0.4	1
+reference_model	2026-09-02	inc other ed visits	3	2026-09-05	US	days	daily	rsv	quantile	0.45	1
+reference_model	2026-09-02	inc other ed visits	3	2026-09-05	US	days	daily	rsv	quantile	0.5	1
+reference_model	2026-09-02	inc other ed visits	3	2026-09-05	US	days	daily	rsv	quantile	0.55	1
+reference_model	2026-09-02	inc other ed visits	3	2026-09-05	US	days	daily	rsv	quantile	0.6	1
+reference_model	2026-09-02	inc other ed visits	3	2026-09-05	US	days	daily	rsv	quantile	0.65	1
+reference_model	2026-09-02	inc other ed visits	3	2026-09-05	US	days	daily	rsv	quantile	0.7	1.7999999999999972
+reference_model	2026-09-02	inc other ed visits	3	2026-09-05	US	days	daily	rsv	quantile	0.75	3
+reference_model	2026-09-02	inc other ed visits	3	2026-09-05	US	days	daily	rsv	quantile	0.8	4.200000000000003
+reference_model	2026-09-02	inc other ed visits	3	2026-09-05	US	days	daily	rsv	quantile	0.85	5.399999999999999
+reference_model	2026-09-02	inc other ed visits	3	2026-09-05	US	days	daily	rsv	quantile	0.9	6.600000000000001
+reference_model	2026-09-02	inc other ed visits	3	2026-09-05	US	days	daily	rsv	quantile	0.95	7.799999999999997
+reference_model	2026-09-02	inc other ed visits	3	2026-09-05	US	days	daily	rsv	quantile	0.975	8.399999999999999
+reference_model	2026-09-02	inc other ed visits	3	2026-09-05	US	days	daily	rsv	quantile	0.99	8.759999999999998
+reference_model	2026-09-02	wk inc covid hosp	-4	2026-08-29	US	days	epiweekly	covid	quantile	0.01	0.030000000000000027
+reference_model	2026-09-02	wk inc covid hosp	-4	2026-08-29	US	days	epiweekly	covid	quantile	0.025	0.07499999999999996
+reference_model	2026-09-02	wk inc covid hosp	-4	2026-08-29	US	days	epiweekly	covid	quantile	0.05	0.1499999999999999
+reference_model	2026-09-02	wk inc covid hosp	-4	2026-08-29	US	days	epiweekly	covid	quantile	0.1	0.30000000000000004
+reference_model	2026-09-02	wk inc covid hosp	-4	2026-08-29	US	days	epiweekly	covid	quantile	0.15	0.44999999999999996
+reference_model	2026-09-02	wk inc covid hosp	-4	2026-08-29	US	days	epiweekly	covid	quantile	0.2	0.6000000000000001
+reference_model	2026-09-02	wk inc covid hosp	-4	2026-08-29	US	days	epiweekly	covid	quantile	0.25	0.75
+reference_model	2026-09-02	wk inc covid hosp	-4	2026-08-29	US	days	epiweekly	covid	quantile	0.3	0.8999999999999999
+reference_model	2026-09-02	wk inc covid hosp	-4	2026-08-29	US	days	epiweekly	covid	quantile	0.35	1
+reference_model	2026-09-02	wk inc covid hosp	-4	2026-08-29	US	days	epiweekly	covid	quantile	0.4	1
+reference_model	2026-09-02	wk inc covid hosp	-4	2026-08-29	US	days	epiweekly	covid	quantile	0.45	1
+reference_model	2026-09-02	wk inc covid hosp	-4	2026-08-29	US	days	epiweekly	covid	quantile	0.5	1
+reference_model	2026-09-02	wk inc covid hosp	-4	2026-08-29	US	days	epiweekly	covid	quantile	0.55	1
+reference_model	2026-09-02	wk inc covid hosp	-4	2026-08-29	US	days	epiweekly	covid	quantile	0.6	1
+reference_model	2026-09-02	wk inc covid hosp	-4	2026-08-29	US	days	epiweekly	covid	quantile	0.65	1
+reference_model	2026-09-02	wk inc covid hosp	-4	2026-08-29	US	days	epiweekly	covid	quantile	0.7	1.7999999999999972
+reference_model	2026-09-02	wk inc covid hosp	-4	2026-08-29	US	days	epiweekly	covid	quantile	0.75	3
+reference_model	2026-09-02	wk inc covid hosp	-4	2026-08-29	US	days	epiweekly	covid	quantile	0.8	4.200000000000003
+reference_model	2026-09-02	wk inc covid hosp	-4	2026-08-29	US	days	epiweekly	covid	quantile	0.85	5.399999999999999
+reference_model	2026-09-02	wk inc covid hosp	-4	2026-08-29	US	days	epiweekly	covid	quantile	0.9	6.600000000000001
+reference_model	2026-09-02	wk inc covid hosp	-4	2026-08-29	US	days	epiweekly	covid	quantile	0.95	7.799999999999997
+reference_model	2026-09-02	wk inc covid hosp	-4	2026-08-29	US	days	epiweekly	covid	quantile	0.975	8.399999999999999
+reference_model	2026-09-02	wk inc covid hosp	-4	2026-08-29	US	days	epiweekly	covid	quantile	0.99	8.759999999999998
+reference_model	2026-09-02	wk inc covid hosp	0	2026-09-02	US	days	epiweekly	covid	quantile	0.01	0.030000000000000027
+reference_model	2026-09-02	wk inc covid hosp	0	2026-09-02	US	days	epiweekly	covid	quantile	0.025	0.07499999999999996
+reference_model	2026-09-02	wk inc covid hosp	0	2026-09-02	US	days	epiweekly	covid	quantile	0.05	0.1499999999999999
+reference_model	2026-09-02	wk inc covid hosp	0	2026-09-02	US	days	epiweekly	covid	quantile	0.1	0.30000000000000004
+reference_model	2026-09-02	wk inc covid hosp	0	2026-09-02	US	days	epiweekly	covid	quantile	0.15	0.44999999999999996
+reference_model	2026-09-02	wk inc covid hosp	0	2026-09-02	US	days	epiweekly	covid	quantile	0.2	0.6000000000000001
+reference_model	2026-09-02	wk inc covid hosp	0	2026-09-02	US	days	epiweekly	covid	quantile	0.25	0.75
+reference_model	2026-09-02	wk inc covid hosp	0	2026-09-02	US	days	epiweekly	covid	quantile	0.3	0.8999999999999999
+reference_model	2026-09-02	wk inc covid hosp	0	2026-09-02	US	days	epiweekly	covid	quantile	0.35	1
+reference_model	2026-09-02	wk inc covid hosp	0	2026-09-02	US	days	epiweekly	covid	quantile	0.4	1
+reference_model	2026-09-02	wk inc covid hosp	0	2026-09-02	US	days	epiweekly	covid	quantile	0.45	1
+reference_model	2026-09-02	wk inc covid hosp	0	2026-09-02	US	days	epiweekly	covid	quantile	0.5	1
+reference_model	2026-09-02	wk inc covid hosp	0	2026-09-02	US	days	epiweekly	covid	quantile	0.55	1
+reference_model	2026-09-02	wk inc covid hosp	0	2026-09-02	US	days	epiweekly	covid	quantile	0.6	1
+reference_model	2026-09-02	wk inc covid hosp	0	2026-09-02	US	days	epiweekly	covid	quantile	0.65	1
+reference_model	2026-09-02	wk inc covid hosp	0	2026-09-02	US	days	epiweekly	covid	quantile	0.7	1.7999999999999972
+reference_model	2026-09-02	wk inc covid hosp	0	2026-09-02	US	days	epiweekly	covid	quantile	0.75	3
+reference_model	2026-09-02	wk inc covid hosp	0	2026-09-02	US	days	epiweekly	covid	quantile	0.8	4.200000000000003
+reference_model	2026-09-02	wk inc covid hosp	0	2026-09-02	US	days	epiweekly	covid	quantile	0.85	5.399999999999999
+reference_model	2026-09-02	wk inc covid hosp	0	2026-09-02	US	days	epiweekly	covid	quantile	0.9	6.600000000000001
+reference_model	2026-09-02	wk inc covid hosp	0	2026-09-02	US	days	epiweekly	covid	quantile	0.95	7.799999999999997
+reference_model	2026-09-02	wk inc covid hosp	0	2026-09-02	US	days	epiweekly	covid	quantile	0.975	8.399999999999999
+reference_model	2026-09-02	wk inc covid hosp	0	2026-09-02	US	days	epiweekly	covid	quantile	0.99	8.759999999999998
+reference_model	2026-09-02	wk inc covid hosp	3	2026-09-05	US	days	epiweekly	covid	quantile	0.01	0.030000000000000027
+reference_model	2026-09-02	wk inc covid hosp	3	2026-09-05	US	days	epiweekly	covid	quantile	0.025	0.07499999999999996
+reference_model	2026-09-02	wk inc covid hosp	3	2026-09-05	US	days	epiweekly	covid	quantile	0.05	0.1499999999999999
+reference_model	2026-09-02	wk inc covid hosp	3	2026-09-05	US	days	epiweekly	covid	quantile	0.1	0.30000000000000004
+reference_model	2026-09-02	wk inc covid hosp	3	2026-09-05	US	days	epiweekly	covid	quantile	0.15	0.44999999999999996
+reference_model	2026-09-02	wk inc covid hosp	3	2026-09-05	US	days	epiweekly	covid	quantile	0.2	0.6000000000000001
+reference_model	2026-09-02	wk inc covid hosp	3	2026-09-05	US	days	epiweekly	covid	quantile	0.25	0.75
+reference_model	2026-09-02	wk inc covid hosp	3	2026-09-05	US	days	epiweekly	covid	quantile	0.3	0.8999999999999999
+reference_model	2026-09-02	wk inc covid hosp	3	2026-09-05	US	days	epiweekly	covid	quantile	0.35	1
+reference_model	2026-09-02	wk inc covid hosp	3	2026-09-05	US	days	epiweekly	covid	quantile	0.4	1
+reference_model	2026-09-02	wk inc covid hosp	3	2026-09-05	US	days	epiweekly	covid	quantile	0.45	1
+reference_model	2026-09-02	wk inc covid hosp	3	2026-09-05	US	days	epiweekly	covid	quantile	0.5	1
+reference_model	2026-09-02	wk inc covid hosp	3	2026-09-05	US	days	epiweekly	covid	quantile	0.55	1
+reference_model	2026-09-02	wk inc covid hosp	3	2026-09-05	US	days	epiweekly	covid	quantile	0.6	1
+reference_model	2026-09-02	wk inc covid hosp	3	2026-09-05	US	days	epiweekly	covid	quantile	0.65	1
+reference_model	2026-09-02	wk inc covid hosp	3	2026-09-05	US	days	epiweekly	covid	quantile	0.7	1.7999999999999972
+reference_model	2026-09-02	wk inc covid hosp	3	2026-09-05	US	days	epiweekly	covid	quantile	0.75	3
+reference_model	2026-09-02	wk inc covid hosp	3	2026-09-05	US	days	epiweekly	covid	quantile	0.8	4.200000000000003
+reference_model	2026-09-02	wk inc covid hosp	3	2026-09-05	US	days	epiweekly	covid	quantile	0.85	5.399999999999999
+reference_model	2026-09-02	wk inc covid hosp	3	2026-09-05	US	days	epiweekly	covid	quantile	0.9	6.600000000000001
+reference_model	2026-09-02	wk inc covid hosp	3	2026-09-05	US	days	epiweekly	covid	quantile	0.95	7.799999999999997
+reference_model	2026-09-02	wk inc covid hosp	3	2026-09-05	US	days	epiweekly	covid	quantile	0.975	8.399999999999999
+reference_model	2026-09-02	wk inc covid hosp	3	2026-09-05	US	days	epiweekly	covid	quantile	0.99	8.759999999999998
+reference_model	2026-09-02	wk inc covid prop ed visits	-4	2026-08-29	US	days	epiweekly	covid	quantile	0.01	3.000000000000003e-4
+reference_model	2026-09-02	wk inc covid prop ed visits	-4	2026-08-29	US	days	epiweekly	covid	quantile	0.025	7.499999999999996e-4
+reference_model	2026-09-02	wk inc covid prop ed visits	-4	2026-08-29	US	days	epiweekly	covid	quantile	0.05	0.0014999999999999992
+reference_model	2026-09-02	wk inc covid prop ed visits	-4	2026-08-29	US	days	epiweekly	covid	quantile	0.1	0.0030000000000000005
+reference_model	2026-09-02	wk inc covid prop ed visits	-4	2026-08-29	US	days	epiweekly	covid	quantile	0.15	0.0045
+reference_model	2026-09-02	wk inc covid prop ed visits	-4	2026-08-29	US	days	epiweekly	covid	quantile	0.2	0.006000000000000001
+reference_model	2026-09-02	wk inc covid prop ed visits	-4	2026-08-29	US	days	epiweekly	covid	quantile	0.25	0.0075
+reference_model	2026-09-02	wk inc covid prop ed visits	-4	2026-08-29	US	days	epiweekly	covid	quantile	0.3	0.009
+reference_model	2026-09-02	wk inc covid prop ed visits	-4	2026-08-29	US	days	epiweekly	covid	quantile	0.35	0.01
+reference_model	2026-09-02	wk inc covid prop ed visits	-4	2026-08-29	US	days	epiweekly	covid	quantile	0.4	0.01
+reference_model	2026-09-02	wk inc covid prop ed visits	-4	2026-08-29	US	days	epiweekly	covid	quantile	0.45	0.01
+reference_model	2026-09-02	wk inc covid prop ed visits	-4	2026-08-29	US	days	epiweekly	covid	quantile	0.5	0.01
+reference_model	2026-09-02	wk inc covid prop ed visits	-4	2026-08-29	US	days	epiweekly	covid	quantile	0.55	0.01
+reference_model	2026-09-02	wk inc covid prop ed visits	-4	2026-08-29	US	days	epiweekly	covid	quantile	0.6	0.01
+reference_model	2026-09-02	wk inc covid prop ed visits	-4	2026-08-29	US	days	epiweekly	covid	quantile	0.65	0.01
+reference_model	2026-09-02	wk inc covid prop ed visits	-4	2026-08-29	US	days	epiweekly	covid	quantile	0.7	0.017999999999999974
+reference_model	2026-09-02	wk inc covid prop ed visits	-4	2026-08-29	US	days	epiweekly	covid	quantile	0.75	0.03
+reference_model	2026-09-02	wk inc covid prop ed visits	-4	2026-08-29	US	days	epiweekly	covid	quantile	0.8	0.04200000000000003
+reference_model	2026-09-02	wk inc covid prop ed visits	-4	2026-08-29	US	days	epiweekly	covid	quantile	0.85	0.053999999999999986
+reference_model	2026-09-02	wk inc covid prop ed visits	-4	2026-08-29	US	days	epiweekly	covid	quantile	0.9	0.06600000000000002
+reference_model	2026-09-02	wk inc covid prop ed visits	-4	2026-08-29	US	days	epiweekly	covid	quantile	0.95	0.07799999999999997
+reference_model	2026-09-02	wk inc covid prop ed visits	-4	2026-08-29	US	days	epiweekly	covid	quantile	0.975	0.08399999999999998
+reference_model	2026-09-02	wk inc covid prop ed visits	-4	2026-08-29	US	days	epiweekly	covid	quantile	0.99	0.08759999999999998
+reference_model	2026-09-02	wk inc covid prop ed visits	0	2026-09-02	US	days	epiweekly	covid	quantile	0.01	3.000000000000003e-4
+reference_model	2026-09-02	wk inc covid prop ed visits	0	2026-09-02	US	days	epiweekly	covid	quantile	0.025	7.499999999999996e-4
+reference_model	2026-09-02	wk inc covid prop ed visits	0	2026-09-02	US	days	epiweekly	covid	quantile	0.05	0.0014999999999999992
+reference_model	2026-09-02	wk inc covid prop ed visits	0	2026-09-02	US	days	epiweekly	covid	quantile	0.1	0.0030000000000000005
+reference_model	2026-09-02	wk inc covid prop ed visits	0	2026-09-02	US	days	epiweekly	covid	quantile	0.15	0.0045
+reference_model	2026-09-02	wk inc covid prop ed visits	0	2026-09-02	US	days	epiweekly	covid	quantile	0.2	0.006000000000000001
+reference_model	2026-09-02	wk inc covid prop ed visits	0	2026-09-02	US	days	epiweekly	covid	quantile	0.25	0.0075
+reference_model	2026-09-02	wk inc covid prop ed visits	0	2026-09-02	US	days	epiweekly	covid	quantile	0.3	0.009
+reference_model	2026-09-02	wk inc covid prop ed visits	0	2026-09-02	US	days	epiweekly	covid	quantile	0.35	0.01
+reference_model	2026-09-02	wk inc covid prop ed visits	0	2026-09-02	US	days	epiweekly	covid	quantile	0.4	0.01
+reference_model	2026-09-02	wk inc covid prop ed visits	0	2026-09-02	US	days	epiweekly	covid	quantile	0.45	0.01
+reference_model	2026-09-02	wk inc covid prop ed visits	0	2026-09-02	US	days	epiweekly	covid	quantile	0.5	0.01
+reference_model	2026-09-02	wk inc covid prop ed visits	0	2026-09-02	US	days	epiweekly	covid	quantile	0.55	0.01
+reference_model	2026-09-02	wk inc covid prop ed visits	0	2026-09-02	US	days	epiweekly	covid	quantile	0.6	0.01
+reference_model	2026-09-02	wk inc covid prop ed visits	0	2026-09-02	US	days	epiweekly	covid	quantile	0.65	0.01
+reference_model	2026-09-02	wk inc covid prop ed visits	0	2026-09-02	US	days	epiweekly	covid	quantile	0.7	0.017999999999999974
+reference_model	2026-09-02	wk inc covid prop ed visits	0	2026-09-02	US	days	epiweekly	covid	quantile	0.75	0.03
+reference_model	2026-09-02	wk inc covid prop ed visits	0	2026-09-02	US	days	epiweekly	covid	quantile	0.8	0.04200000000000003
+reference_model	2026-09-02	wk inc covid prop ed visits	0	2026-09-02	US	days	epiweekly	covid	quantile	0.85	0.053999999999999986
+reference_model	2026-09-02	wk inc covid prop ed visits	0	2026-09-02	US	days	epiweekly	covid	quantile	0.9	0.06600000000000002
+reference_model	2026-09-02	wk inc covid prop ed visits	0	2026-09-02	US	days	epiweekly	covid	quantile	0.95	0.07799999999999997
+reference_model	2026-09-02	wk inc covid prop ed visits	0	2026-09-02	US	days	epiweekly	covid	quantile	0.975	0.08399999999999998
+reference_model	2026-09-02	wk inc covid prop ed visits	0	2026-09-02	US	days	epiweekly	covid	quantile	0.99	0.08759999999999998
+reference_model	2026-09-02	wk inc covid prop ed visits	3	2026-09-05	US	days	epiweekly	covid	quantile	0.01	3.000000000000003e-4
+reference_model	2026-09-02	wk inc covid prop ed visits	3	2026-09-05	US	days	epiweekly	covid	quantile	0.025	7.499999999999996e-4
+reference_model	2026-09-02	wk inc covid prop ed visits	3	2026-09-05	US	days	epiweekly	covid	quantile	0.05	0.0014999999999999992
+reference_model	2026-09-02	wk inc covid prop ed visits	3	2026-09-05	US	days	epiweekly	covid	quantile	0.1	0.0030000000000000005
+reference_model	2026-09-02	wk inc covid prop ed visits	3	2026-09-05	US	days	epiweekly	covid	quantile	0.15	0.0045
+reference_model	2026-09-02	wk inc covid prop ed visits	3	2026-09-05	US	days	epiweekly	covid	quantile	0.2	0.006000000000000001
+reference_model	2026-09-02	wk inc covid prop ed visits	3	2026-09-05	US	days	epiweekly	covid	quantile	0.25	0.0075
+reference_model	2026-09-02	wk inc covid prop ed visits	3	2026-09-05	US	days	epiweekly	covid	quantile	0.3	0.009
+reference_model	2026-09-02	wk inc covid prop ed visits	3	2026-09-05	US	days	epiweekly	covid	quantile	0.35	0.01
+reference_model	2026-09-02	wk inc covid prop ed visits	3	2026-09-05	US	days	epiweekly	covid	quantile	0.4	0.01
+reference_model	2026-09-02	wk inc covid prop ed visits	3	2026-09-05	US	days	epiweekly	covid	quantile	0.45	0.01
+reference_model	2026-09-02	wk inc covid prop ed visits	3	2026-09-05	US	days	epiweekly	covid	quantile	0.5	0.01
+reference_model	2026-09-02	wk inc covid prop ed visits	3	2026-09-05	US	days	epiweekly	covid	quantile	0.55	0.01
+reference_model	2026-09-02	wk inc covid prop ed visits	3	2026-09-05	US	days	epiweekly	covid	quantile	0.6	0.01
+reference_model	2026-09-02	wk inc covid prop ed visits	3	2026-09-05	US	days	epiweekly	covid	quantile	0.65	0.01
+reference_model	2026-09-02	wk inc covid prop ed visits	3	2026-09-05	US	days	epiweekly	covid	quantile	0.7	0.017999999999999974
+reference_model	2026-09-02	wk inc covid prop ed visits	3	2026-09-05	US	days	epiweekly	covid	quantile	0.75	0.03
+reference_model	2026-09-02	wk inc covid prop ed visits	3	2026-09-05	US	days	epiweekly	covid	quantile	0.8	0.04200000000000003
+reference_model	2026-09-02	wk inc covid prop ed visits	3	2026-09-05	US	days	epiweekly	covid	quantile	0.85	0.053999999999999986
+reference_model	2026-09-02	wk inc covid prop ed visits	3	2026-09-05	US	days	epiweekly	covid	quantile	0.9	0.06600000000000002
+reference_model	2026-09-02	wk inc covid prop ed visits	3	2026-09-05	US	days	epiweekly	covid	quantile	0.95	0.07799999999999997
+reference_model	2026-09-02	wk inc covid prop ed visits	3	2026-09-05	US	days	epiweekly	covid	quantile	0.975	0.08399999999999998
+reference_model	2026-09-02	wk inc covid prop ed visits	3	2026-09-05	US	days	epiweekly	covid	quantile	0.99	0.08759999999999998
+reference_model	2026-09-02	wk inc flu ed visits	-4	2026-08-29	US	days	epiweekly	flu	quantile	0.01	0.030000000000000027
+reference_model	2026-09-02	wk inc flu ed visits	-4	2026-08-29	US	days	epiweekly	flu	quantile	0.025	0.07499999999999996
+reference_model	2026-09-02	wk inc flu ed visits	-4	2026-08-29	US	days	epiweekly	flu	quantile	0.05	0.1499999999999999
+reference_model	2026-09-02	wk inc flu ed visits	-4	2026-08-29	US	days	epiweekly	flu	quantile	0.1	0.30000000000000004
+reference_model	2026-09-02	wk inc flu ed visits	-4	2026-08-29	US	days	epiweekly	flu	quantile	0.15	0.44999999999999996
+reference_model	2026-09-02	wk inc flu ed visits	-4	2026-08-29	US	days	epiweekly	flu	quantile	0.2	0.6000000000000001
+reference_model	2026-09-02	wk inc flu ed visits	-4	2026-08-29	US	days	epiweekly	flu	quantile	0.25	0.75
+reference_model	2026-09-02	wk inc flu ed visits	-4	2026-08-29	US	days	epiweekly	flu	quantile	0.3	0.8999999999999999
+reference_model	2026-09-02	wk inc flu ed visits	-4	2026-08-29	US	days	epiweekly	flu	quantile	0.35	1
+reference_model	2026-09-02	wk inc flu ed visits	-4	2026-08-29	US	days	epiweekly	flu	quantile	0.4	1
+reference_model	2026-09-02	wk inc flu ed visits	-4	2026-08-29	US	days	epiweekly	flu	quantile	0.45	1
+reference_model	2026-09-02	wk inc flu ed visits	-4	2026-08-29	US	days	epiweekly	flu	quantile	0.5	1
+reference_model	2026-09-02	wk inc flu ed visits	-4	2026-08-29	US	days	epiweekly	flu	quantile	0.55	1
+reference_model	2026-09-02	wk inc flu ed visits	-4	2026-08-29	US	days	epiweekly	flu	quantile	0.6	1
+reference_model	2026-09-02	wk inc flu ed visits	-4	2026-08-29	US	days	epiweekly	flu	quantile	0.65	1
+reference_model	2026-09-02	wk inc flu ed visits	-4	2026-08-29	US	days	epiweekly	flu	quantile	0.7	1.7999999999999972
+reference_model	2026-09-02	wk inc flu ed visits	-4	2026-08-29	US	days	epiweekly	flu	quantile	0.75	3
+reference_model	2026-09-02	wk inc flu ed visits	-4	2026-08-29	US	days	epiweekly	flu	quantile	0.8	4.200000000000003
+reference_model	2026-09-02	wk inc flu ed visits	-4	2026-08-29	US	days	epiweekly	flu	quantile	0.85	5.399999999999999
+reference_model	2026-09-02	wk inc flu ed visits	-4	2026-08-29	US	days	epiweekly	flu	quantile	0.9	6.600000000000001
+reference_model	2026-09-02	wk inc flu ed visits	-4	2026-08-29	US	days	epiweekly	flu	quantile	0.95	7.799999999999997
+reference_model	2026-09-02	wk inc flu ed visits	-4	2026-08-29	US	days	epiweekly	flu	quantile	0.975	8.399999999999999
+reference_model	2026-09-02	wk inc flu ed visits	-4	2026-08-29	US	days	epiweekly	flu	quantile	0.99	8.759999999999998
+reference_model	2026-09-02	wk inc flu ed visits	0	2026-09-02	US	days	epiweekly	flu	quantile	0.01	0.030000000000000027
+reference_model	2026-09-02	wk inc flu ed visits	0	2026-09-02	US	days	epiweekly	flu	quantile	0.025	0.07499999999999996
+reference_model	2026-09-02	wk inc flu ed visits	0	2026-09-02	US	days	epiweekly	flu	quantile	0.05	0.1499999999999999
+reference_model	2026-09-02	wk inc flu ed visits	0	2026-09-02	US	days	epiweekly	flu	quantile	0.1	0.30000000000000004
+reference_model	2026-09-02	wk inc flu ed visits	0	2026-09-02	US	days	epiweekly	flu	quantile	0.15	0.44999999999999996
+reference_model	2026-09-02	wk inc flu ed visits	0	2026-09-02	US	days	epiweekly	flu	quantile	0.2	0.6000000000000001
+reference_model	2026-09-02	wk inc flu ed visits	0	2026-09-02	US	days	epiweekly	flu	quantile	0.25	0.75
+reference_model	2026-09-02	wk inc flu ed visits	0	2026-09-02	US	days	epiweekly	flu	quantile	0.3	0.8999999999999999
+reference_model	2026-09-02	wk inc flu ed visits	0	2026-09-02	US	days	epiweekly	flu	quantile	0.35	1
+reference_model	2026-09-02	wk inc flu ed visits	0	2026-09-02	US	days	epiweekly	flu	quantile	0.4	1
+reference_model	2026-09-02	wk inc flu ed visits	0	2026-09-02	US	days	epiweekly	flu	quantile	0.45	1
+reference_model	2026-09-02	wk inc flu ed visits	0	2026-09-02	US	days	epiweekly	flu	quantile	0.5	1
+reference_model	2026-09-02	wk inc flu ed visits	0	2026-09-02	US	days	epiweekly	flu	quantile	0.55	1
+reference_model	2026-09-02	wk inc flu ed visits	0	2026-09-02	US	days	epiweekly	flu	quantile	0.6	1
+reference_model	2026-09-02	wk inc flu ed visits	0	2026-09-02	US	days	epiweekly	flu	quantile	0.65	1
+reference_model	2026-09-02	wk inc flu ed visits	0	2026-09-02	US	days	epiweekly	flu	quantile	0.7	1.7999999999999972
+reference_model	2026-09-02	wk inc flu ed visits	0	2026-09-02	US	days	epiweekly	flu	quantile	0.75	3
+reference_model	2026-09-02	wk inc flu ed visits	0	2026-09-02	US	days	epiweekly	flu	quantile	0.8	4.200000000000003
+reference_model	2026-09-02	wk inc flu ed visits	0	2026-09-02	US	days	epiweekly	flu	quantile	0.85	5.399999999999999
+reference_model	2026-09-02	wk inc flu ed visits	0	2026-09-02	US	days	epiweekly	flu	quantile	0.9	6.600000000000001
+reference_model	2026-09-02	wk inc flu ed visits	0	2026-09-02	US	days	epiweekly	flu	quantile	0.95	7.799999999999997
+reference_model	2026-09-02	wk inc flu ed visits	0	2026-09-02	US	days	epiweekly	flu	quantile	0.975	8.399999999999999
+reference_model	2026-09-02	wk inc flu ed visits	0	2026-09-02	US	days	epiweekly	flu	quantile	0.99	8.759999999999998
+reference_model	2026-09-02	wk inc flu ed visits	3	2026-09-05	US	days	epiweekly	flu	quantile	0.01	0.030000000000000027
+reference_model	2026-09-02	wk inc flu ed visits	3	2026-09-05	US	days	epiweekly	flu	quantile	0.025	0.07499999999999996
+reference_model	2026-09-02	wk inc flu ed visits	3	2026-09-05	US	days	epiweekly	flu	quantile	0.05	0.1499999999999999
+reference_model	2026-09-02	wk inc flu ed visits	3	2026-09-05	US	days	epiweekly	flu	quantile	0.1	0.30000000000000004
+reference_model	2026-09-02	wk inc flu ed visits	3	2026-09-05	US	days	epiweekly	flu	quantile	0.15	0.44999999999999996
+reference_model	2026-09-02	wk inc flu ed visits	3	2026-09-05	US	days	epiweekly	flu	quantile	0.2	0.6000000000000001
+reference_model	2026-09-02	wk inc flu ed visits	3	2026-09-05	US	days	epiweekly	flu	quantile	0.25	0.75
+reference_model	2026-09-02	wk inc flu ed visits	3	2026-09-05	US	days	epiweekly	flu	quantile	0.3	0.8999999999999999
+reference_model	2026-09-02	wk inc flu ed visits	3	2026-09-05	US	days	epiweekly	flu	quantile	0.35	1
+reference_model	2026-09-02	wk inc flu ed visits	3	2026-09-05	US	days	epiweekly	flu	quantile	0.4	1
+reference_model	2026-09-02	wk inc flu ed visits	3	2026-09-05	US	days	epiweekly	flu	quantile	0.45	1
+reference_model	2026-09-02	wk inc flu ed visits	3	2026-09-05	US	days	epiweekly	flu	quantile	0.5	1
+reference_model	2026-09-02	wk inc flu ed visits	3	2026-09-05	US	days	epiweekly	flu	quantile	0.55	1
+reference_model	2026-09-02	wk inc flu ed visits	3	2026-09-05	US	days	epiweekly	flu	quantile	0.6	1
+reference_model	2026-09-02	wk inc flu ed visits	3	2026-09-05	US	days	epiweekly	flu	quantile	0.65	1
+reference_model	2026-09-02	wk inc flu ed visits	3	2026-09-05	US	days	epiweekly	flu	quantile	0.7	1.7999999999999972
+reference_model	2026-09-02	wk inc flu ed visits	3	2026-09-05	US	days	epiweekly	flu	quantile	0.75	3
+reference_model	2026-09-02	wk inc flu ed visits	3	2026-09-05	US	days	epiweekly	flu	quantile	0.8	4.200000000000003
+reference_model	2026-09-02	wk inc flu ed visits	3	2026-09-05	US	days	epiweekly	flu	quantile	0.85	5.399999999999999
+reference_model	2026-09-02	wk inc flu ed visits	3	2026-09-05	US	days	epiweekly	flu	quantile	0.9	6.600000000000001
+reference_model	2026-09-02	wk inc flu ed visits	3	2026-09-05	US	days	epiweekly	flu	quantile	0.95	7.799999999999997
+reference_model	2026-09-02	wk inc flu ed visits	3	2026-09-05	US	days	epiweekly	flu	quantile	0.975	8.399999999999999
+reference_model	2026-09-02	wk inc flu ed visits	3	2026-09-05	US	days	epiweekly	flu	quantile	0.99	8.759999999999998
+reference_model	2026-09-02	wk inc other ed visits	-4	2026-08-29	US	days	epiweekly	rsv	quantile	0.01	0.030000000000000027
+reference_model	2026-09-02	wk inc other ed visits	-4	2026-08-29	US	days	epiweekly	rsv	quantile	0.025	0.07499999999999996
+reference_model	2026-09-02	wk inc other ed visits	-4	2026-08-29	US	days	epiweekly	rsv	quantile	0.05	0.1499999999999999
+reference_model	2026-09-02	wk inc other ed visits	-4	2026-08-29	US	days	epiweekly	rsv	quantile	0.1	0.30000000000000004
+reference_model	2026-09-02	wk inc other ed visits	-4	2026-08-29	US	days	epiweekly	rsv	quantile	0.15	0.44999999999999996
+reference_model	2026-09-02	wk inc other ed visits	-4	2026-08-29	US	days	epiweekly	rsv	quantile	0.2	0.6000000000000001
+reference_model	2026-09-02	wk inc other ed visits	-4	2026-08-29	US	days	epiweekly	rsv	quantile	0.25	0.75
+reference_model	2026-09-02	wk inc other ed visits	-4	2026-08-29	US	days	epiweekly	rsv	quantile	0.3	0.8999999999999999
+reference_model	2026-09-02	wk inc other ed visits	-4	2026-08-29	US	days	epiweekly	rsv	quantile	0.35	1
+reference_model	2026-09-02	wk inc other ed visits	-4	2026-08-29	US	days	epiweekly	rsv	quantile	0.4	1
+reference_model	2026-09-02	wk inc other ed visits	-4	2026-08-29	US	days	epiweekly	rsv	quantile	0.45	1
+reference_model	2026-09-02	wk inc other ed visits	-4	2026-08-29	US	days	epiweekly	rsv	quantile	0.5	1
+reference_model	2026-09-02	wk inc other ed visits	-4	2026-08-29	US	days	epiweekly	rsv	quantile	0.55	1
+reference_model	2026-09-02	wk inc other ed visits	-4	2026-08-29	US	days	epiweekly	rsv	quantile	0.6	1
+reference_model	2026-09-02	wk inc other ed visits	-4	2026-08-29	US	days	epiweekly	rsv	quantile	0.65	1
+reference_model	2026-09-02	wk inc other ed visits	-4	2026-08-29	US	days	epiweekly	rsv	quantile	0.7	1.7999999999999972
+reference_model	2026-09-02	wk inc other ed visits	-4	2026-08-29	US	days	epiweekly	rsv	quantile	0.75	3
+reference_model	2026-09-02	wk inc other ed visits	-4	2026-08-29	US	days	epiweekly	rsv	quantile	0.8	4.200000000000003
+reference_model	2026-09-02	wk inc other ed visits	-4	2026-08-29	US	days	epiweekly	rsv	quantile	0.85	5.399999999999999
+reference_model	2026-09-02	wk inc other ed visits	-4	2026-08-29	US	days	epiweekly	rsv	quantile	0.9	6.600000000000001
+reference_model	2026-09-02	wk inc other ed visits	-4	2026-08-29	US	days	epiweekly	rsv	quantile	0.95	7.799999999999997
+reference_model	2026-09-02	wk inc other ed visits	-4	2026-08-29	US	days	epiweekly	rsv	quantile	0.975	8.399999999999999
+reference_model	2026-09-02	wk inc other ed visits	-4	2026-08-29	US	days	epiweekly	rsv	quantile	0.99	8.759999999999998
+reference_model	2026-09-02	wk inc other ed visits	0	2026-09-02	US	days	epiweekly	rsv	quantile	0.01	0.030000000000000027
+reference_model	2026-09-02	wk inc other ed visits	0	2026-09-02	US	days	epiweekly	rsv	quantile	0.025	0.07499999999999996
+reference_model	2026-09-02	wk inc other ed visits	0	2026-09-02	US	days	epiweekly	rsv	quantile	0.05	0.1499999999999999
+reference_model	2026-09-02	wk inc other ed visits	0	2026-09-02	US	days	epiweekly	rsv	quantile	0.1	0.30000000000000004
+reference_model	2026-09-02	wk inc other ed visits	0	2026-09-02	US	days	epiweekly	rsv	quantile	0.15	0.44999999999999996
+reference_model	2026-09-02	wk inc other ed visits	0	2026-09-02	US	days	epiweekly	rsv	quantile	0.2	0.6000000000000001
+reference_model	2026-09-02	wk inc other ed visits	0	2026-09-02	US	days	epiweekly	rsv	quantile	0.25	0.75
+reference_model	2026-09-02	wk inc other ed visits	0	2026-09-02	US	days	epiweekly	rsv	quantile	0.3	0.8999999999999999
+reference_model	2026-09-02	wk inc other ed visits	0	2026-09-02	US	days	epiweekly	rsv	quantile	0.35	1
+reference_model	2026-09-02	wk inc other ed visits	0	2026-09-02	US	days	epiweekly	rsv	quantile	0.4	1
+reference_model	2026-09-02	wk inc other ed visits	0	2026-09-02	US	days	epiweekly	rsv	quantile	0.45	1
+reference_model	2026-09-02	wk inc other ed visits	0	2026-09-02	US	days	epiweekly	rsv	quantile	0.5	1
+reference_model	2026-09-02	wk inc other ed visits	0	2026-09-02	US	days	epiweekly	rsv	quantile	0.55	1
+reference_model	2026-09-02	wk inc other ed visits	0	2026-09-02	US	days	epiweekly	rsv	quantile	0.6	1
+reference_model	2026-09-02	wk inc other ed visits	0	2026-09-02	US	days	epiweekly	rsv	quantile	0.65	1
+reference_model	2026-09-02	wk inc other ed visits	0	2026-09-02	US	days	epiweekly	rsv	quantile	0.7	1.7999999999999972
+reference_model	2026-09-02	wk inc other ed visits	0	2026-09-02	US	days	epiweekly	rsv	quantile	0.75	3
+reference_model	2026-09-02	wk inc other ed visits	0	2026-09-02	US	days	epiweekly	rsv	quantile	0.8	4.200000000000003
+reference_model	2026-09-02	wk inc other ed visits	0	2026-09-02	US	days	epiweekly	rsv	quantile	0.85	5.399999999999999
+reference_model	2026-09-02	wk inc other ed visits	0	2026-09-02	US	days	epiweekly	rsv	quantile	0.9	6.600000000000001
+reference_model	2026-09-02	wk inc other ed visits	0	2026-09-02	US	days	epiweekly	rsv	quantile	0.95	7.799999999999997
+reference_model	2026-09-02	wk inc other ed visits	0	2026-09-02	US	days	epiweekly	rsv	quantile	0.975	8.399999999999999
+reference_model	2026-09-02	wk inc other ed visits	0	2026-09-02	US	days	epiweekly	rsv	quantile	0.99	8.759999999999998
+reference_model	2026-09-02	wk inc other ed visits	3	2026-09-05	US	days	epiweekly	rsv	quantile	0.01	0.030000000000000027
+reference_model	2026-09-02	wk inc other ed visits	3	2026-09-05	US	days	epiweekly	rsv	quantile	0.025	0.07499999999999996
+reference_model	2026-09-02	wk inc other ed visits	3	2026-09-05	US	days	epiweekly	rsv	quantile	0.05	0.1499999999999999
+reference_model	2026-09-02	wk inc other ed visits	3	2026-09-05	US	days	epiweekly	rsv	quantile	0.1	0.30000000000000004
+reference_model	2026-09-02	wk inc other ed visits	3	2026-09-05	US	days	epiweekly	rsv	quantile	0.15	0.44999999999999996
+reference_model	2026-09-02	wk inc other ed visits	3	2026-09-05	US	days	epiweekly	rsv	quantile	0.2	0.6000000000000001
+reference_model	2026-09-02	wk inc other ed visits	3	2026-09-05	US	days	epiweekly	rsv	quantile	0.25	0.75
+reference_model	2026-09-02	wk inc other ed visits	3	2026-09-05	US	days	epiweekly	rsv	quantile	0.3	0.8999999999999999
+reference_model	2026-09-02	wk inc other ed visits	3	2026-09-05	US	days	epiweekly	rsv	quantile	0.35	1
+reference_model	2026-09-02	wk inc other ed visits	3	2026-09-05	US	days	epiweekly	rsv	quantile	0.4	1
+reference_model	2026-09-02	wk inc other ed visits	3	2026-09-05	US	days	epiweekly	rsv	quantile	0.45	1
+reference_model	2026-09-02	wk inc other ed visits	3	2026-09-05	US	days	epiweekly	rsv	quantile	0.5	1
+reference_model	2026-09-02	wk inc other ed visits	3	2026-09-05	US	days	epiweekly	rsv	quantile	0.55	1
+reference_model	2026-09-02	wk inc other ed visits	3	2026-09-05	US	days	epiweekly	rsv	quantile	0.6	1
+reference_model	2026-09-02	wk inc other ed visits	3	2026-09-05	US	days	epiweekly	rsv	quantile	0.65	1
+reference_model	2026-09-02	wk inc other ed visits	3	2026-09-05	US	days	epiweekly	rsv	quantile	0.7	1.7999999999999972
+reference_model	2026-09-02	wk inc other ed visits	3	2026-09-05	US	days	epiweekly	rsv	quantile	0.75	3
+reference_model	2026-09-02	wk inc other ed visits	3	2026-09-05	US	days	epiweekly	rsv	quantile	0.8	4.200000000000003
+reference_model	2026-09-02	wk inc other ed visits	3	2026-09-05	US	days	epiweekly	rsv	quantile	0.85	5.399999999999999
+reference_model	2026-09-02	wk inc other ed visits	3	2026-09-05	US	days	epiweekly	rsv	quantile	0.9	6.600000000000001
+reference_model	2026-09-02	wk inc other ed visits	3	2026-09-05	US	days	epiweekly	rsv	quantile	0.95	7.799999999999997
+reference_model	2026-09-02	wk inc other ed visits	3	2026-09-05	US	days	epiweekly	rsv	quantile	0.975	8.399999999999999
+reference_model	2026-09-02	wk inc other ed visits	3	2026-09-05	US	days	epiweekly	rsv	quantile	0.99	8.759999999999998

@@ -13,8 +13,8 @@ family: NowcastAutoGP samples from the direct NowcastAutoGP Julia runner,
 fable-style samples from R, and PyRenew-style posterior predictive output
 converted by the real Polars sample conversion function. The final test then
 runs the same hubverse conversion and batch combine functions
-used by CI so producer schema drift is caught before postprocessing reaches the
-expensive end-to-end workflow.
+used by CI (now entirely in Python) so producer schema drift is caught before
+postprocessing reaches the expensive end-to-end workflow.
 """
 
 import datetime as dt
@@ -37,7 +37,7 @@ from cfa.stf.routine.utils.language_utils import (
     run_r_code,
 )
 from cfa.stf.routine.utils.postprocess_forecast_batches import combine_hubverse_tables
-from cfa.stf.routine.utils.r_utils import model_fit_dir_to_hub_tbl
+from cfa.stf.routine.utils.postprocess_model_fit import model_fit_dir_to_hub_tbl
 
 FORECAST_DATES = [
     dt.date(2024, 2, 6),
@@ -261,7 +261,6 @@ def test_nowcastautogp_hubverse_table_combines_with_fable_and_pyrenew_outputs(
     nowcastautogp_interop_paths,
 ):
     _skip_if_r_packages_missing(
-        "argparser",
         "dplyr",
         "forecasttools",
         "fs",

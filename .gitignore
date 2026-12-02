@@ -13,6 +13,7 @@
 *.pickle
 *.nc
 !tests/cfa/stf/forecasttools/test_data/test_idata.nc
+!tests/data/postprocessing/*.tsv
 
 # Documents
 *.doc

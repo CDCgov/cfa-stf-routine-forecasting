@@ -10,21 +10,15 @@ Roxygen: list(markdown = TRUE)
 RoxygenNote: 7.3.3
 Imports:
     argparser,
-    cowplot,
     dplyr,
-    duckplyr,
     fable,
     feasts,
     forecasttools (>= 0.1.6),
     fs,
-    ggdist,
-    ggplot2,
     glue,
-    hubUtils (>= 1.2.1),
     purrr,
     readr,
     rlang,
-    scales,
     stringr,
     tibble,
     tidyr,
@@ -32,8 +26,7 @@ Imports:
     urca
 Additional_repositories: https://hubverse-org.r-universe.dev
 Remotes:
-    github::cdcgov/forecasttools,
-    github::mjskay/ggdist
+    github::cdcgov/forecasttools
 Suggests:
     rcmdcheck,
     testthat (>= 3.0.0),

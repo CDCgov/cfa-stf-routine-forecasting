@@ -1,0 +1,53 @@
+# Fit the model to the settled days of one report vintage and save the filter state.
+#
+#   julia --project=. --threads=4 fit_state.jl --triangle=triangle.csv --location=ny \
+#       --population=19453561 --state-dir=out/NY [--config=config.toml] [--report-date=YYYY-MM-DD] \
+#       [--climatology=indoor_activity_climatology.csv2] [--revision-margin-days=0] \
+#       [--diagnostic-samples=samples.parquet]
+
+using ConfigurableEpi
+using CSV
+using DataFramesMeta: DataFrame
+using Dates
+import TOML
+
+include(joinpath(@__DIR__, "model.jl"))
+include(joinpath(@__DIR__, "runner.jl"))
+using .MechNSSPDaily
+
+function main(args)
+    cli = parse_cli(
+        args; required = ["triangle", "location", "population", "state-dir"],
+        defaults = Dict("config" => joinpath(@__DIR__, "config.toml"), "revision-margin-days" => "0"),
+    )
+    config = TOML.parsefile(cli["config"])
+    triangle = prepare_triangle(DataFrame(CSV.File(cli["triangle"])), cli["location"])
+    report_date = haskey(cli, "report-date") ? Date(cli["report-date"]) : maximum(triangle.as_of)
+    hooks = (;
+        MechNSSPDailyModel.parse_epi_config, MechNSSPDailyModel.default_priors,
+        MechNSSPDailyModel.default_learned, MechNSSPDailyModel.build_model,
+    )
+    fit = fit_state(
+        hooks, triangle, config;
+        location = cli["location"], population = parse(Float64, cli["population"]), report_date,
+        state_dir = cli["state-dir"],
+        climatology = haskey(cli, "climatology") ? load_indoor_activity_climatology(cli["climatology"]) : nothing,
+        revision_margin_days = parse(Int, cli["revision-margin-days"]),
+        diagnostic_forecast = haskey(cli, "diagnostic-samples"),
+        provenance = Dict{String, Any}("config" => basename(cli["config"]), "triangle" => basename(cli["triangle"])),
+    )
+    if haskey(cli, "diagnostic-samples")
+        write_forecast_samples(
+            cli["diagnostic-samples"],
+            forecast_sample_rows(
+                fit.samples, fit.target_dates;
+                geo_value = uppercase(cli["location"]), disease = config["disease"],
+                variable = "observed_ed_visits", resolution = "daily",
+            ),
+        )
+    end
+    @info "saved filter state" state_dir = fit.state_dir state_date = fit.state_date report_date
+    return fit
+end
+
+abspath(PROGRAM_FILE) == @__FILE__() && main(ARGS)

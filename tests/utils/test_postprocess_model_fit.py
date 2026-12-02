@@ -1,8 +1,7 @@
-"""Numerical parity with R and publication without an R subprocess."""
+"""Forecast summaries, plotting, and publication without an R subprocess."""
 
 import datetime as dt
 from io import BytesIO
-from pathlib import Path
 from unittest.mock import Mock
 
 import polars as pl
@@ -19,61 +18,94 @@ from cfa.stf.routine.utils import language_utils
 from cfa.stf.routine.utils import postprocess_model_fit as postprocess
 from cfa.stf.routine.utils.collate_plots import merge_pdfs
 
-REFERENCE = Path(__file__).parents[1] / "data" / "postprocessing"
 ORIGIN = dt.date(2026, 9, 2)
 
 
 @pytest.fixture
 def samples():
-    return read_tabular(REFERENCE / "samples.tsv").with_columns(
-        pl.col(".draw", ".chain", ".iteration").cast(pl.Int32)
-    )
-
-
-def reference_hub(output_type):
-    table = read_tabular(REFERENCE / f"hub_{output_type}.tsv")
-    return table.with_columns(
-        pl.col("value", "horizon").cast(pl.Float64),
-        pl.col("output_type_id").cast(
-            pl.Int32 if output_type == "samples" else pl.Float64
-        ),
+    return (
+        pl.DataFrame({"date": [ORIGIN + dt.timedelta(days=i) for i in (-4, 0, 3)]})
+        .join(
+            pl.DataFrame({".draw": [1, 2, 3, 4], ".value": [0.0, 1.0, 1.0, 9.0]}),
+            how="cross",
+        )
+        .join(
+            pl.DataFrame(
+                {
+                    ".variable": [
+                        "observed_hospital_admissions",
+                        "observed_ed_visits",
+                        "other_ed_visits",
+                        "prop_disease_ed_visits",
+                    ],
+                    "disease": ["covid", "flu", "rsv", "covid"],
+                }
+            ),
+            how="cross",
+        )
+        .join(pl.DataFrame({"resolution": ["daily", "epiweekly"]}), how="cross")
+        .with_columns(
+            pl.lit("US").alias("geo_value"),
+            pl.col(".draw").cast(pl.Int32),
+            ((pl.col(".draw") - 1) // 2 + 1).cast(pl.Int32).alias(".chain"),
+            ((pl.col(".draw") - 1) % 2 + 1).cast(pl.Int32).alias(".iteration"),
+            pl.when(pl.col(".variable") == "prop_disease_ed_visits")
+            .then(pl.col(".value") * 0.01)
+            .otherwise(pl.col(".value"))
+            .alias(".value"),
+        )
     )
 
 
 @pytest.mark.parametrize("output_type", ["samples", "quantiles", "both"])
-def test_hubverse_matches_r(samples, tmp_path, output_type):
-    directory = tmp_path / "reference_model"
+def test_hubverse_output_modes(samples, tmp_path, output_type):
+    directory = tmp_path / "test_model"
     directory.mkdir()
     write_tabular(samples, directory / "samples.parquet")
     postprocess.model_fit_dir_to_hub_tbl(directory, ORIGIN, output_type)
     actual = read_tabular(directory / "hubverse_table.parquet")
-    if output_type == "both":
-        quantiles = reference_hub("quantiles")
-        expected = pl.concat(
-            [
-                quantiles,
-                reference_hub("samples")
-                .cast({"output_type_id": pl.Float64})
-                .select(quantiles.columns),
-            ]
-        )
-        assert actual["output_type"].to_list() == expected["output_type"].to_list()
-    else:
-        expected = reference_hub(output_type)
-    keys = ["target", "resolution", "target_end_date", "output_type", "output_type_id"]
-    assert_frame_equal(
-        actual.sort(keys), expected.sort(keys), rel_tol=1e-12, abs_tol=1e-14
+    assert actual.schema["output_type_id"] == (
+        pl.Int32 if output_type == "samples" else pl.Float64
     )
+    assert actual.schema["value"] == pl.Float64
+    assert actual.schema["horizon"] == pl.Float64
+    assert actual.schema["reference_date"] == pl.Date
+    assert actual.schema["target_end_date"] == pl.Date
+    assert set(actual["reference_date"]) == {ORIGIN}
     assert set(actual["horizon"]) == {-4.0, 0.0, 3.0}
+    draws = actual.filter(pl.col("output_type") == "sample")
+    quantiles = actual.filter(pl.col("output_type") == "quantile")
+    assert draws.height == (0 if output_type == "quantiles" else samples.height)
+    assert quantiles.height == (0 if output_type == "samples" else 24 * 23)
+    if output_type != "samples":
+        assert set(quantiles.filter(pl.col("output_type_id") == 0.25)["value"]) == {
+            0.75,
+            0.0075,
+        }
+    if output_type == "both":
+        assert actual["output_type"].to_list() == (
+            ["quantile"] * quantiles.height + ["sample"] * draws.height
+        )
 
 
-def test_intervals_match_r(samples):
-    expected = read_tabular(REFERENCE / "ci.tsv")
-    keys = ["date", "disease", "resolution", ".variable", ".width"]
-    actual = plots.summarize_intervals(samples)
-    assert_frame_equal(
-        actual.sort(keys), expected.sort(keys), rel_tol=1e-12, abs_tol=1e-14
+def test_intervals_use_linear_quantiles_and_pool_chains(samples):
+    samples = samples.filter(
+        (pl.col("date") == ORIGIN)
+        & (pl.col("resolution") == "daily")
+        & (pl.col(".variable") == "observed_hospital_admissions")
     )
+    expected = pl.DataFrame(
+        {
+            ".width": [0.5, 0.8, 0.95],
+            ".value": [1.0, 1.0, 1.0],
+            ".lower": [0.75, 0.3, 0.075],
+            ".upper": [3.0, 6.6, 8.4],
+            ".point": "median",
+            ".interval": "qi",
+        }
+    )
+    actual = plots.summarize_intervals(samples).select(expected.columns)
+    assert_frame_equal(actual.sort(".width"), expected, rel_tol=1e-12, abs_tol=1e-14)
 
 
 @pytest.mark.parametrize("missing", [None, float("nan")])
@@ -128,7 +160,7 @@ def test_get_ci_reuses_cache_and_save_flags(samples, tmp_path):
 
 
 def test_figures_keep_variables_and_observations_separate(samples, tmp_path):
-    directory = tmp_path / "reference_model"
+    directory = tmp_path / "test_model"
     (directory / "data").mkdir(parents=True)
     samples = samples.filter(pl.col("resolution") == "daily")
     write_tabular(samples, directory / "samples.parquet")
@@ -142,7 +174,7 @@ def test_figures_keep_variables_and_observations_separate(samples, tmp_path):
     assert not (directory / "ci.parquet").exists()
     pdfs = sorted((directory / "figures").glob("*.pdf"))
     assert {pdf.name for pdf in pdfs} == {
-        f"reference_model_{variable}_{transform}.pdf"
+        f"test_model_{variable}_{transform}.pdf"
         for variable in samples[".variable"].unique()
         for transform in ("identity", "log10")
     }

@@ -14,7 +14,7 @@ from plotnine import (
     ggplot,
     labs,
     scale_color_manual,
-    scale_fill_manual,
+    scale_fill_brewer,
     scale_x_date,
     scale_y_continuous,
     theme,
@@ -140,9 +140,9 @@ def make_forecast_figure(
             trans=y_transform,
             labels=label_percent() if proportion else label_number(big_mark=","),
         )
-        + scale_fill_manual(
+        + scale_fill_brewer(
             name="Credible Interval Width",
-            values={"95%": "#deebf7", "80%": "#9ecae1", "50%": "#3182bd"},
+            limits=[f"{width:.0%}" for width in reversed(CI_WIDTHS)],
             breaks=[f"{width:.0%}" for width in CI_WIDTHS],
         )
         + scale_color_manual(

@@ -780,8 +780,8 @@ dependencies = [
     { name = "mizani" },
     { name = "numpy" },
     { name = "numpyro" },
-    { name = "polarbayes" },
     { name = "plotnine" },
+    { name = "polarbayes" },
     { name = "polars", extra = ["numpy", "pyarrow"] },
     { name = "py-yaml12" },
     { name = "pydantic" },
@@ -825,8 +825,8 @@ requires-dist = [
     { name = "mizani", specifier = ">=0.14" },
     { name = "numpy" },
     { name = "numpyro" },
-    { name = "polarbayes", git = "https://github.com/cdcgov/polarbayes?rev=main" },
     { name = "plotnine", specifier = ">=0.15.3" },
+    { name = "polarbayes", git = "https://github.com/cdcgov/polarbayes?rev=feat%2Fpoint-interval-summaries" },
     { name = "polars", extras = ["pyarrow", "numpy"], specifier = ">=1.36" },
     { name = "py-yaml12" },
     { name = "pydantic" },
@@ -3311,9 +3311,11 @@ wheels = [
 [[package]]
 name = "polarbayes"
 version = "0.1.0"
-source = { git = "https://github.com/cdcgov/polarbayes?rev=main#ed546767b63afdabaac04cbb82481934513a187c" }
+source = { git = "https://github.com/cdcgov/polarbayes?rev=feat%2Fpoint-interval-summaries#04e1ffe6ed623ec62e3872050d960c9868120db1" }
 dependencies = [
     { name = "arviz-base" },
+    { name = "arviz-stats", extra = ["xarray"] },
+    { name = "numpy" },
     { name = "polars", extra = ["pyarrow"] },
     { name = "xarray" },
 ]

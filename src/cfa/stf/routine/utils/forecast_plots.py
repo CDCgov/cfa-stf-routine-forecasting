@@ -2,6 +2,7 @@
 
 from pathlib import Path
 
+import polarbayes as pb
 import polars as pl
 from cfa.stf.forecasttools import read_tabular, write_tabular
 from mizani.labels import label_number, label_percent
@@ -37,23 +38,20 @@ def summarize_intervals(samples: pl.DataFrame) -> pl.DataFrame:
         for c in samples.columns
         if c not in (".chain", ".iteration", ".draw", ".value")
     ]
-    values = pl.col(".value").cast(pl.Float64).fill_nan(None)
-    return pl.concat(
-        samples.group_by(keys)
-        .agg(
-            pl.when(values.is_null().any()).then(None).otherwise(stat).alias(name)
-            for name, stat in (
-                (".value", values.median()),
-                (".lower", values.quantile((1 - width) / 2, interpolation="linear")),
-                (".upper", values.quantile((1 + width) / 2, interpolation="linear")),
-            )
-        )
-        .with_columns(
-            pl.lit(width).alias(".width"),
-            pl.lit("median").alias(".point"),
-            pl.lit("qi").alias(".interval"),
-        )
-        for width in CI_WIDTHS
+    return pb.summarize_frame(
+        samples,
+        value=".value",
+        by=keys,
+        point="median",
+        interval="qi",
+        prob=CI_WIDTHS,
+        skipna=False,
+    ).select(
+        *keys,
+        pl.col("estimate").alias(".value"),
+        pl.col("lower", "upper").name.prefix("."),
+        pl.col("prob").alias(".width"),
+        pl.col("point", "interval").name.prefix("."),
     )
 
 

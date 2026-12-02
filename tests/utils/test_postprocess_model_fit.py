@@ -132,6 +132,26 @@ def test_missing_draws_propagate_to_intervals_and_reject_hub_quantiles(
     )
 
 
+@pytest.mark.parametrize("missing", [None, float("nan")])
+def test_intervals_retain_all_missing_groups_and_null_keys(samples, missing):
+    samples = samples.with_columns(
+        pl.lit(missing).alias(".value"),
+        pl.lit(None, dtype=pl.String).alias("geo_value"),
+    )
+    ci = plots.summarize_intervals(samples)
+    assert ci.height == 24 * len(plots.CI_WIDTHS)
+    assert ci["geo_value"].is_null().all()
+    for column in (".value", ".lower", ".upper"):
+        assert ci.schema[column] == pl.Float64
+        assert ci[column].is_null().all()
+
+
+def test_intervals_preserve_empty_sample_schema(samples):
+    ci = plots.summarize_intervals(samples.clear())
+    assert ci.is_empty()
+    assert ci.schema == plots.summarize_intervals(samples).schema
+
+
 def test_hubverse_rejects_invalid_mode(samples):
     with pytest.raises(ValueError, match="output_type"):
         postprocess.samples_to_hubverse(samples, "test", ORIGIN, "invalid")

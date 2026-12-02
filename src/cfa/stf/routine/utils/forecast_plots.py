@@ -143,7 +143,7 @@ def make_forecast_figure(
         + scale_fill_manual(
             name="Credible Interval Width",
             values={"95%": "#deebf7", "80%": "#9ecae1", "50%": "#3182bd"},
-            breaks=["50%", "80%", "95%"],
+            breaks=[f"{width:.0%}" for width in CI_WIDTHS],
         )
         + scale_color_manual(
             name="Data Type",

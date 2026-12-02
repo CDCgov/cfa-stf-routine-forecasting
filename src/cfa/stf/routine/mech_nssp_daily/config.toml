@@ -1,0 +1,37 @@
+# The covid daily NSSP split-inference trend model as run in production. `fit_state.jl` reads
+# this file; a saved state carries the same settings, so `resume_forecast.jl` does not.
+
+disease = "covid"
+fit_start = "2024-05-04"
+initialisation_origin = "2024-10-02"
+n_ahead = 42
+n_draws = 2000
+supersample = 2
+seed = 2026
+learn_params = []
+
+[epi.initialisation.peak_from_history]
+
+[epi.day_of_week.plugin]
+fit_policy = "first_vintage"
+window_days = 182
+exclude_recent_days = 14
+
+[filter]
+n_particles = 1000
+threads = false
+
+[hyper.split_mixture]
+parameters = ["R0_baseline"]
+grid_points = 41
+threads = true
+
+[hyper.split_mixture.score]
+horizons = [7, 14, 21, 28, 35, 42]
+draws = 64
+
+[hyper.split_mixture.learning_rate.plugin]
+
+[hyper.split_mixture.reference.liu_west]
+n_particles = 3000
+threads = true

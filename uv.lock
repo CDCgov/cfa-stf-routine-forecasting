@@ -3311,7 +3311,7 @@ wheels = [
 [[package]]
 name = "polarbayes"
 version = "0.1.0"
-source = { git = "https://github.com/cdcgov/polarbayes?rev=feat%2Fpoint-interval-summaries#04e1ffe6ed623ec62e3872050d960c9868120db1" }
+source = { git = "https://github.com/cdcgov/polarbayes?rev=feat%2Fpoint-interval-summaries#4a8ecdb71a782c410d27137fab9e54fe87fbf117" }
 dependencies = [
     { name = "arviz-base" },
     { name = "arviz-stats", extra = ["xarray"] },

@@ -57,35 +57,23 @@ def samples():
     )
 
 
-@pytest.mark.parametrize("output_type", ["samples", "quantiles", "both"])
-def test_hubverse_output_modes(samples, tmp_path, output_type):
+def test_hubverse_sample_output(samples, tmp_path):
     directory = tmp_path / "test_model"
     directory.mkdir()
     write_tabular(samples, directory / "samples.parquet")
-    postprocess.model_fit_dir_to_hub_tbl(directory, ORIGIN, output_type)
+    postprocess.model_fit_dir_to_hub_tbl(directory, ORIGIN)
     actual = read_tabular(directory / "hubverse_table.parquet")
-    assert actual.schema["output_type_id"] == (
-        pl.Int32 if output_type == "samples" else pl.Float64
-    )
+    assert actual.schema["output_type_id"] == pl.Int32
     assert actual.schema["value"] == pl.Float64
     assert actual.schema["horizon"] == pl.Float64
     assert actual.schema["reference_date"] == pl.Date
     assert actual.schema["target_end_date"] == pl.Date
     assert set(actual["reference_date"]) == {ORIGIN}
     assert set(actual["horizon"]) == {-4.0, 0.0, 3.0}
-    draws = actual.filter(pl.col("output_type") == "sample")
-    quantiles = actual.filter(pl.col("output_type") == "quantile")
-    assert draws.height == (0 if output_type == "quantiles" else samples.height)
-    assert quantiles.height == (0 if output_type == "samples" else 24 * 23)
-    if output_type != "samples":
-        assert set(quantiles.filter(pl.col("output_type_id") == 0.25)["value"]) == {
-            0.75,
-            0.0075,
-        }
-    if output_type == "both":
-        assert actual["output_type"].to_list() == (
-            ["quantile"] * quantiles.height + ["sample"] * draws.height
-        )
+    assert actual.height == samples.height
+    assert set(actual["output_type"]) == {"sample"}
+    assert actual["output_type_id"].to_list() == samples[".draw"].to_list()
+    assert actual["value"].to_list() == samples[".value"].to_list()
 
 
 def test_intervals_use_linear_quantiles_and_pool_chains(samples):
@@ -109,9 +97,7 @@ def test_intervals_use_linear_quantiles_and_pool_chains(samples):
 
 
 @pytest.mark.parametrize("missing", [None, float("nan")])
-def test_missing_draws_propagate_to_intervals_and_reject_hub_quantiles(
-    samples, missing
-):
+def test_missing_draws_propagate_to_intervals_and_hub_samples(samples, missing):
     samples = samples.with_columns(
         pl.when(pl.col(".draw") == 1)
         .then(pl.lit(missing))
@@ -124,11 +110,10 @@ def test_missing_draws_propagate_to_intervals_and_reject_hub_quantiles(
         True,
         True,
     )
-    with pytest.raises(ValueError, match="missing values"):
-        postprocess.samples_to_hubverse(samples, "test", ORIGIN, "quantiles")
-    assert (
-        postprocess.samples_to_hubverse(samples, "test", ORIGIN).height
-        == samples.height
+    hub = postprocess.samples_to_hubverse(samples, "test", ORIGIN)
+    assert hub.height == samples.height
+    assert_frame_equal(
+        hub.select(pl.col("value").alias(".value")), samples.select(".value")
     )
 
 
@@ -150,11 +135,6 @@ def test_intervals_preserve_empty_sample_schema(samples):
     ci = plots.summarize_intervals(samples.clear())
     assert ci.is_empty()
     assert ci.schema == plots.summarize_intervals(samples).schema
-
-
-def test_hubverse_rejects_invalid_mode(samples):
-    with pytest.raises(ValueError, match="output_type"):
-        postprocess.samples_to_hubverse(samples, "test", ORIGIN, "invalid")
 
 
 def test_integer_samples_and_single_draw_groups(samples):

@@ -175,13 +175,3 @@ def write_forecast_figures(model_fit_dir: Path, ci: pl.DataFrame) -> None:
                 filename=fig_dir / f"{directory.name}_{key[-1]}_{transform}.pdf",
                 verbose=False,
             )
-
-
-def make_figures_from_model_fit_dir(
-    model_fit_dir: Path, save_ci: bool = False, save_figs: bool = True
-) -> None:
-    """Generate forecast intervals and optionally save them and PDF figures."""
-    directory = Path(model_fit_dir)
-    ci = get_ci(directory, save=save_ci)
-    if save_figs:
-        write_forecast_figures(directory, ci)

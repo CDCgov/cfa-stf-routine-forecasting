@@ -150,9 +150,9 @@ def test_integer_samples_and_single_draw_groups(samples):
 
 def test_get_ci_reuses_cache_and_save_flags(samples, tmp_path):
     write_tabular(samples, tmp_path / "samples.parquet")
-    plots.make_figures_from_model_fit_dir(tmp_path, save_ci=False, save_figs=False)
+    plots.get_ci(tmp_path, save=False)
     assert not (tmp_path / "ci.parquet").exists()
-    plots.make_figures_from_model_fit_dir(tmp_path, save_ci=True, save_figs=False)
+    plots.get_ci(tmp_path, save=True)
     cached = read_tabular(tmp_path / "ci.parquet")
     (tmp_path / "samples.parquet").unlink()
     assert_frame_equal(plots.get_ci(tmp_path, save=True), cached)
@@ -170,7 +170,7 @@ def test_figures_keep_variables_and_observations_separate(samples, tmp_path):
         .with_columns(pl.lit("train").alias("data_type")),
         directory / "data/combined_data.tsv",
     )
-    plots.make_figures_from_model_fit_dir(directory)
+    plots.write_forecast_figures(directory, plots.get_ci(directory))
     assert not (directory / "ci.parquet").exists()
     pdfs = sorted((directory / "figures").glob("*.pdf"))
     assert {pdf.name for pdf in pdfs} == {

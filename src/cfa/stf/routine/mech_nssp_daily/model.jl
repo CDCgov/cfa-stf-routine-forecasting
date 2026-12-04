@@ -47,7 +47,6 @@ const Initialisation = Union{PeakAtStartInitialisation, PeakFromHistoryInitialis
     fixed::Fixed = Fixed()
     seasonality::SeasonalityConfig = SeasonalityConfig()
     day_of_week::DayOfWeekConfig = NoDayOfWeekConfig()
-    observation::ReportingModeConfig = CorrectedObservations()
 end
 
 function parse_epi_config(raw::AbstractDict)
@@ -165,9 +164,8 @@ function build_model(ctx)
         epi.day_of_week, TrendAscertainment(), ctx.start_date, history;
         phi = fixed.phi, precomputed = get(ctx, :day_of_week_effects, nothing),
     )
-    reporting = build_reporting_observation(
-        epi.observation, day_of_week.modifier, get(ctx, :reporting_fractions, nothing),
-    )
+    # Counts are fitted as reported, against an expectation thinned by each day's reporting fraction.
+    reporting = ReportingFractionModifier(day_of_week.modifier, ctx.reporting_fractions)
     learn = if isempty(ctx.learn_params)
         default_learned(epi)
     else

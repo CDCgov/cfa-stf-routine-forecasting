@@ -16,7 +16,7 @@ export prepare_triangle, fit_state, resume_forecast, parse_cli
 
 const SETTLED_TOLERANCE = 1.0e-12
 const COUNT_TARGET = "ed_visit_count"
-const GRID_COLUMNS = (:counts, :raw_counts, :reporting_fraction)
+const GRID_COLUMNS = (:counts, :reporting_fraction)
 
 # --- data --------------------------------------------------------------------------------------
 
@@ -24,11 +24,11 @@ const GRID_COLUMNS = (:counts, :raw_counts, :reporting_fraction)
     prepare_triangle(rows, location) -> DataFrame
 
 One location's count rows of a reporting triangle (`date`, `as_of`, `location`, `observation`,
-`raw_observation`, `reporting_fraction`, optionally `target`) with the typed columns the runner
-works on: `counts` (the nowcast-corrected observation, rounded), `raw_counts`, `reporting_fraction`.
+`reporting_fraction`, optionally `target`) with the typed columns the runner works on: `counts`
+(the observation as reported, rounded) and `reporting_fraction`.
 """
 function prepare_triangle(rows::DataFrame, location::AbstractString)
-    required = [:date, :as_of, :location, :observation, :raw_observation, :reporting_fraction]
+    required = [:date, :as_of, :location, :observation, :reporting_fraction]
     absent = setdiff(required, propertynames(rows))
     isempty(absent) || error("daily NSSP input is missing columns $absent")
     keep = lowercase.(string.(rows.location)) .== lowercase(location)
@@ -37,15 +37,16 @@ function prepare_triangle(rows::DataFrame, location::AbstractString)
     rows = rows[keep, :]
     triangle = DataFrame(
         date = Date.(rows.date), as_of = Date.(rows.as_of), counts = round.(Int, rows.observation),
-        raw_counts = round.(Int, rows.raw_observation), reporting_fraction = Float64.(rows.reporting_fraction),
+        reporting_fraction = Float64.(rows.reporting_fraction),
     )
-    all(>=(0), triangle.counts) && all(>=(0), triangle.raw_counts) || error("daily NSSP counts must be nonnegative")
+    all(>=(0), triangle.counts) || error("daily NSSP counts must be nonnegative")
     all(f -> 0.0 <= f <= 1.0, triangle.reporting_fraction) || error("daily NSSP reporting_fraction must lie in [0, 1]")
     return triangle
 end
 
 # One vintage on the complete daily grid through `report_date - 1`, with the history and first
-# count the model's initial state is built from.
+# count the model's initial state is built from. The history keeps fully reported days only: a
+# provisional count is a share of the day's final one.
 function daily_grid(vintage::DataFrame, report_date::Date; start_date::Union{Nothing, Date} = nothing)
     inside = (vintage.date .<= report_date - Day(1)) .&
         (start_date === nothing ? trues(nrow(vintage)) : vintage.date .>= start_date)
@@ -58,7 +59,8 @@ function daily_grid(vintage::DataFrame, report_date::Date; start_date::Union{Not
     )
     ismissing(first(asof.counts)) && error("vintage $report_date must start with an observed count")
     prepared = prepare_day_of_week_history(asof.date, asof.counts, report_date)
-    observed = findall(!ismissing, prepared.counts)
+    settled = coalesce.(asof.reporting_fraction, 1.0) .>= 1.0 - SETTLED_TOLERANCE
+    observed = [i for i in eachindex(prepared.counts) if !ismissing(prepared.counts[i]) && settled[i]]
     history = (
         times = Float64[Dates.value(prepared.dates[i] - first(asof.date)) for i in observed],
         counts = Float64[prepared.counts[i] for i in observed],
@@ -140,10 +142,6 @@ function build_engine(hooks, inputs::AbstractDict; reporting_fractions = nothing
     return (; bundle, engine)
 end
 
-# The likelihood sees the corrected counts, or the raw ones under a thinned expectation.
-_fit_counts(::FullReporting, counts, raw_counts) = counts
-_fit_counts(::ReportingFractionModifier, counts, raw_counts) = raw_counts
-
 _count_samples(samples::AbstractMatrix) = samples
 _count_samples(samples::AbstractArray{<:Real, 3}) = samples[:, :, 1]
 
@@ -203,7 +201,7 @@ function fit_state(
     T = nrow(asof)
     built = build_engine(hooks, inputs; reporting_fractions = asof.reporting_fraction)
     set_reporting_fractions!(built.bundle.reporting, asof.reporting_fraction)
-    observations = _fit_counts(built.bundle.reporting, asof.counts, asof.raw_counts)
+    observations = asof.counts
     n_main = min(settled_prefix_length(asof.reporting_fraction), T - 1) - revision_margin_days
     n_main >= 1 || error("no settled observations to fit at $report_date")
     fit_forecast!(built.engine, observations[1:n_main], 1; update_range = 1:n_main, emit_forecast = false)
@@ -232,8 +230,8 @@ end
         -> (; samples, target_dates, rows, diagnostics)
 
 Load the state in `state_dir`, rebuild its model from the state's own metadata, and forecast from
-`report_date`. `data` is one vintage: `date`, `counts` (nowcast-corrected; `missing` for a gap),
-`raw_counts` and `reporting_fraction`, covering at least the days after the state's last one.
+`report_date`. `data` is one vintage: `date`, `counts` (as reported; `missing` for a gap) and
+`reporting_fraction`, covering at least the days after the state's last one.
 Newly settled days go to the restored filter, the provisional tail to a fork, and the forecast
 starts on `report_date`. Nothing is written back. `rows` is the routine `samples.parquet` table;
 `diagnostics` counts the days at or before the state date whose values now differ from the ones
@@ -253,35 +251,31 @@ function resume_forecast(
 
     slot(date) = Dates.value(date - start_date) + 1
     counts = Vector{Union{Missing, Int}}(missing, T)
-    raw_counts = Vector{Union{Missing, Int}}(missing, T)
     fractions = Vector{Union{Missing, Float64}}(missing, T)
     for row in eachrow(data)
         k = slot(Date(row.date))
         (n_state < k <= T && !ismissing(row.counts)) || continue
-        counts[k], raw_counts[k] = round(Int, row.counts), round(Int, row.raw_counts)
-        fractions[k] = Float64(row.reporting_fraction)
+        counts[k], fractions[k] = round(Int, row.counts), Float64(row.reporting_fraction)
     end
     any(!ismissing, counts) || error("the data hold no observation after the state's last day $state_date")
 
     built = build_engine(hooks, inputs; reporting_fractions = fractions)
     restore_engine_state!(built.engine, saved.state; seed = origin_seed(base_seed + 1, report_date))
     set_reporting_fractions!(built.bundle.reporting, fractions)
-    observations = _fit_counts(built.bundle.reporting, counts, raw_counts)
-    assimilated = _fit_counts(built.bundle.reporting, :counts, :raw_counts)
     revised = compared = 0
     for row in eachrow(data)
         k = slot(Date(row.date))
         # A day the state saw as missing (NaN) and the data now hold counts as revised.
-        (1 <= k <= n_state && !ismissing(row[assimilated])) || continue
+        (1 <= k <= n_state && !ismissing(row.counts)) || continue
         compared += 1
-        revised += round(Int, row[assimilated]) != saved.state.truth[k]
+        revised += round(Int, row.counts) != saved.state.truth[k]
     end
 
     n_main = min(max(settled_prefix_length(fractions), n_state), T - 1)
     n_main > n_state && fit_forecast!(
-        built.engine, observations[1:n_main], 1; update_range = (n_state + 1):n_main, emit_forecast = false,
+        built.engine, counts[1:n_main], 1; update_range = (n_state + 1):n_main, emit_forecast = false,
     )
-    samples = fork_forecast(built.engine, observations, n_main, origin_seed(base_seed, report_date))
+    samples = fork_forecast(built.engine, counts, n_main, origin_seed(base_seed, report_date))
     target_dates = report_date .+ Day.(0:(size(samples, 1) - 1))
     if forecast_through !== nothing
         keep = Dates.value(forecast_through - report_date) + 1

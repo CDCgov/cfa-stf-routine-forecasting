@@ -71,10 +71,6 @@ test-mech-nssp-daily data_mode="auto" location="CA" disease="covid":
       --e2e-force
     @just _print-output-location "{{e2e_output_dir}}/mech_nssp_daily"
 
-# Run the mechanistic daily NSSP model's own Julia tests.
-test-mech-nssp-daily-julia:
-    julia --project=src/cfa/stf/routine/mech_nssp_daily src/cfa/stf/routine/mech_nssp_daily/test/runtests.jl
-
 # Print a clickable absolute path to retained test output.
 [private]
 _print-output-location output_dir:

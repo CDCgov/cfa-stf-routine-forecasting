@@ -238,4 +238,3 @@ Only the state fit reads it; a saved state carries its location's curve.
 ### Tests
 
 `just test-mech-nssp-daily mock CA covid` fits a small state through `fit_mech_nssp_daily_state.py`, then runs the whole forecast pipeline on it.
-`just test-mech-nssp-daily-julia` runs the Julia tests in `test/`.

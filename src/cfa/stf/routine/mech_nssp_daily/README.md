@@ -141,7 +141,7 @@ All of this lives in the `ConfigurableEpi` package; `runner.jl` only prepares da
   | `Project.toml`, `Manifest.toml`    | Pinned Julia environment. `ConfigurableEpi` and `AlgebraicEpiMech` are pinned to release `v0.3.3` by URL, subdirectory and tag. |
   | `test/`                            | A smoke test on a synthetic reporting triangle: the model builds and filters, and a state is fitted, saved and resumed.         |
   | `indoor_activity_climatology.csv2` | The seasonal curves `fit_state.jl` reads; see [The climatology table](#the-climatology-table).                                  |
-  | `fit_mech_nssp_daily_state.py`     | The state fit: builds the reporting triangle from NSSP vintages, runs `fit_state.jl` and publishes the state.                   |
+  | `fit_mech_nssp_daily_state.py`     | The state fit: builds the vintaged counts from the latest NSSP data, runs `fit_state.jl` and publishes the state.               |
   | `forecast_mech_nssp_daily.py`      | The forecast adapter: `MechNSSPDailyPipeline` and its `main()`.                                                                 |
   | `state.py`                         | Publishes a fitted state and finds a location's newest one.                                                                     |
   | `prep_mech_nssp_daily_data.py`     | Builds the JSON vintage from a forecast run's NSSP data.                                                                        |
@@ -166,24 +166,21 @@ To refit days that already have a state, for example after changing `config.toml
 
 ### Fitting states
 
-`fit_mech_nssp_daily_state.py` fits one location's state from the newest NSSP version published on or before a report date.
-It builds the reporting triangle `fit_state.jl` reads from up to three vintages:
+`fit_mech_nssp_daily_state.py` fits one location's state from the latest NSSP version, loaded the same way the forecast pipelines load it.
+`fit_state.jl` can take a reporting triangle of true as-of vintages.
+Here it is given vintaged counts instead: the one version's counts under three vintage dates.
 
-- **The report vintage** supplies the days the state assimilates.
-  The state ends on the last fully reported day, a few days before the report date.
-- **The `initialisation_origin` vintage** (`config.toml`, 2 October 2024) supplies the history the model's initial condition is built from.
-- **The weekday-effect vintage** (21 February 2024, the first report date the model was developed on) supplies the counts the weekday effect is estimated from.
+- **The report vintage** is the version itself, with a reporting fraction for each day as described under [The JSON vintage](#the-json-vintage).
+  It supplies the days the state assimilates; the state ends on the last fully reported day, a few days before the report date.
+- **The `initialisation_origin` vintage** (`config.toml`, 2 October 2024) is the days before that date, which the model's initial condition is built from.
+- **The weekday-effect vintage** (21 February 2024, the first report date the model was developed on) is the days before that date, which the weekday effect is estimated from.
 
-Each of the two earlier vintages takes the NSSP version published on that date or in the six days before it.
-Where the feed holds no such version, the vintage is rebuilt from the report vintage's counts for the days before it, treated as fully reported.
-The log says which was used.
+The two earlier vintages hold the latest counts for their days, as fully reported, not the counts known on those dates.
+A fit made now has no reason to hide later revisions from itself, so it starts from the best counts there are.
 
-Days in a real vintage get reporting fractions as described under [The JSON vintage](#the-json-vintage), from the distribution looked up at that vintage's date.
-If no distribution is recorded that far back, the report date's is used, with a warning.
-
-If the newest NSSP version is older than the report date asked for, the state is fitted to that version's date, so that days with no data yet are not taken for settled gaps.
+If the latest NSSP version is not dated the day the fit is run for, the state is fitted to the version's own date, so that days with no data yet are not taken for settled gaps.
 With `fail_on_stale_data` the fit stops instead.
-If a state fitted to that vintage or a later one is already published, the fit does nothing.
+If a state fitted to that version or a later one is already published, the fit does nothing.
 
 The population comes from the shared location table, and the seasonal curve from the climatology table in this directory.
 
@@ -208,7 +205,7 @@ The older the state, the more days each forecast has to assimilate first.
 
 Each reported day carries its count as reported and its reporting fraction $f$.
 The fraction comes from the NNH right-truncation distribution for the location, looked up at the NSSP vintage date: it is the cumulative distribution at the day's age in days before that vintage, and 1 once the distribution is complete.
-The state fit prepares its vintages the same way.
+The state fit prepares its report vintage the same way.
 `report_date` is the forecast date.
 
 Nothing is held back from the model: `exclude_last_n_days` defaults to 0 for this model, because it weights the provisional tail by its reporting fractions.

@@ -104,3 +104,10 @@ nowcastautogp_sensor = dg.AutomationConditionSensorDefinition(
     run_tags=azure_batch_4cpu_execution_config.to_run_tags(),
     use_user_code_server=True,  # allows for custom automation conditions
 )
+
+mech_nssp_daily_sensor = dg.AutomationConditionSensorDefinition(
+    name="MechNSSPDaily",
+    target=dg.AssetSelection.groups("MechNSSPDaily"),
+    run_tags=azure_batch_4cpu_execution_config.to_run_tags(),
+    use_user_code_server=True,  # allows for custom automation conditions
+)

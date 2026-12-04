@@ -1,4 +1,5 @@
 import datetime as dt
+import json
 from collections.abc import Collection
 from pathlib import Path
 
@@ -158,3 +159,71 @@ def make_test_forecast_run(
         surveillance=surveillance,
         requested_window=forecast_window,
     )
+
+
+def write_test_mech_state(
+    state_root: Path,
+    *,
+    loc: str = "CA",
+    disease: str = "covid",
+    result_set: str = "test-set",
+    state_date: dt.date = dt.date(2024, 12, 10),
+    start_date: dt.date = dt.date(2024, 5, 4),
+    n_ahead: int = 42,
+    report_date: dt.date | None = None,
+    pointer: bool = True,
+    prefix: str = "mech-states",
+) -> Path:
+    """Lay out a saved mechanistic NSSP state as `publish_state` does.
+
+    Only the manifest metadata the pipeline reads is written; the parquet tables
+    are empty placeholders, so the state can be resolved but not resumed.
+    """
+    relative = (
+        Path(prefix)
+        / "mech_nssp_daily"
+        / disease
+        / result_set
+        / "states"
+        / state_date.isoformat()
+        / loc
+    )
+    state_dir = state_root / relative
+    state_dir.mkdir(parents=True)
+    tables = ["particle_weights.parquet", "particles.parquet"]
+    for name in tables:
+        (state_dir / name).touch()
+    (state_dir / "manifest.toml").write_text(
+        f"""
+kind = "split_mixture"
+schema_version = 1
+
+[metadata]
+data_report_date = {(report_date or state_date + dt.timedelta(days=2)).isoformat()}
+state_date = {state_date.isoformat()}
+
+[metadata.inputs]
+disease = "{disease}"
+location = "{loc.lower()}"
+n_ahead = {n_ahead}
+start_date = {start_date.isoformat()}
+
+[metadata.provenance]
+julia_version = "1.13.4"
+"""
+    )
+    if pointer:
+        pointer_path = state_dir.parents[2] / "latest" / f"{loc}.json"
+        pointer_path.parent.mkdir(exist_ok=True)
+        pointer_path.write_text(
+            json.dumps(
+                {
+                    "path": relative.as_posix(),
+                    "state_date": state_date.isoformat(),
+                    "location": loc,
+                    "files": [*tables, "manifest.toml"],
+                    "published_at": "2024-12-11T00:00:00+00:00",
+                }
+            )
+        )
+    return state_dir

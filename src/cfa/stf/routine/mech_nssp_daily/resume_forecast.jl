@@ -3,8 +3,8 @@
 #   julia --project=. --threads=4 resume_forecast.jl --state-dir=states/NY --json-input=input.json \
 #       --output-dir=out [--seed=2026]
 #
-# The JSON input holds one nowcast-corrected vintage: `dates`, `observations` (`null` for a gap),
-# `raw_observations`, `reporting_fractions`, `report_date` and optionally `forecast_through`.
+# The JSON input holds one vintage: `dates`, `observations` (counts as reported; `null` for a
+# gap), `reporting_fractions`, `report_date` and optionally `forecast_through`.
 
 using ConfigurableEpi
 using DataFramesMeta: DataFrame
@@ -22,7 +22,7 @@ function main(args)
     optional(values) = Union{Missing, Float64}[v === nothing ? missing : Float64(v) for v in values]
     data = DataFrame(
         date = Date.(String.(input.dates)), counts = optional(input.observations),
-        raw_counts = optional(input.raw_observations), reporting_fraction = optional(input.reporting_fractions),
+        reporting_fraction = optional(input.reporting_fractions),
     )
     hooks = (;
         MechNSSPDailyModel.parse_epi_config, MechNSSPDailyModel.default_priors,

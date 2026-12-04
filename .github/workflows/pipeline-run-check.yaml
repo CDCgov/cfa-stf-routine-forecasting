@@ -101,11 +101,43 @@ jobs:
 
       - name: Set up routine forecasting Julia
         uses: ./.github/actions/setup-routine-forecasting-julia
+        with:
+          projects: nowcastautogp
 
       - name: Run NowcastAutoGP model test
         run: >-
           uv run pytest -s
           tests/integration/test_nowcastautogp_forecast.py
+          --e2e-data-mode mock
+          --model-test-location CA
+          --model-test-disease covid
+
+  mech-nssp-daily:
+    name: Mechanistic daily NSSP model test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up routine forecasting Python
+        uses: ./.github/actions/setup-routine-forecasting-python
+
+      - name: Set up routine forecasting R
+        uses: ./.github/actions/setup-routine-forecasting-r
+
+      - name: Set up routine forecasting Julia
+        uses: ./.github/actions/setup-routine-forecasting-julia
+        with:
+          projects: mech_nssp_daily
+
+      - name: Run the model's Julia tests
+        run: >-
+          julia --project=src/cfa/stf/routine/mech_nssp_daily
+          src/cfa/stf/routine/mech_nssp_daily/test/runtests.jl
+
+      - name: Run mechanistic daily NSSP model test
+        run: >-
+          uv run pytest -s
+          tests/integration/test_mech_nssp_daily_forecast.py
           --e2e-data-mode mock
           --model-test-location CA
           --model-test-disease covid

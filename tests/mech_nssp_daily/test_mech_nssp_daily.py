@@ -1,0 +1,137 @@
+"""Guards on the mechanistic NSSP state store and state fit.
+
+These are the behaviours that would fail silently or touch published states.
+The happy path is covered by the integration test.
+"""
+
+import datetime as dt
+import json
+import logging
+import shutil
+from unittest.mock import Mock
+
+import polars as pl
+import pytest
+from tests.factories import write_test_mech_state
+
+from cfa.stf.routine.data import data_access
+from cfa.stf.routine.mech_nssp_daily import fit_mech_nssp_daily_state as fit_module
+from cfa.stf.routine.mech_nssp_daily.state import (
+    MissingStateError,
+    publish_state,
+    resolve_state,
+)
+
+STORE = {"loc": "CA", "disease": "covid", "result_set": "test-set"}
+VERSION_DATE = dt.date(2024, 12, 18)
+
+
+def _fitted(tmp_path, name, **kwargs):
+    """A state directory as `fit_state.jl` leaves it, outside the state root."""
+    return write_test_mech_state(tmp_path / name, pointer=False, **kwargs)
+
+
+def test_published_state_is_never_replaced(tmp_path):
+    root = tmp_path / "root"
+    publish_state(_fitted(tmp_path, "first"), root, **STORE)
+
+    with pytest.raises(FileExistsError, match="never replaced"):
+        publish_state(_fitted(tmp_path, "again"), root, **STORE)
+
+
+def test_pointer_only_moves_forward_in_state_date(tmp_path):
+    root = tmp_path / "root"
+    newer = publish_state(
+        _fitted(tmp_path, "newer", state_date=dt.date(2024, 12, 17)), root, **STORE
+    )
+
+    publish_state(
+        _fitted(tmp_path, "older", state_date=dt.date(2024, 12, 10)), root, **STORE
+    )
+
+    resolved = resolve_state(root, **STORE)
+    assert (resolved.source, resolved.state_dir) == ("pointer", newer.state_dir)
+
+
+@pytest.mark.parametrize("path", ["/etc", "mech-states/../../elsewhere"])
+def test_pointer_path_outside_the_state_root_is_rejected(tmp_path, path):
+    state_dir = write_test_mech_state(tmp_path)
+    pointer = state_dir.parents[2] / "latest" / "CA.json"
+    pointer.write_text(json.dumps({**json.loads(pointer.read_text()), "path": path}))
+
+    with pytest.raises(ValueError, match="invalid state path"):
+        resolve_state(tmp_path, **STORE)
+
+
+def test_unfitted_location_is_told_apart_from_an_empty_result_set(tmp_path):
+    write_test_mech_state(tmp_path, loc="NY")
+
+    # The Dagster asset skips a location that was never fitted ...
+    with pytest.raises(MissingStateError):
+        resolve_state(tmp_path, **STORE)
+    # ... but a result set with no states at all must stop the run.
+    with pytest.raises(FileNotFoundError) as error:
+        resolve_state(tmp_path, **{**STORE, "result_set": "unpublished"})
+    assert not isinstance(error.value, MissingStateError)
+
+
+@pytest.fixture
+def julia_fit(monkeypatch, tmp_path):
+    """A feed whose latest version is dated Dec 18, and a stand-in for the Julia fit."""
+    counts = pl.DataFrame(
+        {"date": [VERSION_DATE - dt.timedelta(days=age) for age in range(352, 0, -1)]}
+    ).with_columns(
+        pl.lit("CA").alias("state_abb"),
+        pl.lit("observed_ed_visits").alias(".variable"),
+        pl.lit(50.0).alias(".value"),
+        pl.lit("train").alias("data_type"),
+        pl.lit("daily").alias("resolution"),
+    )
+
+    def load_nssp(*, forecast_date, **kwargs):
+        return data_access.NSSPData(
+            data=counts,
+            freshness=data_access.nssp_freshness(
+                selected_version_date=VERSION_DATE, forecast_date=forecast_date
+            ),
+            resolution="daily",
+        )
+
+    def fit(counts_path, state_dir, **kwargs):
+        shutil.copytree(
+            _fitted(tmp_path, "fit", report_date=kwargs["report_date"]), state_dir
+        )
+
+    fit = Mock(side_effect=fit)
+    monkeypatch.setattr(data_access, "_load_dataops_nssp", load_nssp)
+    monkeypatch.setattr(
+        fit_module, "get_nnh_right_truncation_pmf", Mock(return_value=[0.25, 0.5, 0.25])
+    )
+    monkeypatch.setattr(fit_module, "run_mech_nssp_daily_state_fit", fit)
+    return fit
+
+
+@pytest.mark.parametrize("fail_on_stale_data", [False, True])
+def test_state_is_fitted_to_the_version_found_when_the_feed_is_behind(
+    julia_fit, tmp_path, fail_on_stale_data
+):
+    def fit_for_the_next_day():
+        return fit_module.main(
+            disease="covid",
+            loc="CA",
+            report_date=VERSION_DATE + dt.timedelta(days=1),
+            state_root=tmp_path / "root",
+            result_set="test-set",
+            fail_on_stale_data=fail_on_stale_data,
+            logger=logging.getLogger("test-mech-nssp-daily"),
+        )
+
+    if fail_on_stale_data:
+        with pytest.raises(RuntimeError, match="Stale input data"):
+            fit_for_the_next_day()
+        julia_fit.assert_not_called()
+    else:
+        state = fit_for_the_next_day()
+        # A day with no data must not be assimilated as if it were a settled gap.
+        assert julia_fit.call_args.kwargs["report_date"] == VERSION_DATE
+        assert state.report_date == VERSION_DATE

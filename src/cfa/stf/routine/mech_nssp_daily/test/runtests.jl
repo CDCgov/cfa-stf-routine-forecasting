@@ -22,9 +22,10 @@ include(joinpath(@__DIR__, "fixtures.jl"))
         (;
             pop = POPULATION, i0 = grid.i0, loc = "ny", start_date, step_days = 1.0,
             priors = build_priors(prior_specs), prior_specs, learn_params = Symbol[], history = grid.history,
-            epi, climatology = CLIMATOLOGY,
+            epi, climatology = CLIMATOLOGY, reporting_fractions = grid.asof.reporting_fraction,
         )
     )
+    @test bundle.reporting isa ReportingFractionModifier
     @test collect(keys(bundle.model.priors)) == HOOKS.default_learned(epi)
     engine = build_inference(
         PF(n_particles = 50, threads = false), LiuWest(), bundle.model;
@@ -42,6 +43,7 @@ include(joinpath(@__DIR__, "fixtures.jl"))
                 pop = POPULATION, i0 = 30.0, loc = "ny", start_date, step_days = 1.0,
                 priors = build_priors(prior_specs), prior_specs, learn_params = Symbol[], history,
                 epi = HOOKS.parse_epi_config(raw), climatology = CLIMATOLOGY,
+                reporting_fractions = grid.asof.reporting_fraction,
             )
         ).model
         x0 = model.build_x0(model.hyperparams)
@@ -58,7 +60,7 @@ end
     )
     @test fit.state_date == Date("2024-10-06") && all(isfinite, fit.samples)
     latest = select(
-        asof_series(triangle; r_k = Date("2024-10-16")), :date, :counts, :raw_counts, :reporting_fraction,
+        asof_series(triangle; r_k = Date("2024-10-16")), :date, :counts, :reporting_fraction,
     )
     forecast = resume_forecast(HOOKS, fit.state_dir, latest; report_date = Date("2024-10-16"))
     @test size(forecast.samples) == (2, 10) && all(isfinite, forecast.samples)

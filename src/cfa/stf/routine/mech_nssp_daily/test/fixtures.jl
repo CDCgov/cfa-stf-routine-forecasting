@@ -15,8 +15,7 @@ function triangle_rows(; first_date = Date("2024-07-01"))
         push!(
             rows, (;
                 date, as_of = report_date, location = "ny", target = "ed_visit_count",
-                observation = provisional ? round(Int, raw / 0.8) : raw,
-                raw_observation = provisional ? round(Int, 0.8 * raw) : raw,
+                observation = provisional ? round(Int, 0.8 * raw) : raw,
                 reporting_fraction = provisional ? 0.8 : 1.0,
             )
         )

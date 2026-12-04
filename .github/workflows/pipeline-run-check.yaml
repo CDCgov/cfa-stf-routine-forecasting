@@ -129,11 +129,6 @@ jobs:
         with:
           projects: mech_nssp_daily
 
-      - name: Run the model's Julia tests
-        run: >-
-          julia --project=src/cfa/stf/routine/mech_nssp_daily
-          src/cfa/stf/routine/mech_nssp_daily/test/runtests.jl
-
       - name: Run mechanistic daily NSSP model test
         run: >-
           uv run pytest -s

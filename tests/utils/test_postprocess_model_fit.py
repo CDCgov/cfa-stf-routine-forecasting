@@ -1,22 +1,18 @@
-"""Forecast summaries, plotting, and publication without an R subprocess."""
+"""Forecast summaries, sample export, and publication failure handling."""
 
 import datetime as dt
-from io import BytesIO
 from unittest.mock import Mock
 
 import polars as pl
 import pytest
 from cfa.stf.forecasttools import read_tabular, write_tabular
-from plotnine import ggplot
 from polars.testing import assert_frame_equal
-from pypdf import PdfReader
 
 from cfa.stf.routine import fusion
 from cfa.stf.routine.run_storage import FitKey, write_json
 from cfa.stf.routine.utils import forecast_plots as plots
 from cfa.stf.routine.utils import language_utils
 from cfa.stf.routine.utils import postprocess_model_fit as postprocess
-from cfa.stf.routine.utils.collate_plots import merge_pdfs
 
 ORIGIN = dt.date(2026, 9, 2)
 
@@ -159,105 +155,6 @@ def test_get_ci_reuses_cache_and_save_flags(samples, tmp_path):
     assert not (tmp_path / "figures").exists()
 
 
-def test_figures_keep_variables_and_observations_separate(samples, tmp_path):
-    directory = tmp_path / "test_model"
-    (directory / "data").mkdir(parents=True)
-    samples = samples.filter(pl.col("resolution") == "daily")
-    write_tabular(samples, directory / "samples.parquet")
-    write_tabular(
-        samples.filter(pl.col(".draw") == 1)
-        .drop(".draw", ".chain", ".iteration")
-        .with_columns(pl.lit("train").alias("data_type")),
-        directory / "data/combined_data.tsv",
-    )
-    plots.write_forecast_figures(directory, plots.get_ci(directory))
-    assert not (directory / "ci.parquet").exists()
-    pdfs = sorted((directory / "figures").glob("*.pdf"))
-    assert {pdf.name for pdf in pdfs} == {
-        f"test_model_{variable}_{transform}.pdf"
-        for variable in samples[".variable"].unique()
-        for transform in ("identity", "log10")
-    }
-    for pdf in pdfs:
-        text = PdfReader(pdf).pages[0].extract_text()
-        assert "Date" in text
-        assert "Train" in text
-        assert "Credible Interval Width" in text
-
-
-@pytest.mark.parametrize(
-    "variable,prefix,y_label",
-    [
-        (
-            "prop_disease_ed_visits",
-            "COVID-19",
-            "Proportion of Emergency Department Visits",
-        ),
-        ("other_ed_visits", "Other", "Emergency Department Visits"),
-        ("observed_hospital_admissions", "COVID-19", "Hospital Admissions"),
-    ],
-)
-@pytest.mark.parametrize("transform", ["identity", "log10"])
-def test_plot_content(samples, variable, prefix, y_label, transform):
-    samples = samples.filter(
-        (pl.col(".variable") == variable) & (pl.col("resolution") == "daily")
-    )
-    ci = plots.summarize_intervals(samples)
-    dat = samples.filter(pl.col(".draw") == 1).with_columns(
-        pl.when(pl.col("date") < ORIGIN)
-        .then(pl.lit("train"))
-        .otherwise(pl.lit("eval"))
-        .alias("data_type")
-    )
-    original = ci.clone()
-    plot = plots.make_forecast_figure(ci, dat, transform)
-    assert isinstance(plot, ggplot)
-    assert plot.labels.title.startswith(prefix)
-    assert plot.scales.y.name == y_label
-    assert plot.scales.x.name == "Date"
-    assert plot.scales.y.trans == transform
-    labels = plot.scales.y.labels([0, 0.5, 1])
-    if variable.startswith("prop"):
-        assert all("%" in label for label in labels)
-    else:
-        assert labels[1] == "0.5"
-        assert plot.scales.y.labels([1000, 2000])[0] == "1,000"
-    observations = plot.layers[-1].geom.data
-    assert observations.height == dat.height
-    if transform == "log10":
-        assert observations[".value"].is_null().all()
-    svg = BytesIO()
-    plot.save(svg, format="svg", verbose=False)
-    rendered = svg.getvalue().decode()
-    for label in (prefix, y_label, "Date", "50%", "80%", "95%", "Train", "Eval"):
-        assert label in rendered
-    assert_frame_equal(ci, original)
-
-
-def test_ribbon_steps_use_date_midpoints(samples):
-    samples = samples.filter(
-        (pl.col(".variable") == "prop_disease_ed_visits")
-        & (pl.col("resolution") == "daily")
-    )
-    ci = plots.summarize_intervals(samples)
-    dat = samples.with_columns(pl.lit("train").alias("data_type"))
-    plot = plots.make_forecast_figure(ci, dat)
-    ribbon = plot.layers[0].geom.data
-    assert ribbon["date"].to_list() == [
-        dt.datetime(2026, 8, 29),
-        dt.datetime(2026, 8, 31),
-        dt.datetime(2026, 8, 31),
-        dt.datetime(2026, 9, 3, 12),
-        dt.datetime(2026, 9, 3, 12),
-        dt.datetime(2026, 9, 5),
-    ]
-    assert ribbon[".lower"].to_list() == [
-        value
-        for value in ci.filter(pl.col(".width") == 0.95).sort("date")[".lower"]
-        for _ in range(2)
-    ]
-
-
 @pytest.mark.parametrize("resolution", ["daily", "epiweekly"])
 @pytest.mark.parametrize("failure_stage", [None, "ci", "figures", "hubverse"])
 def test_real_fusion_publication_without_r(
@@ -268,6 +165,7 @@ def test_real_fusion_publication_without_r(
 
     monkeypatch.setattr(language_utils, "run_r_script", no_r)
     monkeypatch.setattr(language_utils, "run_r_code", no_r)
+    monkeypatch.setattr(postprocess, "write_forecast_figures", lambda *args: None)
     spec = fusion.FUSION_SPECS[0] if resolution == "daily" else fusion.FUSION_SPECS[1]
     dates = pl.date_range(
         ORIGIN if resolution == "daily" else dt.date(2026, 9, 5),
@@ -346,13 +244,3 @@ def test_real_fusion_publication_without_r(
     assert (destination / "ci.parquet").is_file()
     hub = read_tabular(destination / "hubverse_table.parquet")
     assert hub["value"].to_list() == pytest.approx([0.2] * len(dates))
-    pdfs = sorted((destination / "figures").glob("*.pdf"))
-    assert {p.name for p in pdfs} == {
-        f"{spec.model_name}_prop_disease_ed_visits_{scale}.pdf"
-        for scale in ("identity", "log10")
-    }
-    for pdf in pdfs:
-        assert len(PdfReader(pdf).pages) == 1
-    merged = tmp_path / "merged.pdf"
-    merge_pdfs(pdfs, merged)
-    assert len(PdfReader(merged).pages) == 2

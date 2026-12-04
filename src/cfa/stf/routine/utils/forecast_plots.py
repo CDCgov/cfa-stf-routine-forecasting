@@ -91,17 +91,42 @@ def make_forecast_figure(
         else ""
     )
     prefix = "Other" if variable.startswith("other") else DISEASE_LABELS[disease]
+    y_limits = None
+    subtitle = None
     if y_transform == "log10":
-        ci = ci.with_columns(
-            pl.when(pl.col(c) > 0).then(pl.col(c)).otherwise(None).alias(c)
-            for c in (".value", ".lower", ".upper")
+        ci = (
+            ci.lazy()
+            .with_columns(
+                pl.when(
+                    pl.col(".value", ".upper").is_finite()
+                    & (pl.col(".value", ".upper") > 0)
+                )
+                .then(pl.col(".value", ".upper"))
+                .otherwise(None),
+                # log10(0) is -inf, which plotnine clips at the panel edge.
+                pl.when(pl.col(".lower").is_finite() & (pl.col(".lower") >= 0))
+                .then(pl.col(".lower"))
+                .otherwise(None),
+            )
+            .collect()
         )
-        dat = dat.with_columns(
-            pl.when(pl.col(".value") > 0)
-            .then(pl.col(".value"))
-            .otherwise(None)
-            .alias(".value")
+        dat = (
+            dat.lazy()
+            .with_columns(
+                pl.when(pl.col(".value").is_finite() & (pl.col(".value") > 0))
+                .then(pl.col(".value"))
+                .otherwise(None)
+                .alias(".value")
+            )
+            .collect()
         )
+        has_positive_ci = ci.select(
+            pl.any_horizontal(pl.col(".value", ".lower", ".upper") > 0).any()
+        ).item()
+        has_positive_data = dat.select((pl.col(".value") > 0).any()).item()
+        if not has_positive_ci and not has_positive_data:
+            y_limits = (1, 10)
+            subtitle = "No positive values to display on a log10 scale."
 
     plot = ggplot()
     for width in reversed(CI_WIDTHS):
@@ -124,13 +149,19 @@ def make_forecast_figure(
             na_rm=True,
         )
     median = ci.filter(pl.col(".width") == CI_WIDTHS[0]).sort("date")
-    plot += geom_step(
-        median,
-        aes(x="date", y=".value"),
-        direction="mid",
-        color="#08519c",
-        na_rm=True,
-    )
+    median_count = median[".value"].is_not_null().sum()
+    if median_count >= 2:
+        plot += geom_step(
+            median,
+            aes(x="date", y=".value"),
+            direction="mid",
+            color="#08519c",
+            na_rm=True,
+        )
+    elif median_count == 1:
+        plot += geom_point(
+            median, aes(x="date", y=".value"), color="#08519c", na_rm=True
+        )
     return (
         plot
         + geom_point(dat, aes(x="date", y=".value", color="data_type"), na_rm=True)
@@ -139,6 +170,7 @@ def make_forecast_figure(
             name=f"Proportion of {core}" if proportion else core,
             trans=y_transform,
             labels=label_percent() if proportion else label_number(big_mark=","),
+            limits=y_limits,
         )
         + scale_fill_brewer(
             name="Credible Interval Width",
@@ -151,7 +183,7 @@ def make_forecast_figure(
             breaks=["train", "eval"],
             labels=["Train", "Eval"],
         )
-        + labs(title=f"{prefix} {core} in {location}")
+        + labs(title=f"{prefix} {core} in {location}", subtitle=subtitle)
         + theme_minimal()
         + theme(figure_size=(9.7, 6), legend_position="bottom")
     )

@@ -1,0 +1,20 @@
+[deps]
+AlgebraicEpiMech = "a6e39d6b-8b2d-49f3-aca0-f4154643f040"
+AlgebraicPetri = "4f99eebe-17bf-4e98-b6a1-2c4f205a959b"
+CSV = "336ed68f-0bac-5ca0-87d4-7b16caf5d00b"
+Catlab = "134e5e36-593f-5add-ad60-77f754baafbe"
+ConfigurableEpi = "805b86f7-2d53-4db0-a930-efd5b25deb53"
+Configurations = "5218b696-f38b-4ac9-8b61-a12ec717816d"
+DataFramesMeta = "1313f7d8-7da2-5740-9ea0-a2ca25f37964"
+Dates = "ade2ca70-3891-5945-98fb-dc099432e06a"
+JSON3 = "0f8b85d8-7281-11e9-16c2-39a750bddbf1"
+Random = "9a3f8284-a2c9-5f02-9a11-845980a1fd5c"
+TOML = "fa267f1f-6049-4f14-aa54-33bafae1ed76"
+Test = "8dfed614-e22c-5e08-85e1-65c5234f0b40"
+
+[sources]
+AlgebraicEpiMech = {rev = "v0.3.3", subdir = "AlgebraicEpiMech", url = "https://github.com/CDCgov/AlgebraicEpiModels"}
+ConfigurableEpi = {rev = "v0.3.3", subdir = "ConfigurableEpi", url = "https://github.com/CDCgov/AlgebraicEpiModels"}
+
+[compat]
+julia = "~1.13"

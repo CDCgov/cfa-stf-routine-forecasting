@@ -168,6 +168,9 @@ def test_pyrenew_pipeline_fits_predicts_and_converts_samples(
 def test_run_config_preserves_structure_and_round_trips(tmp_path):
     from yaml12 import format_yaml, parse_yaml
 
+    from cfa.stf.routine.mech_nssp_daily.forecast_mech_nssp_daily import (
+        MechNSSPDailyPipeline,
+    )
     from cfa.stf.routine.nowcastautogp.forecast_nowcastautogp import (
         NowcastAutoGPPipeline,
     )
@@ -180,6 +183,11 @@ def test_run_config_preserves_structure_and_round_trips(tmp_path):
             target="nssp",
             frequency="daily",
             exclude_date_ranges=[(dt.date(2024, 1, 1), dt.date(2024, 1, 2))],
+        ),
+        MechNSSPDailyPipeline(
+            **_common_kwargs(tmp_path),
+            state_root=Path("state-store"),
+            result_set="a-result-set",
         ),
     ]
     for pipeline in pipelines:
@@ -201,3 +209,8 @@ def test_run_config_preserves_structure_and_round_trips(tmp_path):
         "ed_visit_type": "observed",
         "exclude_date_ranges": [["2024-01-01", "2024-01-02"]],
     }
+    mech_config = pipelines[3].run_config()
+    assert mech_config["state_root"] == "state-store"
+    assert mech_config["result_set"] == "a-result-set"
+    assert mech_config["n_threads"] == 4
+    assert mech_config["seed"] is None

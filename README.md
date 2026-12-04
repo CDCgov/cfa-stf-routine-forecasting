@@ -7,6 +7,7 @@
 The STF Routine Forecasting project contains code for producing short-term forecasts of respiratory disease burden using several models:
 
 - [NowcastAutoGP](src/cfa/stf/routine/nowcastautogp)
+- [Mechanistic daily NSSP for covid](src/cfa/stf/routine/mech_nssp_daily)
 - [fable](src/cfa/stf/routine/fable)
 - [PyRenew-HEW](src/cfa/stf/routine/pyrenew_hew)
 

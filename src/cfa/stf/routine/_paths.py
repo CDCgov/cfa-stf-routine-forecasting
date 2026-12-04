@@ -4,6 +4,7 @@ from pathlib import Path
 
 PACKAGE_ROOT = Path(__file__).resolve().parent
 NOWCASTAUTOGP_DIR = PACKAGE_ROOT / "nowcastautogp"
+MECH_NSSP_DAILY_DIR = PACKAGE_ROOT / "mech_nssp_daily"
 FABLE_DIR = PACKAGE_ROOT / "fable"
 PYRENEW_HEW_DIR = PACKAGE_ROOT / "pyrenew_hew"
 UTILS_DIR = PACKAGE_ROOT / "utils"

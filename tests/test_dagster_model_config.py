@@ -6,7 +6,14 @@ from unittest.mock import Mock, call
 import dagster as dg
 import pytest
 
-from cfa.stf.routine.dagster.defs import asset_config, asset_helpers, assets
+from cfa.stf.routine.dagster.defs import (
+    asset_config,
+    asset_helpers,
+    assets,
+    automation,
+)
+from cfa.stf.routine.dagster.defs import execution as execution_defs
+from cfa.stf.routine.mech_nssp_daily.state import MissingStateError
 from cfa.stf.routine.run_storage import FitKey
 
 
@@ -177,6 +184,194 @@ def test_model_runners_use_per_model_lookbacks_and_location_overrides(
         for name, expected in shared_arguments.items():
             assert forecast.call_args.kwargs[name] == expected
         assert forecast.call_args.kwargs["n_lookback_days"] == expected_lookback
+
+
+def test_mech_nssp_daily_config_defaults():
+    config = asset_config.MechNSSPDailyConfig()
+
+    # The saved states exist for covid only.
+    assert set(config.diseases.values) == {"flu", "rsv"}
+    # Unlike the shared default of 1: the model weights the provisional tail itself.
+    assert config.exclude_last_n_days == 0
+    assert config.n_lookback_days is None
+    assert config.n_threads == 4
+    assert config.seed is None
+    assert config.timeout_seconds == 3600
+    # States sit in the shared output directory unless redirected.
+    assert config.state_root is None
+    assert (config.state_prefix, config.result_set) == (
+        "mech-states",
+        "hot-start-2026-12",
+    )
+    assert config.revision_margin_days == 0
+    assert config.state_fit_timeout_seconds == 10800
+
+
+def _run_mech_nssp_daily_helper(monkeypatch, model_config, **base_overrides):
+    monkeypatch.setattr(
+        asset_helpers, "dagster_execution_directory", lambda context, base: base / "run"
+    )
+    monkeypatch.setattr(asset_helpers, "_throw_if_backfill", Mock())
+    forecast = Mock()
+    monkeypatch.setattr(asset_helpers, "forecast_mech_nssp_daily", forecast)
+    context = SimpleNamespace(partition_key="2026-09-09", log=Mock())
+    asset_helpers._run_mech_nssp_daily(
+        context,
+        model_config,
+        _model_base_config(base_overrides),
+        asset_config.OutputConfig(output_basedir="default-output"),
+    )
+    return context, forecast
+
+
+def test_mech_nssp_daily_runner_keeps_its_own_recent_day_exclusion(monkeypatch):
+    resolve_state = Mock()
+    monkeypatch.setattr(asset_helpers, "resolve_state", resolve_state)
+
+    context, forecast = _run_mech_nssp_daily_helper(
+        monkeypatch,
+        asset_config.MechNSSPDailyConfig(result_set="a-result-set", seed=5),
+    )
+
+    # With no state_root set, states are read from the shared output directory.
+    resolve_state.assert_called_once_with(
+        "default-output",
+        loc="CA",
+        disease="covid",
+        result_set="a-result-set",
+        prefix="mech-states",
+    )
+    forecast.assert_called_once_with(
+        disease="covid",
+        loc="CA",
+        output_dir=Path("default-output/2026-09-09_forecasts/run"),
+        n_lookback_days=None,
+        state_root="default-output",
+        result_set="a-result-set",
+        state_prefix="mech-states",
+        # The location override reaches the model's own field (2); the shared
+        # default of 1 does not.
+        exclude_last_n_days=2,
+        n_threads=4,
+        seed=5,
+        timeout_seconds=3600,
+        forecast_date=dt.date(2026, 9, 9),
+        fail_on_stale_data=True,
+        logger=context.log,
+    )
+    assert (
+        asset_config.ModelBaseConfig(exclude_last_n_days=1)
+        .apply_location_overrides("US", asset_config.MechNSSPDailyConfig())
+        .exclude_last_n_days
+        == 0
+    )
+
+
+def test_mech_nssp_daily_runner_skips_a_location_without_a_state(monkeypatch):
+    monkeypatch.setattr(
+        asset_helpers,
+        "resolve_state",
+        Mock(side_effect=MissingStateError("No saved state for location CA")),
+    )
+
+    context, forecast = _run_mech_nssp_daily_helper(
+        monkeypatch, asset_config.MechNSSPDailyConfig()
+    )
+
+    forecast.assert_not_called()
+    context.log.warning.assert_called_once()
+    assert "Skipping CA covid" in context.log.warning.call_args.args[0]
+
+
+def test_mech_nssp_daily_runner_fails_when_the_state_store_is_absent(monkeypatch):
+    monkeypatch.setattr(
+        asset_helpers,
+        "resolve_state",
+        Mock(side_effect=FileNotFoundError("No saved states at default-output")),
+    )
+
+    with pytest.raises(FileNotFoundError, match="No saved states"):
+        _run_mech_nssp_daily_helper(monkeypatch, asset_config.MechNSSPDailyConfig())
+
+
+def test_mech_nssp_daily_asset_is_wired_like_the_other_e_only_models():
+    key = dg.AssetKey("mech_nssp_daily")
+    asset = assets.mech_nssp_daily
+
+    assert asset.group_names_by_key[key] == "MechNSSPDaily"
+    assert asset.asset_deps[key] == {dg.AssetKey("comprehensive_nssp_gold")}
+    assert assets.E_ONLY_MODEL_SELECTION_TAGS.items() <= asset.tags_by_key[key].items()
+    assert (
+        key
+        in assets.postprocess_forecasts.asset_deps[dg.AssetKey("postprocess_forecasts")]
+    )
+
+
+def test_mech_nssp_daily_state_runner_fits_into_the_configured_state_root(
+    monkeypatch,
+):
+    fit_state = Mock()
+    monkeypatch.setattr(asset_helpers, "fit_mech_nssp_daily_state", fit_state)
+    context = SimpleNamespace(partition_key="2026-09-09", log=Mock())
+
+    asset_helpers._run_mech_nssp_daily_state(
+        context,
+        asset_config.MechNSSPDailyConfig(
+            state_root="a-state-root",
+            result_set="a-result-set",
+            revision_margin_days=3,
+            state_fit_timeout_seconds=None,
+        ),
+        _model_base_config({}),
+        asset_config.OutputConfig(output_basedir="default-output"),
+    )
+
+    fit_state.assert_called_once_with(
+        disease="covid",
+        loc="CA",
+        report_date=dt.date(2026, 9, 9),
+        state_root="a-state-root",
+        result_set="a-result-set",
+        state_prefix="mech-states",
+        revision_margin_days=3,
+        n_threads=4,
+        timeout_seconds=None,
+        fail_on_stale_data=True,
+        logger=context.log,
+    )
+
+
+def test_mech_nssp_daily_state_asset_is_launched_by_hand():
+    key = dg.AssetKey("mech_nssp_daily_state")
+    asset = assets.mech_nssp_daily_state
+
+    assert asset.group_names_by_key[key] == "MechNSSPDailyState"
+    assert asset.asset_deps[key] == {dg.AssetKey("comprehensive_nssp_gold")}
+    # No automation, no sensor, and nothing waits on it: the forecast resumes
+    # whichever state is newest, so a week without a refit still runs.
+    assert asset.automation_conditions_by_key.get(key) is None
+    assert key not in assets.mech_nssp_daily.asset_deps[dg.AssetKey("mech_nssp_daily")]
+    assert (
+        key
+        not in assets.postprocess_forecasts.asset_deps[
+            dg.AssetKey("postprocess_forecasts")
+        ]
+    )
+    sensors = [
+        value
+        for value in vars(automation).values()
+        if isinstance(value, dg.AutomationConditionSensorDefinition)
+    ]
+    assert "MechNSSPDailyState" not in {sensor.name for sensor in sensors}
+
+
+def test_mech_nssp_daily_runs_need_no_mount_of_their_own():
+    # States live in the output container every pool already mounts.
+    assert (
+        automation.mech_nssp_daily_sensor.run_tags
+        == automation.pyrenew_sensor.run_tags
+        == execution_defs.azure_batch_4cpu_execution_config.to_run_tags()
+    )
 
 
 @pytest.mark.parametrize(

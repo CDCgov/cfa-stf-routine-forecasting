@@ -102,50 +102,6 @@ class SurveillanceInputs:
         return any(record.is_stale for record in self.freshness)
 
 
-@dataclass(frozen=True)
-class NSSPVintage:
-    """One location's daily counts for one disease, as one NSSP version held them."""
-
-    version_date: dt.date
-    data: pl.DataFrame
-
-
-def load_nssp_vintage(
-    *,
-    loc_abb: str,
-    disease: str,
-    as_of: dt.date,
-) -> NSSPVintage | None:
-    """
-    Load the newest comprehensive NSSP version published on or before a date.
-
-    This is a thin wrap around `get_nssp` that returns the version's date and its
-    ``date`` and ``value`` columns, oldest first, or None when no version is that
-    old.
-    """
-    version = resolve_nssp_version(
-        dataset="comprehensive",
-        # Versions carry a time of day; take any published during the day.
-        as_of=dt.datetime.combine(as_of, dt.time.max),
-    )
-    if not isinstance(version, dt.datetime):
-        return None
-    data = get_nssp(
-        disease=disease,
-        state_abb=loc_abb,
-        dataset="comprehensive",
-        as_of=version,
-        lazy=False,
-    )
-    return NSSPVintage(
-        version_date=version.date(),
-        data=data.filter(pl.col("date") < version.date())
-        .select("date", pl.col("value").cast(pl.Float64))
-        .drop_nulls()
-        .sort("date"),
-    )
-
-
 def resolve_latest_nssp_version() -> dt.datetime:
     version = resolve_nssp_version(dataset="comprehensive")
     if not isinstance(version, dt.datetime):

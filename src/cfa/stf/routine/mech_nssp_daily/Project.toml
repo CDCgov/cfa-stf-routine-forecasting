@@ -15,3 +15,6 @@ Test = "8dfed614-e22c-5e08-85e1-65c5234f0b40"
 [sources]
 AlgebraicEpiMech = {rev = "v0.3.3", subdir = "AlgebraicEpiMech", url = "https://github.com/CDCgov/AlgebraicEpiModels"}
 ConfigurableEpi = {rev = "v0.3.3", subdir = "ConfigurableEpi", url = "https://github.com/CDCgov/AlgebraicEpiModels"}
+
+[compat]
+julia = "~1.13"

@@ -826,7 +826,7 @@ requires-dist = [
     { name = "numpy" },
     { name = "numpyro" },
     { name = "plotnine", specifier = ">=0.15.3" },
-    { name = "polarbayes", git = "https://github.com/cdcgov/polarbayes?rev=feat%2Fpoint-interval-summaries" },
+    { name = "polarbayes", git = "https://github.com/cdcgov/polarbayes?rev=main" },
     { name = "polars", extras = ["pyarrow", "numpy"], specifier = ">=1.36" },
     { name = "py-yaml12" },
     { name = "pydantic" },
@@ -3311,7 +3311,7 @@ wheels = [
 [[package]]
 name = "polarbayes"
 version = "0.1.0"
-source = { git = "https://github.com/cdcgov/polarbayes?rev=feat%2Fpoint-interval-summaries#4a8ecdb71a782c410d27137fab9e54fe87fbf117" }
+source = { git = "https://github.com/cdcgov/polarbayes?rev=main#ec55d797d21254aa7dc96e576df37ad6fe121bc4" }
 dependencies = [
     { name = "arviz-base" },
     { name = "arviz-stats", extra = ["xarray"] },

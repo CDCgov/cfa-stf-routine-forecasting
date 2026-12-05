@@ -777,8 +777,10 @@ dependencies = [
     { name = "cfa-stf-data" },
     { name = "cfa-stf-forecasttools" },
     { name = "jax" },
+    { name = "mizani" },
     { name = "numpy" },
     { name = "numpyro" },
+    { name = "plotnine" },
     { name = "polarbayes" },
     { name = "polars", extra = ["numpy", "pyarrow"] },
     { name = "py-yaml12" },
@@ -799,7 +801,6 @@ dev = [
     { name = "ipykernel" },
     { name = "ipywidgets" },
     { name = "jupyter" },
-    { name = "plotnine" },
     { name = "pre-commit" },
     { name = "py-yaml12" },
     { name = "pytest" },
@@ -808,7 +809,6 @@ dev = [
     { name = "rich" },
 ]
 test = [
-    { name = "plotnine" },
     { name = "pytest" },
     { name = "pytest-cov" },
     { name = "pytest-mpl" },
@@ -822,8 +822,10 @@ requires-dist = [
     { name = "cfa-stf-data", git = "https://github.com/CDCgov/cfa-stf-data?rev=v0.2.0" },
     { name = "cfa-stf-forecasttools", git = "https://github.com/CDCgov/cfa-stf-forecasttools?rev=main" },
     { name = "jax" },
+    { name = "mizani", specifier = ">=0.14" },
     { name = "numpy" },
     { name = "numpyro" },
+    { name = "plotnine", specifier = ">=0.15.3" },
     { name = "polarbayes", git = "https://github.com/cdcgov/polarbayes?rev=main" },
     { name = "polars", extras = ["pyarrow", "numpy"], specifier = ">=1.36" },
     { name = "py-yaml12" },
@@ -844,7 +846,6 @@ dev = [
     { name = "ipykernel" },
     { name = "ipywidgets" },
     { name = "jupyter", specifier = ">=1.0.0" },
-    { name = "plotnine", specifier = ">=0.15.3" },
     { name = "pre-commit", specifier = ">=4.6.0" },
     { name = "py-yaml12" },
     { name = "pytest", specifier = ">=8.3.2" },
@@ -853,7 +854,6 @@ dev = [
     { name = "rich" },
 ]
 test = [
-    { name = "plotnine", specifier = ">=0.15.3" },
     { name = "pytest", specifier = ">=8.3.2" },
     { name = "pytest-cov", specifier = ">=5.0.0" },
     { name = "pytest-mpl", specifier = ">=0.17.0" },
@@ -3311,9 +3311,11 @@ wheels = [
 [[package]]
 name = "polarbayes"
 version = "0.1.0"
-source = { git = "https://github.com/cdcgov/polarbayes?rev=main#ed546767b63afdabaac04cbb82481934513a187c" }
+source = { git = "https://github.com/cdcgov/polarbayes?rev=main#ec55d797d21254aa7dc96e576df37ad6fe121bc4" }
 dependencies = [
     { name = "arviz-base" },
+    { name = "arviz-stats", extra = ["xarray"] },
+    { name = "numpy" },
     { name = "polars", extra = ["pyarrow"] },
     { name = "xarray" },
 ]

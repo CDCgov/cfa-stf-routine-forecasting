@@ -6,11 +6,11 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from cfa.stf.routine.run_storage import FitKey, write_json
+from cfa.stf.routine.utils.postprocess_model_fit import postprocess_model_fit_dir
 from cfa.stf.routine.utils.prop_utils import (
     create_prop_fusion,
     validate_forecast_date_coverage,
 )
-from cfa.stf.routine.utils.r_utils import postprocess_model_fit_dir
 
 
 @dataclass(frozen=True)

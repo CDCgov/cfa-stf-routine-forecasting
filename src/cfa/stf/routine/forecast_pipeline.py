@@ -18,10 +18,7 @@ from cfa.stf.routine.data.prep_data import serialize_data
 from cfa.stf.routine.forecast_run import ForecastRun
 from cfa.stf.routine.forecast_window import ForecastWindow
 from cfa.stf.routine.run_storage import standalone_directory, write_json
-from cfa.stf.routine.utils.r_utils import (
-    make_figures_from_model_fit_dir,
-    model_fit_dir_to_hub_tbl,
-)
+from cfa.stf.routine.utils.postprocess_model_fit import postprocess_model_fit_dir
 
 
 class ForecastPipeline(ABC):
@@ -151,12 +148,7 @@ class ForecastPipeline(ABC):
 
     def publish_outputs(self, run: ForecastRun) -> None:
         """Generate standard plots and the model-level Hubverse table."""
-        make_figures_from_model_fit_dir(
-            model_fit_dir=run.model_dir,
-            save_figs=True,
-            save_ci=True,
-        )
-        model_fit_dir_to_hub_tbl(run.model_dir, forecast_date=run.forecast_date)
+        postprocess_model_fit_dir(run.model_dir, forecast_date=run.forecast_date)
         self.logger.info("Postprocessing complete.")
 
     def execute(self) -> None:

@@ -126,7 +126,6 @@ The base pipeline creates `data/`, `combined_data.tsv`, and `data_for_model_fit.
 The model creates `samples.parquet`; common post-processing creates `ci.parquet`, figures, and `hubverse_table.parquet`.
 Models and fusions use the shared Python `postprocess_model_fit_dir` utility.
 It reads samples once, reuses an existing `ci.parquet` or uses PolarBayes `summarize_frame` to compute medians and central 50%, 80%, and 95% credible intervals, and renders identity and log10 PDFs with plotnine.
-The PolarBayes dependency tracks `main`; `uv.lock` records the exact commit.
 Hubverse output contains samples, matching the production R pipeline.
 Horizons are measured in days for both daily and epiweekly targets, and historical samples are retained.
 Forecasttools supplies tabular I/O and the existing fusion helpers; shared post-processing does not invoke R.

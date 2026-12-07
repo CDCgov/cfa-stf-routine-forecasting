@@ -8,6 +8,7 @@ from cfa.stf.forecasttools import read_tabular, write_tabular
 from polars.testing import assert_frame_equal
 
 from cfa.stf.routine.utils.prop_utils import (
+    InvalidFusionSamplesError,
     append_prop_ed_data,
     create_prop_fusion,
 )
@@ -343,7 +344,9 @@ def test_create_prop_fusion_reports_undefined_proportions(tmp_path, num_value):
         samples = _model_frame([date, date], values, variable=variable, draws=[1, 2])
         _write_model_outputs(tmp_path / model, samples, samples.drop(".draw"))
 
-    with pytest.raises(ValueError, match="missing or nonfinite proportions") as exc:
+    with pytest.raises(
+        InvalidFusionSamplesError, match="missing or nonfinite proportions"
+    ) as exc:
         create_prop_fusion(
             numerator_dir=tmp_path / "num",
             other_dir=tmp_path / "other",

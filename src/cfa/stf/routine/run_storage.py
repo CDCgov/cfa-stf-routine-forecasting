@@ -14,6 +14,8 @@ from yaml12 import format_yaml
 
 RUN_PATTERN = re.compile(r"\d{4}-\d{2}-\d{2}-\d{2}-\d{2}-\d{2}_[\w-]+")
 NEW_YORK = ZoneInfo("America/New_York")
+COMPLETE_FIT_MARKER = "_COMPLETE"
+SKIPPED_FIT_MARKER = "_SKIPPED"
 
 
 class FitKey(NamedTuple):
@@ -103,8 +105,8 @@ def find_fits(
 ) -> dict[FitKey, Path] | dict[FitKey, list[Path]]:
     """Find completed fits, ordered by execution directory name.
 
-    Keep one path per key with "earliest" or "latest" (the default), or a list
-    of paths per key in ascending execution order with "all".
+    With "latest" (the default), a skip supersedes earlier completed fits for
+    the same key. "earliest" and "all" report historical completed fits.
     Supplied keys restrict filesystem lookups; missing fits are omitted.
     """
     if keep not in ("all", "earliest", "latest"):
@@ -113,27 +115,47 @@ def find_fits(
     if requested is not None and not requested:
         return {}
     selected: dict[FitKey, list[Path]] = {}
+    skipped: set[FitKey] = set()
+    # A successful retry publishes _COMPLETE before clearing its prior skip.
+    marker_names = (
+        (SKIPPED_FIT_MARKER, COMPLETE_FIT_MARKER)
+        if keep == "latest"
+        else (COMPLETE_FIT_MARKER,)
+    )
     for directory in sorted(base.iterdir(), reverse=keep == "latest"):
-        if keep != "all" and requested is not None and len(selected) == len(requested):
-            break
         if not directory.is_dir() or not RUN_PATTERN.fullmatch(directory.name):
             continue
-        markers = (
-            directory.glob("*/*/*/_COMPLETE")
-            if requested is None
-            else (
-                key.directory(directory) / "_COMPLETE"
-                for key in (requested if keep == "all" else requested - selected.keys())
+        if requested is None:
+            markers = (
+                sorted(
+                    directory.glob("*/*/*/_*"),
+                    key=lambda marker: marker.name != SKIPPED_FIT_MARKER,
+                )
+                if keep == "latest"
+                else directory.glob(f"*/*/*/{COMPLETE_FIT_MARKER}")
             )
-        )
+        else:
+            pending = (
+                requested if keep == "all" else requested - selected.keys() - skipped
+            )
+            if not pending:
+                break
+            markers = (
+                key.directory(directory) / name
+                for key in pending
+                for name in marker_names
+            )
         for marker in markers:
-            if not marker.is_file():
-                continue
             fit = marker.parent
             key = FitKey(fit.parent.parent.name, fit.parent.name, fit.name)
-            paths = selected.setdefault(key, [])
-            if keep == "all" or not paths:
-                paths.append(fit)
+            if key in skipped or (keep != "all" and key in selected):
+                continue
+            if marker.name not in marker_names or not marker.is_file():
+                continue
+            if marker.name == SKIPPED_FIT_MARKER:
+                skipped.add(key)
+            else:
+                selected.setdefault(key, []).append(fit)
     if keep == "all":
         return selected
     return {key: paths[0] for key, paths in selected.items()}

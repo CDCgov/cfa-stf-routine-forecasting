@@ -156,6 +156,19 @@ def test_find_fits_falls_back_when_execution_is_renamed(tmp_path):
     assert find_fits(tmp_path)[("CA", "covid", "pyrenew_e")] == first
 
 
+def test_find_fits_omits_skipped_pair_from_latest_only(tmp_path):
+    key = FitKey("CA", "covid", FUSION_SPECS[0].model_name)
+    older = fit(execution(tmp_path, "completed"), key.model)
+    skipped = key.directory(execution(tmp_path, "skipped", 1))
+    skipped.mkdir(parents=True)
+    write_json(skipped / "_SKIPPED", {"reason": "invalid samples"})
+
+    assert key not in find_fits(tmp_path)
+    assert find_fits(tmp_path, keys=[key]) == {}
+    assert find_fits(tmp_path, keys=[key], keep="earliest") == {key: older}
+    assert find_fits(tmp_path, keys=[key], keep="all") == {key: [older]}
+
+
 @pytest.mark.parametrize(
     "newer_name,filtered",
     [

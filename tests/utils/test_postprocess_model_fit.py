@@ -215,7 +215,11 @@ def test_real_fusion_publication_without_r(
     monkeypatch.setattr(postprocess, "read_tabular", read)
     destination = FitKey("CA", "covid", spec.model_name).directory(tmp_path / "output")
     destination.mkdir(parents=True)
-    (destination / "_COMPLETE").touch()
+    skip_marker = destination / "_SKIPPED"
+    if failure_stage:
+        (destination / "_COMPLETE").touch()
+    else:
+        write_json(skip_marker, {"reason": "previous fusion had invalid samples"})
 
     def fail(*args, **kwargs):
         raise OSError("publication failed")
@@ -241,6 +245,7 @@ def test_real_fusion_publication_without_r(
     fusion.materialize_fusion(spec, inputs, tmp_path / "output", "CA", "covid")
     read.assert_called_once_with(destination / "samples.parquet")
     assert (destination / "_COMPLETE").is_file()
+    assert not skip_marker.exists()
     assert (destination / "ci.parquet").is_file()
     hub = read_tabular(destination / "hubverse_table.parquet")
     assert hub["value"].to_list() == pytest.approx([0.2] * len(dates))

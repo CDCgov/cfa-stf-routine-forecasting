@@ -134,6 +134,8 @@ Models and fusion assets in the same Dagster run share an execution directory.
 `run_timestamp` is the execution start time in `America/New_York`, formatted as `YYYY-MM-DD-HH-MM-SS`; `execution_id` is the Dagster run ID or a UUID for standalone invocations.
 The execution root contains `run_config.yaml` and `execution.json`.
 Each fit records its training-window settings in `metadata.json` and receives an empty `_COMPLETE` marker after all outputs are successfully published.
+If a fusion has any missing or nonfinite sample proportions, it logs a warning and records its inputs and reason in `_SKIPPED`.
+Summaries omit that location, disease, and fusion model until a successful fusion supersedes the skip.
 
 ### Forecast sample format
 

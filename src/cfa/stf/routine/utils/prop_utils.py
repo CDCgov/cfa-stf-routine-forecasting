@@ -16,6 +16,10 @@ from cfa.stf.forecasttools import (
 from cfa.stf.routine.utils.data_utils import aggregate_long_to_epiweekly
 
 
+class InvalidFusionSamplesError(ValueError):
+    """A fusion contains missing or nonfinite sample proportions."""
+
+
 def validate_forecast_date_coverage(
     samples: pl.DataFrame, origin: dt.date, through: dt.date
 ) -> None:
@@ -114,7 +118,7 @@ def create_prop_fusion(
         .collect()
     )
     if not invalid_samples.is_empty():
-        raise ValueError(
+        raise InvalidFusionSamplesError(
             "Fusion output contains missing or nonfinite proportions: "
             f"{invalid_samples.height} invalid rows; "
             f"numerator={numerator_dir}, other={other_dir}; "

@@ -23,6 +23,7 @@ from cfa.stf.routine.run_storage import (
     dagster_execution_directory,
     execution_directory,
     find_fits,
+    find_latest_fit_outcomes,
     write_json,
 )
 from cfa.stf.routine.utils import postprocess_forecast_batches as postprocess
@@ -156,7 +157,7 @@ def test_find_fits_falls_back_when_execution_is_renamed(tmp_path):
     assert find_fits(tmp_path)[("CA", "covid", "pyrenew_e")] == first
 
 
-def test_find_fits_omits_skipped_pair_from_latest_only(tmp_path):
+def test_latest_fit_outcome_tracks_skip_until_successful_retry(tmp_path):
     key = FitKey("CA", "covid", FUSION_SPECS[0].model_name)
     older = fit(execution(tmp_path, "completed"), key.model)
     skipped = key.directory(execution(tmp_path, "skipped", 1))
@@ -167,6 +168,16 @@ def test_find_fits_omits_skipped_pair_from_latest_only(tmp_path):
     assert find_fits(tmp_path, keys=[key]) == {}
     assert find_fits(tmp_path, keys=[key], keep="earliest") == {key: older}
     assert find_fits(tmp_path, keys=[key], keep="all") == {key: [older]}
+    incomplete = execution(tmp_path, "incomplete", 2)
+    fit(incomplete, key.model, complete=False)
+    snapshot = find_latest_fit_outcomes(tmp_path)
+    assert snapshot.completed == {}
+    assert snapshot.skipped == {key: skipped}
+
+    completed = fit(execution(tmp_path, "retry", 3), key.model)
+    snapshot = find_latest_fit_outcomes(tmp_path)
+    assert snapshot.completed == {key: completed}
+    assert snapshot.skipped == {}
 
 
 @pytest.mark.parametrize(
@@ -307,12 +318,19 @@ def test_fusion_uses_executing_run_and_latest_sources(tmp_path, monkeypatch, sep
     assert pl.read_parquet(output).height == 3
     fusion = downstream / "CA/covid/prop_pyrenew_e_daily_fable_e_other"
     sources = pl.read_csv(downstream / "00_summary/sources.tsv", separator="\t")
-    assert sources.columns == ["location", "disease", "model", "path"]
+    assert sources.columns == [
+        "location",
+        "disease",
+        "model",
+        "path",
+        "status",
+        "reason",
+    ]
     assert sources.rows() == sorted(
         [
-            ("CA", "covid", spec.numerator, str(numerator)),
-            ("CA", "covid", spec.other, str(other)),
-            ("CA", "covid", spec.model_name, str(fusion)),
+            ("CA", "covid", spec.numerator, str(numerator), "complete", None),
+            ("CA", "covid", spec.other, str(other), "complete", None),
+            ("CA", "covid", spec.model_name, str(fusion), "complete", None),
         ]
     )
     assert (fusion / "_COMPLETE").read_bytes() == b""

@@ -391,8 +391,16 @@ def test_fusion_run_skips_whole_pair_after_one_invalid_sample(tmp_path, monkeypa
     postprocess.main(base, forecast_date=window.forecast_date, execution_dir=execution)
     summary = execution / "00_summary"
     sources = pl.read_csv(summary / "sources.tsv", separator="\t")
-    assert sources.filter(pl.col("model") == spec.model_name)["location"].to_list() == [
-        "US"
+    assert sources.filter(pl.col("model") == spec.model_name).rows() == [
+        (
+            "FL",
+            "covid",
+            spec.model_name,
+            str(skipped),
+            "skipped",
+            skip_record["reason"],
+        ),
+        ("US", "covid", spec.model_name, str(completed), "complete", None),
     ]
     hub_table = pl.read_parquet(
         summary / "hub_tables" / f"{window.forecast_date}-covid-hubverse-table.parquet"

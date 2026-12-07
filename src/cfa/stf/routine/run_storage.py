@@ -29,6 +29,13 @@ class FitKey(NamedTuple):
         return execution / self.location / self.disease / self.model
 
 
+class FitSnapshot(NamedTuple):
+    """Latest completed and skipped fit directories for distinct keys."""
+
+    completed: dict[FitKey, Path]
+    skipped: dict[FitKey, Path]
+
+
 def _atomic_write(path: Path, content: bytes) -> None:
     """Stage a file on the same filesystem and clean up after publication or failure."""
     with TemporaryDirectory(prefix=f".{path.name}.", dir=path.parent) as staging:
@@ -111,11 +118,41 @@ def find_fits(
     """
     if keep not in ("all", "earliest", "latest"):
         raise ValueError('keep must be "all", "earliest", or "latest"')
+    selected = _find_fit_markers(base, keys, keep=keep)
+    if keep == "all":
+        return {
+            key: [marker.parent for marker in markers]
+            for key, markers in selected.items()
+        }
+    return {
+        key: markers[0].parent
+        for key, markers in selected.items()
+        if markers[0].name == COMPLETE_FIT_MARKER
+    }
+
+
+def find_latest_fit_outcomes(base: Path) -> FitSnapshot:
+    """Find the latest recorded outcome for each fit in one scan."""
+    completed: dict[FitKey, Path] = {}
+    skipped: dict[FitKey, Path] = {}
+    for key, (marker,) in _find_fit_markers(base, None, keep="latest").items():
+        if marker.name == SKIPPED_FIT_MARKER:
+            skipped[key] = marker.parent
+        else:
+            completed[key] = marker.parent
+    return FitSnapshot(completed, skipped)
+
+
+def _find_fit_markers(
+    base: Path,
+    keys: Iterable[FitKey] | None,
+    *,
+    keep: Literal["all", "earliest", "latest"],
+) -> dict[FitKey, list[Path]]:
     requested = None if keys is None else set(keys)
     if requested is not None and not requested:
         return {}
     selected: dict[FitKey, list[Path]] = {}
-    skipped: set[FitKey] = set()
     # A successful retry publishes _COMPLETE before clearing its prior skip.
     marker_names = (
         (SKIPPED_FIT_MARKER, COMPLETE_FIT_MARKER)
@@ -135,9 +172,7 @@ def find_fits(
                 else directory.glob(f"*/*/*/{COMPLETE_FIT_MARKER}")
             )
         else:
-            pending = (
-                requested if keep == "all" else requested - selected.keys() - skipped
-            )
+            pending = requested if keep == "all" else requested - selected.keys()
             if not pending:
                 break
             markers = (
@@ -148,14 +183,9 @@ def find_fits(
         for marker in markers:
             fit = marker.parent
             key = FitKey(fit.parent.parent.name, fit.parent.name, fit.name)
-            if key in skipped or (keep != "all" and key in selected):
+            if keep != "all" and key in selected:
                 continue
             if marker.name not in marker_names or not marker.is_file():
                 continue
-            if marker.name == SKIPPED_FIT_MARKER:
-                skipped.add(key)
-            else:
-                selected.setdefault(key, []).append(fit)
-    if keep == "all":
-        return selected
-    return {key: paths[0] for key, paths in selected.items()}
+            selected.setdefault(key, []).append(marker)
+    return selected

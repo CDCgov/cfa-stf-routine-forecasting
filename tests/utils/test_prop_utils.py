@@ -331,6 +331,38 @@ def test_epiweekly_fusion_without_aggregation(tmp_path):
     assert read_tabular(tmp_path / "fusion/samples.parquet")["date"].to_list() == dates
 
 
+@pytest.mark.parametrize(
+    "num_value", [0, float("nan"), None], ids=["zero", "nan", "null"]
+)
+def test_create_prop_fusion_reports_undefined_proportions(tmp_path, num_value):
+    date = dt.date(2026, 12, 8)
+    for model, variable, values in [
+        ("num", "observed_ed_visits", [num_value, 2]),
+        ("other", "other_ed_visits", [0, 8]),
+    ]:
+        samples = _model_frame([date, date], values, variable=variable, draws=[1, 2])
+        _write_model_outputs(tmp_path / model, samples, samples.drop(".draw"))
+
+    with pytest.raises(ValueError, match="missing or nonfinite proportions") as exc:
+        create_prop_fusion(
+            numerator_dir=tmp_path / "num",
+            other_dir=tmp_path / "other",
+            destination_dir=tmp_path / "fusion",
+            augment_other_with_obs=False,
+        )
+
+    message = str(exc.value)
+    assert "1 invalid rows" in message
+    assert f"numerator={tmp_path / 'num'}" in message
+    assert f"other={tmp_path / 'other'}" in message
+    assert "2026, 12, 8" in message
+    assert "'geo_value': 'CA'" in message
+    assert "'disease': 'flu'" in message
+    assert "'.draw': 1" in message
+    assert "zero denominators" in message
+    assert not (tmp_path / "fusion" / "samples.parquet").exists()
+
+
 def test_coverage_requires_every_draw_to_cover_forecast():
     from cfa.stf.routine.utils.prop_utils import validate_forecast_date_coverage
 

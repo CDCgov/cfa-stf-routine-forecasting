@@ -108,11 +108,19 @@ def create_prop_fusion(
         other_val_col=other_var_name,
         prop_var=prop_var_name,
     ).sort("date", ".draw")
-    if (
-        prop_samples[".value"].null_count()
-        or not prop_samples[".value"].is_finite().all()
-    ):
-        raise ValueError("Fusion output contains missing or nonfinite proportions")
+    invalid_samples = (
+        prop_samples.lazy()
+        .filter(pl.col(".value").is_null() | ~pl.col(".value").is_finite())
+        .collect()
+    )
+    if not invalid_samples.is_empty():
+        raise ValueError(
+            "Fusion output contains missing or nonfinite proportions: "
+            f"{invalid_samples.height} invalid rows; "
+            f"numerator={numerator_dir}, other={other_dir}; "
+            f"examples={invalid_samples.head(5).to_dicts()}. "
+            "Check input counts for missing values and zero denominators."
+        )
     prop_data = (
         create_proportions(
             numerator_df=num_data.rename({"data_type": "num_data_type"}),

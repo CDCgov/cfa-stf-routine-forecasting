@@ -18,9 +18,11 @@ dependencies = [
     "cfa-stf-data",
     "cfa-stf-forecasttools",
     "jax",
+    "mizani>=0.14",
     "numpy",
     "numpyro",
     "polarbayes",
+    "plotnine>=0.15.3",
     "polars[pyarrow,numpy]>=1.36",
     "pydantic",
     "pygit2>=1.17.0",
@@ -69,7 +71,6 @@ dagster-config-editor = [
     "rich",
 ]
 test = [
-    "plotnine>=0.15.3",
     "pytest>=8.3.2",
     "pytest-cov>=5.0.0",
     "pytest-mpl>=0.17.0",

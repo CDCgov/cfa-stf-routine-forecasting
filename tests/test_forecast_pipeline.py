@@ -268,7 +268,7 @@ def test_model_minimum_changes_training_tail_but_preserves_requested_window(
     assert baseline_run.requested_window == constrained_run.requested_window
 
 
-@pytest.mark.parametrize("failure_stage", [None, "figures", "hubverse"])
+@pytest.mark.parametrize("failure_stage", [None, "postprocess"])
 def test_execute_runs_lifecycle_and_completes_only_after_publication(
     monkeypatch, tmp_path, caplog, failure_stage
 ):
@@ -312,13 +312,8 @@ def test_execute_runs_lifecycle_and_completes_only_after_publication(
 
     monkeypatch.setattr(
         pipeline_module,
-        "make_figures_from_model_fit_dir",
-        lambda **kwargs: publish("figures"),
-    )
-    monkeypatch.setattr(
-        pipeline_module,
-        "model_fit_dir_to_hub_tbl",
-        lambda *args, **kwargs: publish("hubverse"),
+        "postprocess_model_fit_dir",
+        lambda *args, **kwargs: publish("postprocess"),
     )
 
     with caplog.at_level(logging.INFO, logger="test-forecast-pipeline"):
@@ -336,8 +331,7 @@ def test_execute_runs_lifecycle_and_completes_only_after_publication(
         "serialize",
         "prepare_artifacts",
         "run_model",
-        "figures",
-        "hubverse",
+        "postprocess",
     ]
     assert serialize_kwargs["forecast_run"] is run
     assert run.data_dir.is_dir()
@@ -362,9 +356,6 @@ def test_identical_standalone_rerun_preserves_first_fit_and_summary(
         lambda **kwargs: make_test_surveillance_inputs(sources={"nssp"}),
     )
     monkeypatch.setattr(pipeline_module, "serialize_data", lambda **kwargs: None)
-    monkeypatch.setattr(
-        pipeline_module, "make_figures_from_model_fit_dir", lambda **kwargs: None
-    )
     values = iter([1.0, 2.0])
 
     def run_model(self, run):
@@ -378,7 +369,7 @@ def test_identical_standalone_rerun_preserves_first_fit_and_summary(
         ).write_parquet(model_dir / "hubverse_table.parquet")
 
     monkeypatch.setattr(TestPipeline, "run_model", run_model)
-    monkeypatch.setattr(pipeline_module, "model_fit_dir_to_hub_tbl", publish)
+    monkeypatch.setattr(pipeline_module, "postprocess_model_fit_dir", publish)
     first, second = _pipeline(tmp_path), _pipeline(tmp_path)
     assert first.run_config() == second.run_config()
     started = dt.datetime(2026, 9, 2, 12, tzinfo=dt.UTC)

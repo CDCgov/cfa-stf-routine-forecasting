@@ -2,15 +2,22 @@
 
 import datetime as dt
 import json
+import logging
 from dataclasses import dataclass
 from pathlib import Path
 
-from cfa.stf.routine.run_storage import FitKey, write_json
+from cfa.stf.routine.run_storage import (
+    COMPLETE_FIT_MARKER,
+    SKIPPED_FIT_MARKER,
+    FitKey,
+    write_json,
+)
+from cfa.stf.routine.utils.postprocess_model_fit import postprocess_model_fit_dir
 from cfa.stf.routine.utils.prop_utils import (
+    InvalidFusionSamplesError,
     create_prop_fusion,
     validate_forecast_date_coverage,
 )
-from cfa.stf.routine.utils.r_utils import postprocess_model_fit_dir
 
 
 @dataclass(frozen=True)
@@ -64,8 +71,10 @@ def materialize_fusion(
     execution: Path,
     location: str,
     disease: str,
-) -> Path:
-    """Write one completed fusion under the executing run's directory."""
+    *,
+    logger: logging.Logger | None = None,
+) -> Path | None:
+    """Write one completed fusion, or warn and skip a pair with invalid samples."""
     keys = spec.input_keys(location, disease)
     missing = [key for key in keys if key not in inputs]
     if missing:
@@ -81,32 +90,43 @@ def materialize_fusion(
     origin = dt.date.fromisoformat(metadata["forecast_date"])
     destination = FitKey(location, disease, spec.model_name).directory(execution)
     destination.mkdir(parents=True, exist_ok=True)
-    (destination / "_COMPLETE").unlink(missing_ok=True)
-    samples = create_prop_fusion(
-        numerator_dir=numerator,
-        other_dir=other,
-        destination_dir=destination,
-        aggregate_num=spec.aggregate_num,
-        aggregate_other=spec.aggregate_other,
-    )
+    skip_marker = destination / SKIPPED_FIT_MARKER
+    (destination / COMPLETE_FIT_MARKER).unlink(missing_ok=True)
+    provenance = {
+        "model": spec.model_name,
+        "location": location,
+        "disease": disease,
+        "forecast_date": metadata["forecast_date"],
+        "forecast_through": metadata["forecast_through"],
+        "sources": [str(numerator), str(other)],
+    }
+    try:
+        samples = create_prop_fusion(
+            numerator_dir=numerator,
+            other_dir=other,
+            destination_dir=destination,
+            aggregate_num=spec.aggregate_num,
+            aggregate_other=spec.aggregate_other,
+        )
+    except InvalidFusionSamplesError as error:
+        write_json(skip_marker, {**provenance, "reason": str(error)})
+        (logger or logging.getLogger(__name__)).warning(
+            "Skipping fusion for location=%s, disease=%s, model=%s: %s",
+            location,
+            disease,
+            spec.model_name,
+            error,
+        )
+        return None
     validate_forecast_date_coverage(
         samples,
         origin,
         dt.date.fromisoformat(metadata["forecast_through"]),
     )
-    write_json(
-        destination / "metadata.json",
-        {
-            "model": spec.model_name,
-            "location": location,
-            "disease": disease,
-            "forecast_date": metadata["forecast_date"],
-            "forecast_through": metadata["forecast_through"],
-            "sources": [str(numerator), str(other)],
-        },
-    )
+    write_json(destination / "metadata.json", provenance)
     postprocess_model_fit_dir(destination, forecast_date=origin)
-    (destination / "_COMPLETE").touch()
+    (destination / COMPLETE_FIT_MARKER).touch()
+    skip_marker.unlink(missing_ok=True)
     return destination
 
 

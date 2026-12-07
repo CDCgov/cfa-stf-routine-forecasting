@@ -1,6 +1,7 @@
 """Tests for proportion fusion model utilities."""
 
 import datetime as dt
+import re
 
 import polars as pl
 import pytest
@@ -333,15 +334,28 @@ def test_epiweekly_fusion_without_aggregation(tmp_path):
 
 
 @pytest.mark.parametrize(
-    "num_value", [0, float("nan"), None], ids=["zero", "nan", "null"]
+    ("num_value", "invalid_count", "example_draws"),
+    [
+        pytest.param(0, 7, [2, 3, 4, 5, 6], id="zero-with-bounded-examples"),
+        pytest.param(float("nan"), 1, [2], id="nan"),
+        pytest.param(None, 1, [2], id="null"),
+    ],
 )
-def test_create_prop_fusion_reports_undefined_proportions(tmp_path, num_value):
+def test_create_prop_fusion_reports_undefined_proportions(
+    tmp_path, num_value, invalid_count, example_draws
+):
     date = dt.date(2026, 12, 8)
+    sample_count = invalid_count + 2
     for model, variable, values in [
-        ("num", "observed_ed_visits", [num_value, 2]),
-        ("other", "other_ed_visits", [0, 8]),
+        ("num", "observed_ed_visits", [2] + [num_value] * invalid_count + [2]),
+        ("other", "other_ed_visits", [8] + [0] * invalid_count + [8]),
     ]:
-        samples = _model_frame([date, date], values, variable=variable, draws=[1, 2])
+        samples = _model_frame(
+            [date] * sample_count,
+            pl.Series(values, dtype=pl.Float64),
+            variable=variable,
+            draws=list(range(1, sample_count + 1)),
+        )
         _write_model_outputs(tmp_path / model, samples, samples.drop(".draw"))
 
     with pytest.raises(
@@ -355,15 +369,18 @@ def test_create_prop_fusion_reports_undefined_proportions(tmp_path, num_value):
         )
 
     message = str(exc.value)
-    assert "1 invalid rows" in message
+    assert f"{invalid_count} invalid rows" in message
     assert f"numerator={tmp_path / 'num'}" in message
     assert f"other={tmp_path / 'other'}" in message
     assert "2026, 12, 8" in message
     assert "'geo_value': 'CA'" in message
     assert "'disease': 'flu'" in message
-    assert "'.draw': 1" in message
+    assert [
+        int(draw) for draw in re.findall(r"'\.draw': (\d+)", message)
+    ] == example_draws
     assert "zero denominators" in message
     assert not (tmp_path / "fusion" / "samples.parquet").exists()
+    assert not (tmp_path / "fusion" / "data" / "combined_data.tsv").exists()
 
 
 def test_coverage_requires_every_draw_to_cover_forecast():

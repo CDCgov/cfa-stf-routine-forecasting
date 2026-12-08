@@ -2,14 +2,17 @@
 
 import argparse
 import datetime as dt
+import json
 from pathlib import Path
 
 import polars as pl
 
 from cfa.stf.routine.fusion import validate_fusion_sources
 from cfa.stf.routine.run_storage import (
+    SKIPPED_FIT_MARKER,
     FitKey,
-    find_fits,
+    FitSnapshot,
+    find_latest_fit_outcomes,
     standalone_directory,
 )
 from cfa.stf.routine.utils.collate_plots import merge_pdfs
@@ -42,17 +45,29 @@ def _fits_by_disease(selected: dict[FitKey, Path]) -> dict[str, list[Path]]:
     return dict(sorted(fits.items()))
 
 
-def write_sources_manifest(selected: dict[FitKey, Path], destination: Path) -> None:
-    """Record the selected fits in the summary's sources.tsv file."""
+def write_sources_manifest(snapshot: FitSnapshot, destination: Path) -> None:
+    """Record completed summary inputs and the latest skipped fusion outcomes."""
     summary_dir = destination / "00_summary"
     summary_dir.mkdir(parents=True, exist_ok=True)
+    rows = [
+        (*key, str(path), "complete", None) for key, path in snapshot.completed.items()
+    ]
+    for key, path in snapshot.skipped.items():
+        try:
+            reason = json.loads((path / SKIPPED_FIT_MARKER).read_text())["reason"]
+        except FileNotFoundError:
+            # A successful retry can clear the marker after discovery.
+            reason = None
+        rows.append((*key, str(path), "skipped", reason))
     pl.DataFrame(
-        [(*key, str(path)) for key, path in sorted(selected.items())],
+        sorted(rows),
         schema={
             "location": pl.String,
             "disease": pl.String,
             "model": pl.String,
             "path": pl.String,
+            "status": pl.String,
+            "reason": pl.String,
         },
         orient="row",
     ).write_csv(summary_dir / "sources.tsv", separator="\t")
@@ -93,9 +108,10 @@ def main(
     destination = execution_dir or standalone_directory(
         base, {"operation": "postprocess"}
     )
-    selected = find_fits(base)
+    snapshot = find_latest_fit_outcomes(base)
+    selected = snapshot.completed
     validate_fusion_sources(selected)
-    write_sources_manifest(selected, destination)
+    write_sources_manifest(snapshot, destination)
     write_hubverse_summaries(selected, destination, forecast_date=forecast_date)
     merge_summary_plots(selected, destination)
 

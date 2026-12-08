@@ -318,7 +318,11 @@ def _run_fusion_model(
     context.log.info(
         "Fusing %d completed input pairs for %s", len(pairs), spec.model_name
     )
-    return [
-        materialize_fusion(spec, inputs, execution, location, disease)
-        for location, disease in pairs
-    ]
+    completed = []
+    for location, disease in pairs:
+        destination = materialize_fusion(
+            spec, inputs, execution, location, disease, logger=context.log
+        )
+        if destination is not None:
+            completed.append(destination)
+    return completed

@@ -125,11 +125,18 @@ The resulting layout is:
 
 The base pipeline creates `data/`, `combined_data.tsv`, and `data_for_model_fit.json`.
 The model creates `samples.parquet`; common post-processing creates `ci.parquet`, figures, and `hubverse_table.parquet`.
+Models and fusions use the shared Python `postprocess_model_fit_dir` utility.
+It reads samples once, reuses an existing `ci.parquet` or uses PolarBayes `summarize_frame` to compute medians and central 50%, 80%, and 95% credible intervals, and renders identity and log10 PDFs with plotnine.
+Hubverse output contains samples, matching the production R pipeline.
+Horizons are measured in days for both daily and epiweekly targets, and historical samples are retained.
+Forecasttools supplies tabular I/O and the existing fusion helpers; shared post-processing does not invoke R.
 
 Models and fusion assets in the same Dagster run share an execution directory.
 `run_timestamp` is the execution start time in `America/New_York`, formatted as `YYYY-MM-DD-HH-MM-SS`; `execution_id` is the Dagster run ID or a UUID for standalone invocations.
 The execution root contains `run_config.yaml` and `execution.json`.
 Each fit records its training-window settings in `metadata.json` and receives an empty `_COMPLETE` marker after all outputs are successfully published.
+If a fusion has any missing or nonfinite sample proportions, it logs a warning and records its inputs and reason in `_SKIPPED`.
+Summaries omit that location, disease, and fusion model until a successful fusion supersedes the skip.
 
 ### Forecast sample format
 
@@ -200,7 +207,9 @@ They retain their upstream dependencies and use the completed fits on disk to se
 To add a fusion of another model pair, define a named `FusionSpec` in `fusion.py` and include it in `FUSION_SPECS` so provenance validation recognizes it.
 Pass that spec to `_run_fusion_model(context, output_config, spec)` from a Dagster asset declaring both upstream dependencies, and add the asset to the postprocessing dependencies.
 Postprocessing saves combined tables in `00_summary/hub_tables/<forecast_date>-<disease>-hubverse-table.parquet` and merged figures in `00_summary/figures/<disease>/`.
-It records the selected fits in `00_summary/sources.tsv`, with columns `location`, `disease`, `model`, and `path`.
+It records the latest outcomes in `00_summary/sources.tsv`, with columns `location`, `disease`, `model`, `path`, `status`, and `reason`.
+Rows with `status=complete` supply the summary tables and figures.
+Rows with `status=skipped` point to the skipped fusion directory and give the reason recorded in `_SKIPPED`.
 It includes every disease with completed, current fits in the forecast-date directory.
 Rerun a fusion after updating its inputs; postprocessing and plot collation raise an error if a fusion's recorded inputs differ from the latest completed fits, an input is missing, or its provenance cannot be validated.
 

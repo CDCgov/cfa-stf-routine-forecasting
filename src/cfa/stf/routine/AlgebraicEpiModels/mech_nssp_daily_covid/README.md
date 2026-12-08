@@ -199,8 +199,9 @@ For one location and forecast date it:
 `samples.parquet` holds forecast dates only, starting on the forecast date.
 The run directory also keeps `filter_state.json`, which records the filter state that was resumed, and `resume_diagnostics.toml`.
 
-The forecast assimilates every day after the filter state's last one.
-So the forecast date must be at least two days after that day, and `n_lookback_days` is best left unset, so that the data loaded reach back far enough.
+The forecast starts on the forecast date, and its data run to the day before.
+It needs at least one day of data after the filter state's last day to assimilate, so the forecast date must be at least two days after that day.
+Leave `n_lookback_days` unset, so that the data loaded reach back to the filter state's last day.
 
 ### The JSON vintage
 

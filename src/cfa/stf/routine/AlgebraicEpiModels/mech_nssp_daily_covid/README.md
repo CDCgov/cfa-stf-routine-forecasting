@@ -166,9 +166,10 @@ The manifest is copied last, so a filter state that was only partly copied is no
 A published filter state is never replaced: to withdraw one, delete its directory, and to refit days that already have a filter state, for example after changing `config.toml`, use a new `result_set`.
 Fit a location from one run at a time; two fits publishing the same location and state date at once are not guarded against.
 
-### Fitting filter states
+### Pre-baking filter states
 
-`fit_mech_nssp_daily_filter_state.py` fits one location's filter state from the latest NSSP version, loaded the same way the forecast pipelines load it.
+Pre-baking is the occasional fit that a week's forecast resumes from.
+`fit_mech_nssp_daily_filter_state.py` pre-bakes one location's filter state from the latest NSSP version, loaded the same way the forecast pipelines load it.
 That one version's counts are used for three things:
 
 - **The days the filter assimilates.** These are the fully reported days, so the filter state ends on the last of them, a few days before the version's date.

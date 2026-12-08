@@ -19,7 +19,7 @@ repos:
       - id: ruff-format
     # UV Pre-Commit Hook
   - repo: https://github.com/astral-sh/uv-pre-commit
-    rev: 0.13.9
+    rev: 0.13.10
     hooks:
       - id: uv-lock
   # Bash
@@ -58,7 +58,7 @@ repos:
         exclude: ^src/cfa/stf/routine/(nowcastautogp|mech_nssp_daily)/Manifest\.toml$
   # Quarto / Markdown
   - repo: https://github.com/jolars/panache-pre-commit
-    rev: v3.19.0
+    rev: v3.20.0
     hooks:
       - id: panache-format
       - id: panache-lint

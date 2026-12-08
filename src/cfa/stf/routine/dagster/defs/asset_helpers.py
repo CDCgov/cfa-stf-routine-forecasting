@@ -54,11 +54,9 @@ def _run_fable_e_other(
     location = model_base_config.locations.current_value
     forecast_date = dt.datetime.strptime(context.partition_key, "%Y-%m-%d").date()
 
-    loc_config = model_base_config.get_by_location(location)
     fable_e_other_config = model_base_config.apply_location_overrides(
         location, fable_e_other_config
     )
-    context.log.debug(f"loc_config: '{loc_config}'")
 
     # We let the user potentially override the basedir, but the subdirectory is
     # locked to the partition date.
@@ -78,10 +76,9 @@ def _run_fable_e_other(
         output_dir=daily_forecast_output_dir,
         n_lookback_days=fable_e_other_config.n_lookback_days,
         n_samples=fable_e_other_config.n_samples,
-        exclude_last_n_days=loc_config.exclude_last_n_days,
         ed_visit_input_resolution=ed_visit_input_resolution,
         forecast_date=forecast_date,
-        fail_on_stale_data=loc_config.fail_on_stale_data,
+        fail_on_stale_data=model_base_config.fail_on_stale_data,
     )
 
 
@@ -101,11 +98,9 @@ def _run_pyrenew_model(
     location = model_base_config.locations.current_value
     forecast_date = dt.datetime.strptime(context.partition_key, "%Y-%m-%d").date()
 
-    loc_config = model_base_config.get_by_location(location)
     pyrenew_config = model_base_config.apply_location_overrides(
         location, pyrenew_config
     )
-    context.log.debug(f"loc_config: '{loc_config}'")
 
     # We let the user potentially override the basedir, but the subdirectory is
     # locked to the partition date.
@@ -132,10 +127,9 @@ def _run_pyrenew_model(
         n_chains=pyrenew_config.n_chains,
         n_warmup=pyrenew_config.n_warmup,
         n_samples=pyrenew_config.n_samples,
-        exclude_last_n_days=loc_config.exclude_last_n_days,
         rng_key=pyrenew_config.rng_key,
         forecast_date=forecast_date,
-        fail_on_stale_data=loc_config.fail_on_stale_data,
+        fail_on_stale_data=model_base_config.fail_on_stale_data,
         **fit_flags,
         **forecast_flags,
     )
@@ -153,11 +147,9 @@ def _run_nowcastautogp_e_pct_epiweekly(
     disease = model_base_config.diseases.current_value
     location = model_base_config.locations.current_value
     forecast_date = dt.datetime.strptime(context.partition_key, "%Y-%m-%d").date()
-    loc_config = model_base_config.get_by_location(location)
     nowcastautogp_e_pct_epiweekly_config = model_base_config.apply_location_overrides(
         location, nowcastautogp_e_pct_epiweekly_config
     )
-    context.log.debug(f"loc_config: '{loc_config}'")
     daily_forecast_output_dir = Path(
         output_config.output_basedir,
         f"{context.partition_key}_forecasts",
@@ -178,7 +170,6 @@ def _run_nowcastautogp_e_pct_epiweekly(
         target="nssp",
         frequency="epiweekly",
         ed_visit_type="pct",
-        exclude_last_n_days=loc_config.exclude_last_n_days,
         n_particles=nowcastautogp_e_pct_epiweekly_config.n_particles,
         n_mcmc=nowcastautogp_e_pct_epiweekly_config.n_mcmc,
         n_hmc=nowcastautogp_e_pct_epiweekly_config.n_hmc,
@@ -188,7 +179,7 @@ def _run_nowcastautogp_e_pct_epiweekly(
         timeout_seconds=nowcastautogp_e_pct_epiweekly_config.timeout_seconds,
         nowcast_source_name="none",
         forecast_date=forecast_date,
-        fail_on_stale_data=loc_config.fail_on_stale_data,
+        fail_on_stale_data=model_base_config.fail_on_stale_data,
         logger=context.log,
     )
 

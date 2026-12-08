@@ -179,14 +179,15 @@ def test_create_prop_fusion_aggregates_with_forecasttools(tmp_path):
 
 
 def test_create_prop_fusion_augments_samples_with_observations(tmp_path):
+    legacy_eval_date = dt.date(2024, 12, 31)
     training_date = dt.date(2025, 1, 1)
     forecast_date = dt.date(2025, 1, 2)
     num_samples = _model_frame(
-        [training_date] * 2 + [forecast_date] * 2,
-        [2, 3, 4, 5],
+        [legacy_eval_date] * 2 + [training_date] * 2 + [forecast_date] * 2,
+        [2, 3, 2, 3, 4, 5],
         variable="observed_ed_visits",
-        draws=[1, 2, 1, 2],
-        data_type=["train", "train", "forecast", "forecast"],
+        draws=[1, 2] * 3,
+        data_type=["forecast", "forecast", "train", "train", "forecast", "forecast"],
     )
     other_samples = _model_frame(
         [forecast_date] * 2,
@@ -196,10 +197,10 @@ def test_create_prop_fusion_augments_samples_with_observations(tmp_path):
     )
     num_data = num_samples.filter(pl.col("date") == training_date).drop(".draw")
     other_data = _model_frame(
-        [training_date],
-        [8],
+        [legacy_eval_date, training_date],
+        [999, 8],
         variable="other_ed_visits",
-        data_type="train",
+        data_type=["eval", "train"],
     )
     _write_model_outputs(tmp_path / "num_model", num_samples, num_data)
     _write_model_outputs(tmp_path / "other_model", other_samples, other_data)
@@ -222,27 +223,16 @@ def test_create_prop_fusion_augments_samples_with_observations(tmp_path):
 
 
 @pytest.mark.parametrize(
-    ("other_data_type", "expected_data_type"),
+    ("other_data_type", "expected_days"),
     [
-        (
-            ["train", "eval", "eval", "eval"],
-            ["train", "train", "train", "eval"],
-        ),
-        (
-            ["eval", "train", "train", "eval"],
-            ["train", "train", "train", "eval"],
-        ),
-        (
-            ["train", "train", "train", "train"],
-            ["train", "train", "train", "train"],
-        ),
+        (["train", "eval", "eval", "eval"], [1]),
+        (["eval", "train", "train", "eval"], [2, 3]),
+        (["train", "train", "train", "train"], [1, 2, 3]),
     ],
     ids=["other-earlier", "disagreement", "other-later"],
 )
-def test_create_prop_fusion_requires_inputs_to_agree_on_evaluation(
-    tmp_path,
-    other_data_type,
-    expected_data_type,
+def test_create_prop_fusion_uses_only_retained_observations(
+    tmp_path, other_data_type, expected_days
 ):
     dates = pl.date_range(dt.date(2025, 1, 1), dt.date(2025, 1, 4), eager=True)
     num_data_type = ["train", "train", "train", "eval"]
@@ -283,8 +273,8 @@ def test_create_prop_fusion_requires_inputs_to_agree_on_evaluation(
     data = read_tabular(output_dir / "data" / "combined_data.tsv").sort("date")
     assert samples.height == 4
     assert "data_type" not in samples.columns
-    assert data.height == 4
-    assert data.get_column("data_type").to_list() == expected_data_type
+    assert data["date"].dt.day().to_list() == expected_days
+    assert data["data_type"].to_list() == ["train"] * len(expected_days)
 
 
 @pytest.mark.parametrize("short_other", [False, True])

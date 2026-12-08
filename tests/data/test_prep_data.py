@@ -147,15 +147,14 @@ def test_serialize_data_uses_run_ed_visits_for_both_artifacts(tmp_path):
     ).select("date", "data_type", ".variable", ".value")
     expected = pl.DataFrame(
         {
-            "date": [dt.date(2025, 1, 11)] * 3 + [dt.date(2025, 1, 18)] * 3,
-            "data_type": ["train"] * 3 + ["eval"] * 3,
+            "date": [dt.date(2025, 1, 11)] * 3,
+            "data_type": ["train"] * 3,
             ".variable": [
                 "observed_ed_visits",
                 "other_ed_visits",
                 "prop_disease_ed_visits",
-            ]
-            * 2,
-            ".value": [28.0, 63.0, 28 / 91, 77.0, 63.0, 77 / 140],
+            ],
+            ".value": [28.0, 63.0, 28 / 91],
         }
     )
     assert_frame_equal(weekly_ed_data, expected)

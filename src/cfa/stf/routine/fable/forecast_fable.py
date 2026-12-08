@@ -56,7 +56,7 @@ class FablePipeline(ForecastPipeline):
         return self._ed_visit_input_resolution
 
     @property
-    def minimum_exclude_last_n_days(self) -> int:
+    def minimum_reporting_age_days(self) -> int:
         return 3
 
     def run_model(self, run: ForecastRun) -> None:
@@ -75,7 +75,6 @@ def main(
     n_lookback_days: int | None,
     n_samples: int,
     forecast_date: dt.date,
-    exclude_last_n_days: int = 0,
     ed_visit_input_resolution: DataResolution = "daily",
     fail_on_stale_data: bool = False,
     logger: logging.Logger | None = None,
@@ -90,7 +89,6 @@ def main(
         output_dir=output_dir,
         n_lookback_days=n_lookback_days,
         forecast_date=forecast_date,
-        exclude_last_n_days=exclude_last_n_days,
         fail_on_stale_data=fail_on_stale_data,
         logger=logger,
         n_samples=n_samples,

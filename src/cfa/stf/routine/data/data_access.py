@@ -13,7 +13,10 @@ from cfa.stf.data import (
 )
 from cfa.stf.forecasttools import get_us_loc_pop_tbl
 
-from cfa.stf.routine.utils.data_utils import aggregate_nssp_to_epiweekly
+from cfa.stf.routine.utils.data_utils import (
+    aggregate_nssp_to_epiweekly,
+    training_observations,
+)
 
 DataResolution = Literal["daily", "epiweekly"]
 ForecastSourceName = Literal["nssp", "nhsn"]
@@ -47,10 +50,12 @@ class ForecastSourceData:
         """Number of days represented by one observation."""
         return 7 if self.resolution == "epiweekly" else 1
 
+    @property
+    def training_data(self) -> pl.DataFrame:
+        return training_observations(self.data)
+
     def _training_dates(self) -> pl.Series:
-        training_dates = self.data.filter(pl.col("data_type") == "train").get_column(
-            "date"
-        )
+        training_dates = self.training_data.get_column("date")
         if training_dates.is_empty():
             raise ValueError(f"{type(self).__name__} has no training observations")
         return training_dates
@@ -114,7 +119,16 @@ def _normalize_nssp_data(
     *,
     max_allowed_training_date: dt.date,
 ) -> pl.DataFrame:
-    """Normalize disease and total ED visits without a wide-format round trip."""
+    """Normalize retained disease and total ED visits."""
+    source_data = source_data.filter(
+        pl.col("date") <= max_allowed_training_date,
+        ~pl.col("exclude"),
+    )
+    if source_data.is_empty():
+        raise ValueError(
+            "No NSSP observations remain within the training window after applying review exclusions"
+        )
+
     observed_diseases = (
         source_data.filter(pl.col("disease") != "total")
         .get_column("disease")
@@ -162,9 +176,7 @@ def _normalize_nssp_data(
             ]
         )
         .with_columns(
-            data_type=pl.when(pl.col("date") <= max_allowed_training_date)
-            .then(pl.lit("train"))
-            .otherwise(pl.lit("eval")),
+            data_type=pl.lit("train"),
             resolution=pl.lit("daily"),
         )
         .sort("date", "state_abb", ".variable")
@@ -187,6 +199,7 @@ def _load_dataops_nssp(
         as_of=version,
         start_date=min_allowed_training_date,
         lazy=False,
+        get_exclusions=True,
     )
     freshness = nssp_freshness(
         selected_version_date=version.date(),
@@ -234,11 +247,13 @@ def _load_dataops_nhsn(
         forecast_date=forecast_date,
     )
     data = (
-        source_data.filter(pl.col("date") >= min_allowed_training_date)
+        source_data.filter(
+            pl.col("date").is_between(
+                min_allowed_training_date, max_allowed_training_date
+            )
+        )
         .with_columns(
-            data_type=pl.when(pl.col("date") <= max_allowed_training_date)
-            .then(pl.lit("train"))
-            .otherwise(pl.lit("eval")),
+            data_type=pl.lit("train"),
             resolution=pl.lit("epiweekly"),
         )
         .select(

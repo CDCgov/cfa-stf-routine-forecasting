@@ -25,7 +25,6 @@ from cfa.stf.routine.utils.data_utils import aggregate_nssp_to_epiweekly
 
 FORECAST_DIR_NAME = f"{FORECAST_DATE.isoformat()}_forecasts"
 N_LOOKBACK_DAYS = 42
-EXCLUDE_LAST_N_DAYS = 1
 MOCK_DATA_MODE = "mock"
 REAL_DATA_MODE = "real"
 
@@ -95,6 +94,10 @@ def patch_dataops_with_mock_data(monkeypatch) -> None:
         "load_surveillance_inputs",
         load_surveillance_inputs,
     )
+    patch_model_pmfs(monkeypatch)
+
+
+def patch_model_pmfs(monkeypatch) -> None:
     monkeypatch.setattr(
         pyrenew_inputs_module,
         "get_nnh_generation_interval_pmf",
@@ -136,7 +139,6 @@ def patch_mock_nssp_with_missing_values(
     window = ForecastWindow(
         forecast_date=FORECAST_DATE,
         n_lookback_days=N_LOOKBACK_DAYS,
-        exclude_last_n_days=EXCLUDE_LAST_N_DAYS,
     )
     midpoint = window.min_allowed_training_date + (
         (window.max_allowed_training_date - window.min_allowed_training_date) / 2
@@ -168,7 +170,6 @@ def selected_nhsn_observations(
     forecast_window = ForecastWindow(
         forecast_date=FORECAST_DATE,
         n_lookback_days=N_LOOKBACK_DAYS,
-        exclude_last_n_days=EXCLUDE_LAST_N_DAYS,
     )
     surveillance = forecast_pipeline_module.load_surveillance_inputs(
         disease=disease,
@@ -207,7 +208,6 @@ def run_fable(
         loc=location,
         output_dir=workspace / FORECAST_DIR_NAME,
         n_lookback_days=N_LOOKBACK_DAYS,
-        exclude_last_n_days=EXCLUDE_LAST_N_DAYS,
         n_samples=40,
         forecast_date=FORECAST_DATE,
         ed_visit_input_resolution=ed_visit_input_resolution,
@@ -228,7 +228,6 @@ def run_pyrenew(
         priors_path=PRODUCTION_PRIORS,
         output_dir=workspace / FORECAST_DIR_NAME,
         n_lookback_days=N_LOOKBACK_DAYS,
-        exclude_last_n_days=EXCLUDE_LAST_N_DAYS,
         n_chains=1,
         n_samples=40,
         n_warmup=40,
@@ -257,7 +256,6 @@ def run_nowcastautogp(
         loc=location,
         output_dir=workspace / FORECAST_DIR_NAME,
         n_lookback_days=N_LOOKBACK_DAYS,
-        exclude_last_n_days=EXCLUDE_LAST_N_DAYS,
         target=target,
         frequency=frequency,
         ed_visit_type=ed_visit_type,

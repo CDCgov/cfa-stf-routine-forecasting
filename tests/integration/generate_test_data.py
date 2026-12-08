@@ -277,7 +277,7 @@ def make_surveillance_inputs(
     nssp = (
         NSSPData(
             data=_normalize_nssp_data(
-                nssp_data,
+                nssp_data.with_columns(exclude=pl.lit(False)),
                 max_allowed_training_date=max_allowed_training_date,
             ),
             freshness=nssp_freshness,
@@ -289,11 +289,13 @@ def make_surveillance_inputs(
     nhsn = (
         NHSNData(
             data=(
-                nhsn_data.filter(pl.col("date") >= min_allowed_training_date)
+                nhsn_data.filter(
+                    pl.col("date").is_between(
+                        min_allowed_training_date, max_allowed_training_date
+                    )
+                )
                 .with_columns(
-                    data_type=pl.when(pl.col("date") <= max_allowed_training_date)
-                    .then(pl.lit("train"))
-                    .otherwise(pl.lit("eval")),
+                    data_type=pl.lit("train"),
                     resolution=pl.lit("epiweekly"),
                 )
                 .select(

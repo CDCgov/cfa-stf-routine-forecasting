@@ -13,13 +13,14 @@ from plotnine import (
     geom_step,
     ggplot,
     labs,
-    scale_color_manual,
     scale_fill_brewer,
     scale_x_date,
     scale_y_continuous,
     theme,
     theme_minimal,
 )
+
+from cfa.stf.routine.utils.data_utils import training_observations
 
 CI_WIDTHS = (0.5, 0.8, 0.95)
 SERIES_COLUMNS = ["geo_value", "disease", "resolution", ".variable"]
@@ -81,6 +82,7 @@ def make_forecast_figure(
     """Build a plotnine plot for one location/disease/resolution/variable series."""
     if y_transform not in ("identity", "log10"):
         raise ValueError("y_transform must be 'identity' or 'log10'")
+    dat = training_observations(dat)
     location, disease, _, variable = ci.select(SERIES_COLUMNS).unique().row(0)
     proportion = variable.startswith("prop")
     core = (
@@ -164,7 +166,7 @@ def make_forecast_figure(
         )
     return (
         plot
-        + geom_point(dat, aes(x="date", y=".value", color="data_type"), na_rm=True)
+        + geom_point(dat, aes(x="date", y=".value"), color="deeppink", na_rm=True)
         + scale_x_date(name="Date")
         + scale_y_continuous(
             name=f"Proportion of {core}" if proportion else core,
@@ -176,12 +178,6 @@ def make_forecast_figure(
             name="Credible Interval Width",
             limits=[f"{width:.0%}" for width in reversed(CI_WIDTHS)],
             breaks=[f"{width:.0%}" for width in CI_WIDTHS],
-        )
-        + scale_color_manual(
-            name="Data Type",
-            values={"eval": "#c0ff3e", "train": "deeppink"},
-            breaks=["train", "eval"],
-            labels=["Train", "Eval"],
         )
         + labs(title=f"{prefix} {core} in {location}", subtitle=subtitle)
         + theme_minimal()

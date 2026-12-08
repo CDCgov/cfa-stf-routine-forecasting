@@ -73,16 +73,21 @@ def test_load_dataops_nssp_returns_normalized_source(monkeypatch):
                 dt.date(2026, 1, 8),
                 dt.date(2026, 1, 7),
                 dt.date(2026, 1, 7),
+                dt.date(2026, 1, 6),
+                dt.date(2026, 1, 6),
             ],
-            "state_abb": ["CA"] * 4,
+            "state_abb": ["CA"] * 6,
             "disease": [
                 "covid",
                 "total",
                 "total",
                 "covid",
+                "total",
+                "covid",
             ],
-            "target_type": ["inc ed visits"] * 4,
-            "value": [12, 120, 100, 10],
+            "target_type": ["inc ed visits"] * 6,
+            "value": [12, 120, 100, 10, 130, 13],
+            "exclude": [False] * 4 + [True] * 2,
         }
     )
     monkeypatch.setattr(
@@ -106,11 +111,11 @@ def test_load_dataops_nssp_returns_normalized_source(monkeypatch):
 
     expected = pl.DataFrame(
         {
-            "date": [dt.date(2026, 1, 7)] * 2 + [dt.date(2026, 1, 8)] * 2,
-            ".variable": ["observed_ed_visits", "other_ed_visits"] * 2,
-            ".value": [10, 90, 12, 108],
-            "data_type": ["train"] * 2 + ["eval"] * 2,
-            "resolution": ["daily"] * 4,
+            "date": [dt.date(2026, 1, 7)] * 2,
+            ".variable": ["observed_ed_visits", "other_ed_visits"],
+            ".value": [10, 90],
+            "data_type": ["train"] * 2,
+            "resolution": ["daily"] * 2,
         }
     )
     assert_frame_equal(
@@ -133,6 +138,7 @@ def test_load_dataops_nssp_returns_normalized_source(monkeypatch):
         "as_of": dt.datetime(2026, 1, 8, 12),
         "start_date": dt.date(2025, 12, 1),
         "lazy": False,
+        "get_exclusions": True,
     }
 
 
@@ -143,6 +149,7 @@ def test_normalize_nssp_data_requires_one_non_total_disease():
             "state_abb": ["CA"] * 3,
             "disease": ["covid", "flu", "total"],
             "value": [10, 8, 100],
+            "exclude": [False] * 3,
         }
     )
 
@@ -151,6 +158,39 @@ def test_normalize_nssp_data_requires_one_non_total_disease():
             source_data,
             max_allowed_training_date=dt.date(2026, 1, 7),
         )
+
+
+def test_normalize_nssp_uses_location_specific_review_flags():
+    date = dt.date(2026, 1, 7)
+    source = pl.DataFrame(
+        {
+            "date": [date] * 4,
+            "state_abb": ["CA", "CA", "GA", "GA"],
+            "disease": ["covid", "total"] * 2,
+            "value": [12, 120, 10, 110],
+            "exclude": [True, True, False, False],
+        }
+    )
+    data = data_access._normalize_nssp_data(source, max_allowed_training_date=date)
+    assert data.select("state_abb", ".variable", ".value").rows() == [
+        ("GA", "observed_ed_visits", 10),
+        ("GA", "other_ed_visits", 100),
+    ]
+
+
+def test_normalize_nssp_reports_when_all_observations_are_flagged():
+    date = dt.date(2026, 1, 7)
+    source = pl.DataFrame(
+        {
+            "date": [date] * 2,
+            "state_abb": ["CA"] * 2,
+            "disease": ["covid", "total"],
+            "value": [12, 120],
+            "exclude": [True] * 2,
+        }
+    )
+    with pytest.raises(ValueError, match="No NSSP observations remain"):
+        data_access._normalize_nssp_data(source, max_allowed_training_date=date)
 
 
 def test_load_dataops_nssp_all_history_passes_minimum_start_date(monkeypatch):
@@ -162,6 +202,7 @@ def test_load_dataops_nssp_all_history_passes_minimum_start_date(monkeypatch):
             "disease": ["covid", "total"],
             "target_type": ["inc ed visits"] * 2,
             "value": [10, 100],
+            "exclude": [False] * 2,
         }
     )
     monkeypatch.setattr(
@@ -226,14 +267,13 @@ def test_load_dataops_nhsn_returns_normalized_source(monkeypatch):
     expected = pl.DataFrame(
         {
             "date": [
-                dt.date(2026, 1, 10),
                 dt.date(2026, 1, 1),
                 dt.date(2026, 1, 7),
             ],
-            "state_abb": ["CA"] * 3,
-            "value": [6, 4, 5],
-            "data_type": ["eval", "train", "train"],
-            "resolution": ["epiweekly"] * 3,
+            "state_abb": ["CA"] * 2,
+            "value": [4, 5],
+            "data_type": ["train"] * 2,
+            "resolution": ["epiweekly"] * 2,
         }
     )
     assert_frame_equal(result.data, expected)
@@ -282,10 +322,7 @@ def test_load_dataops_nhsn_all_history_uses_minimum_lower_bound(monkeypatch):
     )
 
     assert result.first_training_date == dt.date(2020, 1, 4)
-    assert result.data.get_column("date").to_list() == [
-        dt.date(2020, 1, 4),
-        dt.date(2026, 1, 10),
-    ]
+    assert result.data.get_column("date").to_list() == [dt.date(2020, 1, 4)]
     assert calls["start_date"] == dt.date.min
 
 
@@ -494,7 +531,7 @@ def test_load_surveillance_inputs_uses_dataops_loaders(monkeypatch):
                 "state_abb": ["CA"] * 2,
                 ".variable": ["observed_ed_visits", "other_ed_visits"],
                 ".value": [10, 90],
-                "data_type": ["eval"] * 2,
+                "data_type": ["train"] * 2,
                 "resolution": ["daily"] * 2,
             }
         ),
@@ -545,7 +582,7 @@ def test_load_surveillance_inputs_uses_dataops_loaders(monkeypatch):
         {
             ".variable": ["observed_ed_visits", "other_ed_visits"],
             ".value": [10, 90],
-            "data_type": ["eval"] * 2,
+            "data_type": ["train"] * 2,
             "resolution": ["daily"] * 2,
         }
     )
@@ -602,7 +639,7 @@ def test_load_surveillance_inputs_stores_aggregated_nssp_data(monkeypatch):
                 "state_abb": ["CA"] * 2,
                 ".variable": ["observed_ed_visits", "other_ed_visits"],
                 ".value": [10, 90],
-                "data_type": ["eval"] * 2,
+                "data_type": ["train"] * 2,
                 "resolution": ["daily"] * 2,
             }
         ),
@@ -652,7 +689,7 @@ def test_load_surveillance_inputs_only_loads_requested_source(
                 "state_abb": ["CA"] * 2,
                 ".variable": ["observed_ed_visits", "other_ed_visits"],
                 ".value": [10, 90],
-                "data_type": ["eval"] * 2,
+                "data_type": ["train"] * 2,
                 "resolution": ["daily"] * 2,
             }
         ),

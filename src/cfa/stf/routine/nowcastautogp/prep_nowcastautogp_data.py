@@ -37,32 +37,6 @@ def _validate_nowcastautogp_parameters(
         )
 
 
-def _apply_date_exclusions(
-    data: pl.DataFrame,
-    exclude_date_ranges: list[tuple[dt.date, dt.date]],
-    logger: logging.Logger,
-) -> pl.DataFrame:
-    """Remove observations whose dates fall in any inclusive exclusion range."""
-    if not exclude_date_ranges:
-        return data
-    excluded = pl.any_horizontal(
-        pl.col("date").is_between(start, end) for start, end in exclude_date_ranges
-    )
-    filtered = data.filter(~excluded)
-    if filtered.is_empty():
-        raise ValueError(
-            "All dates were excluded by the provided date ranges. "
-            f"Original observation count: {data.height}"
-        )
-    logger.info(
-        "Excluded %s observations from %s date range(s). Remaining: %s observations",
-        data.height - filtered.height,
-        len(exclude_date_ranges),
-        filtered.height,
-    )
-    return filtered
-
-
 def _extract_model_series(
     *,
     forecast_run: ForecastRun,
@@ -85,36 +59,29 @@ def _extract_model_series(
             "pct": "prop_disease_ed_visits",
         }[config.ed_visit_type]
         source_data = (
-            append_prop_ed_data(source.data).with_columns(pl.col(".value") * 100)
+            append_prop_ed_data(source.training_data).with_columns(
+                pl.col(".value") * 100
+            )
             if config.ed_visit_type == "pct"
-            else source.data
+            else source.training_data
         )
         data = source_data.filter(pl.col(".variable") == variable).select(
             "date",
-            "data_type",
             pl.col(".value").cast(pl.Float64).alias("value"),
         )
     else:
         source = forecast_run.nhsn
         if source is None:
             raise ValueError("The forecast run does not contain NHSN data")
-        data = source.data.select(
+        data = source.training_data.select(
             "date",
-            "data_type",
             pl.col("value").cast(pl.Float64),
         )
 
-    data = (
-        data.filter(
-            (pl.col("data_type") == "train")
-            & pl.col("value").is_not_null()
-            & pl.col("value").is_finite()
-        )
-        .drop("data_type")
-        .sort("date")
-    )
-    if config.exclude_date_ranges:
-        data = _apply_date_exclusions(data, config.exclude_date_ranges, logger)
+    data = data.filter(
+        pl.col("value").is_not_null(),
+        pl.col("value").is_finite(),
+    ).sort("date")
     if data.is_empty():
         raise ValueError(
             f"No training observations are available for target={config.target!r}, "

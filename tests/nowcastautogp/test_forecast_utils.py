@@ -123,12 +123,14 @@ def test_forecast_with_nssp_vintage_one_day_before_forecast_date(
 
     def get_nssp(**kwargs):
         assert kwargs["as_of"] == version
+        assert kwargs["get_exclusions"] is True
         return pl.DataFrame(
             {
                 "date": date,
                 "state_abb": "CA",
                 "disease": disease,
                 "value": value,
+                "exclude": False,
             }
             for date in dates
             for disease, value in [("covid", 10), ("total", 100)]
@@ -172,10 +174,10 @@ def test_forecast_with_nssp_vintage_one_day_before_forecast_date(
     ("nowcast_source_name", "expected"),
     [("none", 3), ("reporting-delay", 0), ("hubverse", 0)],
 )
-def test_pipeline_declares_minimum_exclusion(tmp_path, nowcast_source_name, expected):
+def test_pipeline_declares_reporting_maturity(tmp_path, nowcast_source_name, expected):
     pipeline = _pipeline(tmp_path, nowcast_source_name=nowcast_source_name)
 
-    assert pipeline.minimum_exclude_last_n_days == expected
+    assert pipeline.minimum_reporting_age_days == expected
 
 
 @patch(
@@ -244,7 +246,6 @@ def test_epiweekly_input_includes_forecast_through(tmp_path):
     run = make_test_forecast_run(
         output_dir=tmp_path,
         forecast_date=dt.date(2026, 9, 8),
-        exclude_last_n_days=2,
         model_name=pipeline.model_name,
         sources=("nssp",),
     )

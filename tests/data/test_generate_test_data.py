@@ -73,16 +73,9 @@ def test_make_surveillance_inputs_respects_nssp_training_window():
 
     assert result.nssp is not None
     nssp_data = result.nssp.data
-    training_dates = nssp_data.filter(pl.col("data_type") == "train").get_column("date")
-    evaluation_dates = nssp_data.filter(pl.col("data_type") == "eval").get_column(
-        "date"
-    )
-
-    assert nssp_data.get_column("date").min() == min_allowed_training_date
-    assert training_dates.min() == min_allowed_training_date
-    assert training_dates.max() == max_allowed_training_date
-    assert evaluation_dates.min() == max_allowed_training_date + dt.timedelta(days=1)
-    assert evaluation_dates.max() == LAST_OBS_DATE
+    assert nssp_data["date"].min() == min_allowed_training_date
+    assert nssp_data["date"].max() == max_allowed_training_date
+    assert nssp_data["data_type"].unique().to_list() == ["train"]
 
 
 @pytest.mark.parametrize(("n_selected", "n_nowcast"), [(5, 3), (6, 4)])

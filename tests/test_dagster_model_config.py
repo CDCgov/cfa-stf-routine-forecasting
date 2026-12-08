@@ -22,12 +22,10 @@ def _model_base_config(
     fail_on_stale_data: bool = True,
 ) -> asset_config.ModelBaseConfig:
     config = asset_config.ModelBaseConfig(
-        exclude_last_n_days=1,
         fail_on_stale_data=fail_on_stale_data,
         config_overrides=[
             asset_config.ConfigOverride(
                 location="CA",
-                exclude_last_n_days=2,
                 **override_fields,
             ).as_dict()
         ],
@@ -41,6 +39,8 @@ def test_launchpad_has_model_defaults_and_shared_location_override():
     base_fields = asset_config.ModelBaseConfig.model_fields
     override_fields = asset_config.ConfigOverride.model_fields
 
+    assert "exclude_last_n_days" not in base_fields
+    assert "exclude_last_n_days" not in override_fields
     assert "n_lookback_days" not in base_fields
     assert "n_lookback_days" in override_fields
     assert "fail_on_stale_data" in base_fields
@@ -73,10 +73,6 @@ def test_location_lookback_override_preserves_other_locations_and_model_config(
     assert base.apply_location_overrides("CA", model).n_lookback_days is None
     assert base.apply_location_overrides("US", model).n_lookback_days == 120
     assert model.n_lookback_days == 120
-    assert base.get_by_location("US").exclude_last_n_days == 1
-    assert base.get_by_location("CA").exclude_last_n_days == 2
-    assert base.get_by_location("CA").fail_on_stale_data is fail_on_stale_data
-    assert base.get_by_location("US").fail_on_stale_data is fail_on_stale_data
 
 
 def test_postprocess_uses_executing_run(monkeypatch):
@@ -171,7 +167,6 @@ def test_model_runners_use_per_model_lookbacks_and_location_overrides(
 
     shared_arguments = {
         "output_dir": Path("default-output/2026-09-09_forecasts/run"),
-        "exclude_last_n_days": 2,
         "fail_on_stale_data": True,
     }
     assert forecast_nowcastautogp.call_args.kwargs["timeout_seconds"] is None

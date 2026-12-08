@@ -98,7 +98,7 @@ def make_test_forecast_run(
     first_training_date: dt.date | None = None,
     max_allowed_training_date: dt.date | None = None,
     last_training_date: dt.date | None = None,
-    exclude_last_n_days: int = 0,
+    minimum_reporting_age_days: int = 0,
     model_name: str = "test_model",
     loc_pop: int = 1,
     nhsn_prelim: bool = False,
@@ -106,20 +106,20 @@ def make_test_forecast_run(
 ) -> ForecastRun:
     """Build internally consistent state for one test forecast run."""
     expected_max_allowed_training_date = forecast_date - dt.timedelta(
-        days=exclude_last_n_days + 1
+        days=minimum_reporting_age_days + 1
     )
     if max_allowed_training_date is None:
         max_allowed_training_date = expected_max_allowed_training_date
     elif max_allowed_training_date != expected_max_allowed_training_date:
         raise ValueError(
             "max_allowed_training_date must agree with forecast_date and "
-            "exclude_last_n_days"
+            "minimum_reporting_age_days"
         )
 
     forecast_window = ForecastWindow(
         forecast_date=forecast_date,
         n_lookback_days=n_lookback_days,
-        exclude_last_n_days=exclude_last_n_days,
+        minimum_reporting_age_days=minimum_reporting_age_days,
     )
     expected_min_allowed_training_date = forecast_window.min_allowed_training_date
     if (
@@ -156,5 +156,4 @@ def make_test_forecast_run(
         model_name=model_name,
         output_dir=Path(output_dir),
         surveillance=surveillance,
-        requested_window=forecast_window,
     )

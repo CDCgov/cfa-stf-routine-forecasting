@@ -10,10 +10,9 @@ from cfa.stf.routine.pyrenew_hew.model_inputs import PyRenewModelInputs
 from tests.factories import make_test_forecast_run
 
 
-def _run(tmp_path, *, model_name="test_model", exclude_last_n_days=2):
+def _run(tmp_path, *, model_name="test_model"):
     return make_test_forecast_run(
         output_dir=tmp_path,
-        exclude_last_n_days=exclude_last_n_days,
         model_name=model_name,
     )
 
@@ -40,7 +39,7 @@ def test_fable_pipeline_declares_ed_visit_input_resolution(tmp_path, resolution)
     )
     assert pipeline.ed_visit_input_resolution == resolution
     assert pipeline.model_name == f"{resolution}_fable_e_other"
-    assert pipeline.minimum_exclude_last_n_days == 3
+    assert pipeline.minimum_reporting_age_days == 3
 
 
 @patch("cfa.stf.routine.fable.forecast_fable.fable_e_other_forecasts")
@@ -49,11 +48,17 @@ def test_fable_pipeline_forecasts_through_excluded_tail(mock_forecast, tmp_path)
         **_common_kwargs(tmp_path),
         n_samples=10,
     )
-    run = _run(tmp_path, model_name=pipeline.model_name)
+    run = make_test_forecast_run(
+        output_dir=tmp_path,
+        model_name=pipeline.model_name,
+        minimum_reporting_age_days=3,
+        last_training_date=dt.date(2024, 12, 14),
+        sources=("nssp",),
+    )
 
     pipeline.run_model(run)
 
-    mock_forecast.assert_called_once_with(run.model_dir, 25, 10)
+    mock_forecast.assert_called_once_with(run.model_dir, 28, 10)
 
 
 def _pyrenew_pipeline(tmp_path, **overrides):
@@ -179,7 +184,6 @@ def test_run_config_preserves_structure_and_round_trips(tmp_path):
             **_common_kwargs(tmp_path),
             target="nssp",
             frequency="daily",
-            exclude_date_ranges=[(dt.date(2024, 1, 1), dt.date(2024, 1, 2))],
         ),
     ]
     for pipeline in pipelines:
@@ -187,11 +191,8 @@ def test_run_config_preserves_structure_and_round_trips(tmp_path):
         assert parse_yaml(format_yaml(config)) == config
         assert "logger" not in config
         assert config["output_dir"] == str(tmp_path)
-        assert config["requested_window"] == {
-            "forecast_date": "2024-12-20",
-            "n_lookback_days": 90,
-            "exclude_last_n_days": 0,
-        }
+        assert config["forecast_date"] == "2024-12-20"
+        assert config["n_lookback_days"] == 90
     assert pipelines[0].run_config()["n_samples"] == 10
     assert pipelines[1].run_config()["priors_path"] == "priors.py"
     assert pipelines[2].run_config()["timeout_seconds"] == 7200
@@ -199,5 +200,4 @@ def test_run_config_preserves_structure_and_round_trips(tmp_path):
         "target": "nssp",
         "frequency": "daily",
         "ed_visit_type": "observed",
-        "exclude_date_ranges": [["2024-01-01", "2024-01-02"]],
     }

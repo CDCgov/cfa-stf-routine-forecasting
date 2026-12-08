@@ -20,13 +20,13 @@ class TestPipeline(ForecastPipeline):
         *,
         events=None,
         ed_visit_input_resolution="daily",
-        minimum_exclude_last_n_days=0,
+        minimum_reporting_age_days=0,
         **kwargs,
     ):
         super().__init__(**kwargs)
         self.events = events if events is not None else []
         self._ed_visit_input_resolution = ed_visit_input_resolution
-        self._minimum_exclude_last_n_days = minimum_exclude_last_n_days
+        self._minimum_reporting_age_days = minimum_reporting_age_days
 
     @property
     def model_name(self):
@@ -41,8 +41,8 @@ class TestPipeline(ForecastPipeline):
         return self._ed_visit_input_resolution
 
     @property
-    def minimum_exclude_last_n_days(self):
-        return self._minimum_exclude_last_n_days
+    def minimum_reporting_age_days(self):
+        return self._minimum_reporting_age_days
 
     def validate_configuration(self):
         self.events.append("validate")
@@ -60,8 +60,7 @@ def _pipeline(
     events=None,
     fail_on_stale_data=False,
     ed_visit_input_resolution="daily",
-    minimum_exclude_last_n_days=0,
-    exclude_last_n_days=1,
+    minimum_reporting_age_days=0,
     n_lookback_days=90,
 ):
     return TestPipeline(
@@ -70,12 +69,11 @@ def _pipeline(
         output_dir=tmp_path,
         n_lookback_days=n_lookback_days,
         forecast_date=dt.date(2024, 12, 20),
-        exclude_last_n_days=exclude_last_n_days,
         fail_on_stale_data=fail_on_stale_data,
         logger=logging.getLogger("test-forecast-pipeline"),
         events=events,
         ed_visit_input_resolution=ed_visit_input_resolution,
-        minimum_exclude_last_n_days=minimum_exclude_last_n_days,
+        minimum_reporting_age_days=minimum_reporting_age_days,
     )
 
 
@@ -104,27 +102,20 @@ def test_build_forecast_run_loads_inputs_and_constructs_canonical_state(
     )
     run = pipeline.build_forecast_run()
 
-    assert pipeline.requested_window == ForecastWindow(
-        forecast_date=dt.date(2024, 12, 20),
-        n_lookback_days=90,
-        exclude_last_n_days=1,
-    )
     assert run == ForecastRun(
         disease="covid",
         loc="CA",
         forecast_window=ForecastWindow(
             forecast_date=dt.date(2024, 12, 20),
             n_lookback_days=90,
-            exclude_last_n_days=1,
         ),
-        requested_window=pipeline.requested_window,
         model_name="test_model",
         output_dir=pipeline.output_dir,
         surveillance=surveillance,
     )
     assert calls["load"]["sources"] == {"nssp"}
     assert calls["load"]["min_allowed_training_date"] == dt.date(2024, 9, 21)
-    assert calls["load"]["max_allowed_training_date"] == dt.date(2024, 12, 18)
+    assert calls["load"]["max_allowed_training_date"] == dt.date(2024, 12, 19)
     assert calls["load"]["ed_visit_input_resolution"] == "epiweekly"
     assert calls["load"]["fail_on_stale_data"] is True
     assert run.model_batch_dir == pipeline.output_dir
@@ -157,12 +148,12 @@ def test_build_forecast_run_loads_all_supported_history(monkeypatch, tmp_path):
     run = _pipeline(
         tmp_path,
         n_lookback_days=None,
-        minimum_exclude_last_n_days=4,
+        minimum_reporting_age_days=4,
     ).build_forecast_run()
 
     assert calls["min_allowed_training_date"] == dt.date(2022, 3, 1)
     assert run.first_training_date == dt.date(2022, 3, 1)
-    assert run.exclude_last_n_days == 4
+    assert run.forecast_window.minimum_reporting_age_days == 4
     assert run.model_batch_dir.parent == tmp_path
 
 
@@ -188,62 +179,7 @@ def test_forecast_run_forecast_through(
     assert run.n_forecast_days == expected_days
 
 
-@pytest.mark.parametrize(
-    (
-        "requested_exclusion",
-        "expected_exclusion",
-        "expected_max_allowed",
-    ),
-    [
-        (1, 4, dt.date(2024, 12, 15)),
-        (4, 4, dt.date(2024, 12, 15)),
-        (6, 6, dt.date(2024, 12, 13)),
-    ],
-)
-def test_build_forecast_run_applies_minimum_exclusion(
-    monkeypatch,
-    tmp_path,
-    requested_exclusion,
-    expected_exclusion,
-    expected_max_allowed,
-):
-    from cfa.stf.routine import forecast_pipeline as pipeline_module
-
-    calls = {}
-
-    def load(**kwargs):
-        calls["load"] = kwargs
-        return make_test_surveillance_inputs(
-            first_training_date=kwargs["min_allowed_training_date"],
-            last_training_date=kwargs["max_allowed_training_date"],
-            sources={"nssp"},
-        )
-
-    monkeypatch.setattr(pipeline_module, "load_surveillance_inputs", load)
-    pipeline = _pipeline(
-        tmp_path,
-        minimum_exclude_last_n_days=4,
-        exclude_last_n_days=requested_exclusion,
-    )
-
-    run = pipeline.build_forecast_run()
-
-    assert run.first_training_date == dt.date(2024, 9, 21)
-    assert run.last_training_date == expected_max_allowed
-    assert run.exclude_last_n_days == expected_exclusion
-    assert run.forecast_window.exclude_last_n_days == expected_exclusion
-    assert run.requested_window.exclude_last_n_days == requested_exclusion
-    if expected_exclusion == requested_exclusion:
-        assert run.forecast_window is run.requested_window
-    else:
-        assert run.forecast_window is not run.requested_window
-    assert calls["load"]["min_allowed_training_date"] == dt.date(2024, 9, 21)
-    assert calls["load"]["max_allowed_training_date"] == expected_max_allowed
-    assert run.model_batch_dir == pipeline.output_dir
-    assert run.right_truncation_offset == expected_exclusion
-
-
-def test_model_minimum_changes_training_tail_but_preserves_requested_window(
+def test_reporting_maturity_limits_training_without_moving_forecast_horizon(
     monkeypatch, tmp_path
 ):
     from cfa.stf.routine import forecast_pipeline as pipeline_module
@@ -260,12 +196,14 @@ def test_model_minimum_changes_training_tail_but_preserves_requested_window(
     baseline_run = _pipeline(tmp_path).build_forecast_run()
     constrained_run = _pipeline(
         tmp_path,
-        minimum_exclude_last_n_days=4,
+        minimum_reporting_age_days=4,
     ).build_forecast_run()
 
     assert baseline_run.first_training_date == constrained_run.first_training_date
-    assert baseline_run.last_training_date != constrained_run.last_training_date
-    assert baseline_run.requested_window == constrained_run.requested_window
+    assert baseline_run.last_training_date == dt.date(2024, 12, 19)
+    assert constrained_run.last_training_date == dt.date(2024, 12, 15)
+    assert baseline_run.forecast_through == constrained_run.forecast_through
+    assert constrained_run.right_truncation_offset == 4
 
 
 @pytest.mark.parametrize("failure_stage", [None, "postprocess"])
@@ -388,7 +326,7 @@ def test_identical_standalone_rerun_preserves_first_fit_and_summary(
         first.execute()
         postprocess.main(
             tmp_path,
-            forecast_date=first.requested_window.forecast_date,
+            forecast_date=first.forecast_date,
             execution_dir=first.output_dir,
         )
         original = snapshot(first.output_dir)
@@ -396,7 +334,7 @@ def test_identical_standalone_rerun_preserves_first_fit_and_summary(
         second.execute()
         postprocess.main(
             tmp_path,
-            forecast_date=second.requested_window.forecast_date,
+            forecast_date=second.forecast_date,
             execution_dir=second.output_dir,
         )
 
@@ -421,28 +359,25 @@ def test_identical_standalone_rerun_preserves_first_fit_and_summary(
 
 @pytest.mark.parametrize(
     (
-        "max_allowed_training_date",
-        "exclude_last_n_days",
+        "last_training_date",
         "expected_offset",
         "expected_forecast_days",
     ),
     [
-        (dt.date(2024, 12, 19), 0, 0, 23),
-        (dt.date(2024, 12, 14), 5, 5, 28),
+        (dt.date(2024, 12, 19), 0, 23),
+        (dt.date(2024, 12, 14), 5, 28),
     ],
 )
 def test_forecast_run_calculates_training_date_offsets(
     tmp_path,
-    max_allowed_training_date,
-    exclude_last_n_days,
+    last_training_date,
     expected_offset,
     expected_forecast_days,
 ):
     run = make_test_forecast_run(
         output_dir=tmp_path,
         forecast_date=dt.date(2024, 12, 20),
-        max_allowed_training_date=max_allowed_training_date,
-        exclude_last_n_days=exclude_last_n_days,
+        last_training_date=last_training_date,
     )
 
     assert run.right_truncation_offset == expected_offset
@@ -456,9 +391,7 @@ def test_right_truncation_offset_uses_overall_last_date_with_multiple_sources(
         output_dir=tmp_path,
         forecast_date=dt.date(2026, 9, 9),
         n_lookback_days=30,
-        max_allowed_training_date=dt.date(2026, 9, 7),
         last_training_date=dt.date(2026, 9, 4),
-        exclude_last_n_days=1,
     )
     later_nhsn = replace(
         run.nhsn,

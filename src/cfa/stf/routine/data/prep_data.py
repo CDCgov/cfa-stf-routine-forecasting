@@ -37,7 +37,10 @@ def combine_surveillance_data(
             how="diagonal_relaxed",
         )
         .rename({"state_abb": "geo_value"})
-        .with_columns(pl.lit(disease).alias("disease"))
+        .with_columns(
+            disease=pl.lit(disease),
+            data_type=pl.lit("train"),
+        )
         .sort(["date", "geo_value", ".variable"])
         .select(
             [
@@ -62,29 +65,28 @@ def serialize_data(
 
     save_dir.mkdir(parents=True, exist_ok=True)
 
+    nssp_data = (
+        forecast_run.nssp.training_data if forecast_run.nssp is not None else None
+    )
+    nhsn_data = (
+        forecast_run.nhsn.training_data if forecast_run.nhsn is not None else None
+    )
     nssp_training_data = (
-        forecast_run.nssp.data.filter(pl.col("data_type") == "train")
-        .pivot(
+        nssp_data.pivot(
             on=".variable",
-            index=["date", "state_abb", "data_type", "resolution"],
+            index=["date", "state_abb"],
             values=".value",
-        )
-        .drop("resolution", "data_type")
-        .rename({"state_abb": "geo_value"})
-        if forecast_run.nssp is not None
+        ).rename({"state_abb": "geo_value"})
+        if nssp_data is not None
         else None
     )
     nhsn_training_data = (
-        forecast_run.nhsn.data.filter(pl.col("data_type") == "train")
-        .drop("resolution", "data_type")
-        .rename(
-            {
-                "date": "weekendingdate",
-                "state_abb": "jurisdiction",
-                "value": "hospital_admissions",
-            }
+        nhsn_data.select(
+            pl.col("date").alias("weekendingdate"),
+            pl.col("state_abb").alias("jurisdiction"),
+            pl.col("value").alias("hospital_admissions"),
         )
-        if forecast_run.nhsn is not None
+        if nhsn_data is not None
         else None
     )
 
@@ -114,8 +116,8 @@ def serialize_data(
 
     combined_data = combine_surveillance_data(
         disease=forecast_run.disease,
-        nssp_data=(forecast_run.nssp.data if forecast_run.nssp is not None else None),
-        nhsn_data=(forecast_run.nhsn.data if forecast_run.nhsn is not None else None),
+        nssp_data=nssp_data,
+        nhsn_data=nhsn_data,
     )
     if forecast_run.nssp is not None:
         combined_data = append_prop_ed_data(combined_data)

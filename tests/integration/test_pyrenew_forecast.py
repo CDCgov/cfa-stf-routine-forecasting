@@ -1,6 +1,8 @@
 import datetime as dt
 
+import numpy as np
 import pytest
+import xarray as xr
 from pyrenew_multisignal.hew import PyrenewHEWData
 from tests.integration.model_test_utils import (
     assert_model_outputs,
@@ -70,6 +72,25 @@ def test_pyrenew_reviewed_nssp(tmp_path, monkeypatch, request, joint):
     if joint:
         assert run.nhsn.last_training_date == VINTAGE - DAY > max(training)
     pipeline.run_model(run)
+    for filename in ("original_inference_data.nc", "inference_data.nc"):
+        with xr.open_dataset(
+            run.model_dir / "mcmc_output" / filename,
+            group="observed_data",
+            engine="h5netcdf",
+        ) as observed:
+            np.testing.assert_array_equal(
+                observed["observed_ed_visits_time"].values.astype("datetime64[D]"),
+                np.array(list(training), dtype="datetime64[D]"),
+                err_msg=filename,
+            )
+            if joint:
+                np.testing.assert_array_equal(
+                    observed["observed_hospital_admissions_time"].values.astype(
+                        "datetime64[D]"
+                    ),
+                    data.dates_observed_hospital_admissions,
+                    err_msg=filename,
+                )
     assert_forecast_dates(run.model_dir, "observed_ed_visits", max(training), 1)
     if joint:
         assert_forecast_dates(

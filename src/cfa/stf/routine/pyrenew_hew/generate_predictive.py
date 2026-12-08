@@ -1,6 +1,7 @@
 import datetime as dt
 import pickle
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import arviz as az
 import cfa.stf.forecasttools as ft
@@ -14,6 +15,9 @@ from pyrenew_multisignal.hew import (
 )
 
 from cfa.stf.routine.pyrenew_hew.utils import build_pyrenew_hew_model_from_dir
+
+if TYPE_CHECKING:
+    from xarray import DataTree
 
 
 def _build_forecast_data_through(
@@ -43,6 +47,49 @@ def _build_forecast_data_through(
         n_forecast_points += 6
 
     return data.to_forecast_data(n_forecast_points)
+
+
+def _assign_calendar_dates(
+    idata: "DataTree", data: PyrenewHEWData, forecast_data: PyrenewHEWData
+) -> list[str]:
+    """Date the predictive grid and retained observations and return forecast variables."""
+    predictive = idata["posterior_predictive"]
+    forecast_starts = forecast_data.first_data_dates
+    predictive_dates = {}
+    for variable, signal, step_days in (
+        ("observed_ed_visits", "ed_visits", data.nssp_step_size),
+        ("observed_hospital_admissions", "hospital_admissions", data.nhsn_step_size),
+        ("site_level_log_ww_conc", "wastewater", data.nwss_step_size),
+    ):
+        dim = f"{variable}_time"
+        n = predictive.sizes.get(dim)
+        if n is not None:
+            step = np.timedelta64(step_days, "D")
+            predictive_dates[dim] = forecast_starts[signal] + np.arange(n) * step
+    predictive.dataset = predictive.dataset.assign_coords(predictive_dates)
+
+    observed_dates = {}
+    if data.nssp_training_data is not None:
+        observed_dates["observed_ed_visits_time"] = data.nssp_training_data[
+            "date"
+        ].to_numpy()
+    if data.nhsn_training_data is not None:
+        observed_dates["observed_hospital_admissions_time"] = data.nhsn_training_data[
+            "weekendingdate"
+        ].to_numpy()
+
+    for name in ("observed_data", "log_likelihood"):
+        if name in idata:
+            group = idata[name]
+            group.dataset = group.dataset.assign_coords(
+                {
+                    dim: dates
+                    for dim, dates in observed_dates.items()
+                    if dim in group.sizes
+                }
+            )
+
+    return [dim.removesuffix("_time") for dim in predictive_dates]
 
 
 def generate_and_save_predictions(
@@ -106,48 +153,7 @@ def generate_and_save_predictions(
     idata = az.from_numpyro(my_model.mcmc, posterior_predictive=posterior_predictive)
 
     ft.arviz.replace_all_dim_suffix(idata, ["time", "site_id"], inplace=True)
-
-    available_dims = ft.arviz.get_all_dims(idata)
-
-    date_details_rows = []
-
-    if "observed_ed_visits_time" in available_dims:
-        date_details_rows.append(
-            {
-                "dim_name": "observed_ed_visits_time",
-                "start_date": forecast_data.first_data_dates["ed_visits"].astype(
-                    dt.datetime
-                ),
-                "interval": dt.timedelta(days=my_data.nssp_step_size),
-            }
-        )
-
-    if "observed_hospital_admissions_time" in available_dims:
-        date_details_rows.append(
-            {
-                "dim_name": "observed_hospital_admissions_time",
-                "start_date": forecast_data.first_data_dates[
-                    "hospital_admissions"
-                ].astype(dt.datetime),
-                "interval": dt.timedelta(days=my_data.nhsn_step_size),
-            }
-        )
-
-    if "site_level_log_ww_conc_time" in available_dims:
-        date_details_rows.append(
-            {
-                "dim_name": "site_level_log_ww_conc_time",
-                "start_date": forecast_data.first_data_dates["wastewater"].astype(
-                    dt.datetime
-                ),
-                "interval": dt.timedelta(days=my_data.nwss_step_size),
-            }
-        )
-
-    date_details_df = pl.DataFrame(date_details_rows)
-
-    for row in date_details_df.iter_rows(named=True):
-        ft.arviz.assign_coords_from_start_step(idata, **row, inplace=True)
+    predictive_vars = _assign_calendar_dates(idata, my_data, forecast_data)
 
     # Save one netcdf for reloading
     idata.to_netcdf(
@@ -161,9 +167,7 @@ def generate_and_save_predictions(
         pb.gather_draws(
             idata,
             group="posterior_predictive",
-            var_names=date_details_df.get_column("dim_name")
-            .str.strip_suffix("_time")
-            .to_list(),
+            var_names=predictive_vars,
         )
         .pipe(ft.coalesce_common_columns, "_time", "date")
         .rename({"site_level_log_ww_conc_site_id": "lab_site_index"}, strict=False)

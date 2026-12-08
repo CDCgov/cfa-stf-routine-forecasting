@@ -141,7 +141,7 @@ All of this lives in the `ConfigurableEpi` package; `runner.jl` only prepares da
   | `config.toml`                         | The production settings `fit_filter_state.jl` reads. A saved filter state carries the same settings.                                   |
   | `Project.toml`, `Manifest.toml`       | Pinned Julia environment. `ConfigurableEpi` and `AlgebraicEpiMech` are pinned to release `v0.3.3` by URL, subdirectory and tag.        |
   | `test/`                               | A smoke test on a synthetic reporting triangle: the model builds and filters, and a filter state is fitted, saved and resumed.         |
-  | `indoor_activity_climatology.csv2`    | The seasonal curves `fit_filter_state.jl` reads; see [The climatology table](#the-climatology-table).                                  |
+  | `indoor_activity_climatology.csv`     | The seasonal curves `fit_filter_state.jl` reads; see [The climatology table](#the-climatology-table).                                  |
   | `fit_mech_nssp_daily_filter_state.py` | The filter state fit: builds the vintaged counts from the latest NSSP data, runs `fit_filter_state.jl` and publishes the filter state. |
   | `forecast_mech_nssp_daily.py`         | The forecast adapter: `MechNSSPDailyPipeline` and its `main()`.                                                                        |
   | `filter_state.py`                     | Publishes a fitted filter state and finds a location's newest one.                                                                     |
@@ -161,7 +161,7 @@ Filter states are kept under a state root, which is the shared output directory 
     <filter_state_date>/<LOCATION>/        manifest.toml and parquet tables
 ```
 
-A forecast resumes the location's newest filter state, the latest `filter_state_date` whose directory holds a `manifest.toml`.
+A forecast resumes the location's newest filter state: the latest `filter_state_date` whose directory holds a `manifest.toml` and whose data were released on or before the forecast date.
 The manifest is copied last, so a filter state that was only partly copied is not used, and fitting again completes it.
 A published filter state is never replaced: to withdraw one, delete its directory, and to refit days that already have a filter state, for example after changing `config.toml`, use a new `result_set`.
 Fit a location from one run at a time; two fits publishing the same location and state date at once are not guarded against.
@@ -169,18 +169,17 @@ Fit a location from one run at a time; two fits publishing the same location and
 ### Fitting filter states
 
 `fit_mech_nssp_daily_filter_state.py` fits one location's filter state from the latest NSSP version, loaded the same way the forecast pipelines load it.
-`fit_filter_state.jl` can take a reporting triangle of true as-of vintages.
-Here it is given vintaged counts instead: the one version's counts under three vintage dates.
+That one version's counts are used for three things:
 
-- **The report vintage** is the version itself, with a reporting fraction for each day as described under [The JSON vintage](#the-json-vintage).
-  It supplies the days the filter state assimilates; the filter state ends on the last fully reported day, a few days before the report date.
-- **The `initialisation_origin` vintage** (`config.toml`, 2 October 2024) is the days before that date, which the model's initial condition is built from.
-- **The weekday-effect vintage** (21 February 2024, the first report date the model was developed on) is the days before that date, which the weekday effect is estimated from.
+- **The days the filter assimilates.** These are the fully reported days, so the filter state ends on the last of them, a few days before the version's date.
+  Each day's reporting fraction is found as described under [The JSON vintage](#the-json-vintage).
+- **The initial condition.** It is built from the days before `initialisation_origin` (`config.toml`, 2 October 2024).
+- **The weekday effect.** It is estimated from the days before 21 February 2024, the first report date the model was developed on.
 
-The two earlier vintages hold the latest counts for their days, as fully reported, not the counts known on those dates.
-A fit made now has no reason to hide later revisions from itself, so it starts from the best counts there are.
+The initial condition and the weekday effect use the latest counts for their days, not the counts known on those two dates.
 
-If the latest NSSP version is not dated the day the fit is run for, the filter state is fitted to the version's own date, so that days with no data yet are not taken for settled gaps.
+The fit is run for a date, which in Dagster is the partition.
+If the latest NSSP version is older than that date, the filter state is fitted to the version's own date, since the days after it have no data yet.
 With `fail_on_stale_data` the fit stops instead.
 If a filter state fitted to that version or a later one is already published, the fit does nothing.
 
@@ -191,7 +190,7 @@ The population comes from the shared location table, and the seasonal curve from
 `MechNSSPDailyPipeline` in `forecast_mech_nssp_daily.py` extends the shared `ForecastPipeline`, with model name `mech_nssp_daily`.
 For one location and forecast date it:
 
-1. finds the location's newest saved filter state;
+1. finds the location's newest saved filter state fitted to data released on or before the forecast date;
 2. builds the JSON vintage from the run's daily NSSP counts;
 3. runs `resume_forecast.jl` with four threads and a time limit; and
 4. leaves `samples.parquet` for the shared figures and Hubverse table.
@@ -199,16 +198,14 @@ For one location and forecast date it:
 `samples.parquet` holds forecast dates only, starting on the forecast date.
 The run directory also keeps `filter_state.json`, which records the filter state that was resumed, and `resume_diagnostics.toml`.
 
-The forecast date must be at least two days after the filter state's last day, and the data loaded must reach back to the day after it.
-Leave `n_lookback_days` unset to load the full history.
-The older the filter state, the more days each forecast has to assimilate first.
+The forecast assimilates every day after the filter state's last one.
+So the forecast date must be at least two days after that day, and `n_lookback_days` is best left unset, so that the data loaded reach back far enough.
 
 ### The JSON vintage
 
 Each reported day carries its count as reported and its reporting fraction $f$.
 The fraction comes from the NNH right-truncation distribution for the location, looked up at the NSSP vintage date: it is the cumulative distribution at the day's age in days before that vintage, and 1 once the distribution is complete.
-The filter state fit prepares its report vintage the same way.
-`report_date` is the forecast date.
+The filter state fit finds its reporting fractions the same way.
 
 Nothing is held back from the model: `exclude_last_n_days` defaults to 0 for this model, because it weights the provisional tail by its reporting fractions.
 
@@ -233,8 +230,9 @@ A result set with no filter states at all is an error: fit the filter states fir
 
 ### The climatology table
 
-`indoor_activity_climatology.csv2` holds a repeating annual curve of 52 values for each state, DC and the US, with an annual mean of 1.
+`indoor_activity_climatology.csv` holds a repeating annual curve of 52 values for each state, DC and the US, with an annual mean of 1.
 It is derived from the weekly county-level indoor-activity index of Susswein, Rest and Bansal, [eLife 12:e80466 (2023)](https://doi.org/10.7554/eLife.80466), published under the MIT licence at [bansallab/indoor_outdoor](https://github.com/bansallab/indoor_outdoor): the 2018 and 2019 values, population-weighted from counties to states and averaged over the two years.
+The upstream licence notice is in `indoor_activity_climatology.LICENSE`.
 Only the filter state fit reads it; a saved filter state carries its location's curve.
 
 ### Tests

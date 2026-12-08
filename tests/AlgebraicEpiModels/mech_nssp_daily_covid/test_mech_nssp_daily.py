@@ -61,6 +61,22 @@ def test_newest_filter_state_date_is_resumed_whatever_the_publication_order(tmp_
     )
 
 
+def test_filter_state_fitted_to_a_later_release_is_passed_over(tmp_path):
+    root = tmp_path / "root"
+    older = publish_filter_state(_fitted(tmp_path, "older"), root, **STORE)
+    # Fitted to the 19 December release.
+    publish_filter_state(
+        _fitted(tmp_path, "newer", filter_state_date=dt.date(2024, 12, 17)),
+        root,
+        **STORE,
+    )
+
+    resumed = resolve_filter_state(root, **STORE, forecast_date=dt.date(2024, 12, 18))
+    assert resumed.filter_state_dir == older.filter_state_dir
+    with pytest.raises(MissingFilterStateError, match="2024-12-11"):
+        resolve_filter_state(root, **STORE, forecast_date=dt.date(2024, 12, 11))
+
+
 def test_interrupted_publication_is_unseen_and_redone(tmp_path):
     root = tmp_path / "root"
     published = publish_filter_state(_fitted(tmp_path, "first"), root, **STORE)

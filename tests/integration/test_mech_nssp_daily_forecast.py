@@ -5,6 +5,7 @@ import pytest
 from tests.integration.generate_test_data import FORECAST_DATE
 from tests.integration.model_test_utils import (
     FORECAST_DIR_NAME,
+    MECH_REVISION_MARGIN_DAYS,
     assert_model_outputs,
     build_mech_nssp_daily_filter_state,
     configure_data_mode,
@@ -42,8 +43,9 @@ def test_mech_nssp_daily_forecast(pipeline_workspace, monkeypatch, request):
 
     with (model_dir / "resume_diagnostics.toml").open("rb") as file:
         diagnostics = tomllib.load(file)
-    assert diagnostics["report_date"] == FORECAST_DATE
-    # The state was fitted to today's data, so only the provisional tail is new.
-    assert diagnostics["filter_state_date"] < FORECAST_DATE
+    assert diagnostics["forecast_date"] == FORECAST_DATE
+    # The filter state stopped short of the settled days, so the restored filter
+    # assimilates those before the fork takes the provisional days.
+    assert diagnostics["newly_settled_days"] == MECH_REVISION_MARGIN_DAYS
     assert diagnostics["provisional_days"] > 0
     assert list(model_dir.glob("figures/*.pdf"))

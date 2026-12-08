@@ -70,7 +70,7 @@ def convert_to_mech_nssp_daily_json(
         "dates": [date.isoformat() for date in dates],
         "observations": [round(report) for report in reports],
         "reporting_fractions": fractions,
-        "report_date": forecast_run.forecast_date.isoformat(),
+        "forecast_date": forecast_run.forecast_date.isoformat(),
         "forecast_through": forecast_run.forecast_through.isoformat(),
     }
 

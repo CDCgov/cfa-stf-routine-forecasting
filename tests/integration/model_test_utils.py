@@ -37,6 +37,7 @@ EXCLUDE_LAST_N_DAYS = 1
 MECH_RESULT_SET = "integration-test"
 MECH_FILTER_STATE_HISTORY_DAYS = 100
 MECH_INITIALISATION_AGE_DAYS = 21
+MECH_REVISION_MARGIN_DAYS = 7
 MOCK_DATA_MODE = "mock"
 REAL_DATA_MODE = "real"
 
@@ -362,6 +363,8 @@ def build_mech_nssp_daily_filter_state(
         report_date=FORECAST_DATE,
         filter_state_root=workspace,
         result_set=MECH_RESULT_SET,
+        # Stop short of the settled days, so that the forecast has some to assimilate.
+        revision_margin_days=MECH_REVISION_MARGIN_DAYS,
         n_threads=2,
         config_path=config_path,
         # The small configuration has no weekday effect to estimate.

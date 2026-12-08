@@ -88,13 +88,15 @@ def resolve_filter_state(
     disease: str,
     result_set: str,
     prefix: str = DEFAULT_FILTER_STATE_PREFIX,
+    forecast_date: dt.date | None = None,
 ) -> SavedFilterState:
     """
     Find the newest saved filter state for one location under a state root.
 
     That is the latest state date whose directory holds a manifest: the manifest
-    is published last, so a directory with one is complete. A location with no
-    filter state raises `MissingFilterStateError`; a result set with none at all raises
+    is published last, so a directory with one is complete. With `forecast_date`,
+    filter states fitted to data released after that date are passed over. A
+    location with no such filter state raises `MissingFilterStateError`; a result set with none at all raises
     a plain `FileNotFoundError`, since that is a configuration problem and not
     one location that was never fitted.
     """
@@ -109,12 +111,15 @@ def resolve_filter_state(
             f"{str(filter_state_root)!r} and result_set={result_set!r}."
         )
 
-    candidates = sorted(family.glob(f"*/{loc}/{MANIFEST}"))
-    if not candidates:
-        raise MissingFilterStateError(
-            f"No saved filter state for location {loc} under {family}."
-        )
-    return read_filter_state(candidates[-1].parent, loc=loc, disease=disease)
+    for manifest in sorted(family.glob(f"*/{loc}/{MANIFEST}"), reverse=True):
+        state = read_filter_state(manifest.parent, loc=loc, disease=disease)
+        released = state.report_date
+        if forecast_date is None or released is None or released <= forecast_date:
+            return state
+    raise MissingFilterStateError(
+        f"No saved filter state for location {loc} under {family}"
+        + ("." if forecast_date is None else f" fitted to data out by {forecast_date}.")
+    )
 
 
 def latest_fitted_report_date(

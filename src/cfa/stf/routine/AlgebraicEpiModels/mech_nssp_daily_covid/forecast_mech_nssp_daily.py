@@ -107,13 +107,14 @@ class MechNSSPDailyPipeline(ForecastPipeline):
         return {"nssp"}
 
     def resolve_filter_state(self) -> SavedFilterState:
-        """Find this location's saved filter state in the mounted state store."""
+        """Find the saved filter state this location's forecast date can resume."""
         return resolve_filter_state(
             self.filter_state_root,
             loc=self.loc,
             disease=self.disease,
             result_set=self.result_set,
             prefix=self.filter_state_prefix,
+            forecast_date=self.requested_window.forecast_date,
         )
 
     def validate_configuration(self) -> None:

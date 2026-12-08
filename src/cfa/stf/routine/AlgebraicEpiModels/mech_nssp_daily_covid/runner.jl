@@ -68,10 +68,12 @@ function daily_grid(vintage::DataFrame, report_date::Date; start_date::Union{Not
     return (; asof, history, i0 = max(Float64(first(asof.counts)), 1.0), prepared)
 end
 
-# Leading fully reported slots; a day with no report at all cannot settle later.
+# Leading fully reported slots, ending on a reported day: a gap just before the provisional days
+# may yet be reported, so it is left for a later vintage.
 function settled_prefix_length(reporting_fraction)
     first_open = findfirst(<(1.0 - SETTLED_TOLERANCE), coalesce.(reporting_fraction, 1.0))
-    return first_open === nothing ? length(reporting_fraction) : first_open - 1
+    stop = first_open === nothing ? length(reporting_fraction) : first_open - 1
+    return something(findlast(!ismissing, view(reporting_fraction, 1:stop)), 0)
 end
 
 origin_seed(base_seed::Integer, report_date::Date) =
@@ -232,28 +234,28 @@ end
 # --- load and forecast -------------------------------------------------------------------------
 
 """
-    resume_forecast(hooks, filter_state_dir, data; report_date, forecast_through = nothing, seed = nothing)
+    resume_forecast(hooks, filter_state_dir, data; forecast_date, forecast_through = nothing, seed = nothing)
         -> (; samples, target_dates, rows, diagnostics)
 
 Load the filter state in `filter_state_dir`, rebuild its model from the filter state's own metadata, and forecast from
-`report_date`. `data` is one vintage: `date`, `counts` (as reported; `missing` for a gap) and
+`forecast_date`. `data` is one vintage: `date`, `counts` (as reported; `missing` for a gap) and
 `reporting_fraction`, covering at least the days after the filter state's last one.
 Newly settled days go to the restored filter, the provisional tail to a fork, and the forecast
-starts on `report_date`. Nothing is written back. `rows` is the routine `samples.parquet` table;
+starts on `forecast_date`. Nothing is written back. `rows` is the routine `samples.parquet` table;
 `diagnostics` counts the days at or before the state date whose values now differ from the ones
 the filter state assimilated.
 """
 function resume_forecast(
         hooks, filter_state_dir::AbstractString, data::DataFrame;
-        report_date::Date, forecast_through::Union{Nothing, Date} = nothing, seed::Union{Nothing, Integer} = nothing,
+        forecast_date::Date, forecast_through::Union{Nothing, Date} = nothing, seed::Union{Nothing, Integer} = nothing,
     )
     saved = read_engine_state(filter_state_dir)
     inputs = saved.metadata["inputs"]
     start_date, base_seed = Date(inputs["start_date"]), something(seed, Int(inputs["seed"]))
     n_state = saved.state.slot - 1
     filter_state_date = start_date + Day(n_state - 1)
-    T = Dates.value(report_date - start_date)
-    T > n_state || error("the data end on $(report_date - Day(1)), not after the filter state's last day $filter_state_date")
+    T = Dates.value(forecast_date - start_date)
+    T > n_state || error("the data end on $(forecast_date - Day(1)), not after the filter state's last day $filter_state_date")
 
     slot(date) = Dates.value(date - start_date) + 1
     counts = Vector{Union{Missing, Int}}(missing, T)
@@ -266,7 +268,7 @@ function resume_forecast(
     any(!ismissing, counts) || error("the data hold no observation after the filter state's last day $filter_state_date")
 
     built = build_engine(hooks, inputs)
-    restore_engine_state!(built.engine, saved.state; seed = origin_seed(base_seed + 1, report_date))
+    restore_engine_state!(built.engine, saved.state; seed = origin_seed(base_seed + 1, forecast_date))
     revised = compared = 0
     for row in eachrow(data)
         k = slot(Date(row.date))
@@ -280,10 +282,10 @@ function resume_forecast(
     n_main > n_state && fit_forecast!(
         built.engine, counts[1:n_main], 1; update_range = (n_state + 1):n_main, emit_forecast = false,
     )
-    samples = fork_forecast(built, fractions, counts, n_main, origin_seed(base_seed, report_date))
-    target_dates = report_date .+ Day.(0:(size(samples, 1) - 1))
+    samples = fork_forecast(built, fractions, counts, n_main, origin_seed(base_seed, forecast_date))
+    target_dates = forecast_date .+ Day.(0:(size(samples, 1) - 1))
     if forecast_through !== nothing
-        keep = Dates.value(forecast_through - report_date) + 1
+        keep = Dates.value(forecast_through - forecast_date) + 1
         1 <= keep <= size(samples, 1) ||
             error("forecast_through = $forecast_through is outside $(first(target_dates)) to $(last(target_dates))")
         samples, target_dates = samples[1:keep, :], target_dates[1:keep]
@@ -294,7 +296,7 @@ function resume_forecast(
         variable = "observed_ed_visits", resolution = "daily",
     )
     diagnostics = Dict{String, Any}(
-        "filter_state_date" => filter_state_date, "report_date" => report_date,
+        "filter_state_date" => filter_state_date, "forecast_date" => forecast_date,
         "newly_settled_days" => n_main - n_state, "provisional_days" => T - n_main,
         "overlap_days_compared" => compared, "overlap_days_revised" => revised,
     )

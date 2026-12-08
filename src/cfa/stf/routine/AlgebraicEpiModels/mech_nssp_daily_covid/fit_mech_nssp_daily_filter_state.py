@@ -29,7 +29,7 @@ from cfa.stf.routine.utils.language_utils import run_julia_script
 
 _FIT_SCRIPT = MECH_NSSP_DAILY_DIR / "fit_filter_state.jl"
 FILTER_STATE_CONFIG = MECH_NSSP_DAILY_DIR / "config.toml"
-CLIMATOLOGY = MECH_NSSP_DAILY_DIR / "indoor_activity_climatology.csv2"
+CLIMATOLOGY = MECH_NSSP_DAILY_DIR / "indoor_activity_climatology.csv"
 COUNT_TARGET = "ed_visit_count"
 
 # The model's weekday effect is estimated once, from the counts before the

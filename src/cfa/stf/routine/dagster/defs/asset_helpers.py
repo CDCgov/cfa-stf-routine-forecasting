@@ -272,6 +272,7 @@ def _run_mech_nssp_daily(
             disease=disease,
             result_set=mech_nssp_daily_config.result_set,
             prefix=mech_nssp_daily_config.filter_state_prefix,
+            forecast_date=forecast_date,
         )
     except MissingFilterStateError as error:
         context.log.warning(f"Skipping {location} {disease}: {error}")

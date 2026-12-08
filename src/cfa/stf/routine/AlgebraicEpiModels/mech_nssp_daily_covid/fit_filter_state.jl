@@ -2,7 +2,7 @@
 #
 #   julia --project=. --threads=4 fit_filter_state.jl --triangle=triangle.csv --location=ny \
 #       --population=19453561 --filter-state-dir=out/NY [--config=config.toml] [--report-date=YYYY-MM-DD] \
-#       [--climatology=indoor_activity_climatology.csv2] [--revision-margin-days=0] \
+#       [--climatology=indoor_activity_climatology.csv] [--revision-margin-days=0] \
 #       [--diagnostic-samples=samples.parquet]
 
 using ConfigurableEpi

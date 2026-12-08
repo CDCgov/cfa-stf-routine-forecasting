@@ -248,6 +248,7 @@ def test_mech_nssp_daily_runner_keeps_its_own_recent_day_exclusion(monkeypatch):
         disease="covid",
         result_set="a-result-set",
         prefix="mech-states",
+        forecast_date=dt.date(2026, 9, 9),
     )
     forecast.assert_called_once_with(
         disease="covid",

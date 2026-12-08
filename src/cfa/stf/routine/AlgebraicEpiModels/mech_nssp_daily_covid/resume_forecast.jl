@@ -4,7 +4,7 @@
 #       --output-dir=out [--seed=2026]
 #
 # The JSON input holds one vintage: `dates`, `observations` (counts as reported; `null` for a
-# gap), `reporting_fractions`, `report_date` and optionally `forecast_through`.
+# gap), `reporting_fractions`, `forecast_date` and optionally `forecast_through`.
 
 using ConfigurableEpi
 using DataFramesMeta: DataFrame
@@ -30,7 +30,7 @@ function main(args)
     )
     forecast = resume_forecast(
         hooks, cli["filter-state-dir"], data;
-        report_date = Date(String(input.report_date)),
+        forecast_date = Date(String(input.forecast_date)),
         forecast_through = haskey(input, :forecast_through) ? Date(String(input.forecast_through)) : nothing,
         seed = haskey(cli, "seed") ? parse(Int, cli["seed"]) : nothing,
     )

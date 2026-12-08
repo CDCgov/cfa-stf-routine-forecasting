@@ -3,6 +3,7 @@
 
 # Data
 *.csv
+!src/cfa/stf/routine/AlgebraicEpiModels/mech_nssp_daily_covid/indoor_activity_climatology.csv
 *.tsv
 *.parquet
 *.dat

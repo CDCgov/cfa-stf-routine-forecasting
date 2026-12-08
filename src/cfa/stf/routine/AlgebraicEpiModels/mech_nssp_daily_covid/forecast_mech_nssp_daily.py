@@ -1,9 +1,9 @@
 """Forecast with the mechanistic daily NSSP model by resuming a saved filter state.
 
 This is the cheap, weekly half of the work. The model is not fitted here: the
-newest state published by `fit_mech_nssp_daily_state` is loaded, advanced over
+newest filter state published by `fit_mech_nssp_daily_state` is loaded, advanced over
 the days reported since it was fitted, and forecast from. Nothing is written
-back to the state.
+back to the filter state.
 
 `MechNSSPDailyPipeline` plugs that into the shared `ForecastPipeline` lifecycle,
 which loads the data, writes the common inputs and turns the forecast draws into
@@ -107,7 +107,7 @@ class MechNSSPDailyPipeline(ForecastPipeline):
         return {"nssp"}
 
     def resolve_state(self) -> SavedState:
-        """Find this location's saved state in the mounted state store."""
+        """Find this location's saved filter state in the mounted state store."""
         return resolve_state(
             self.state_root,
             loc=self.loc,
@@ -129,7 +129,7 @@ class MechNSSPDailyPipeline(ForecastPipeline):
         first_new_day = state.state_date + dt.timedelta(days=1)
         if window.forecast_date <= first_new_day:
             raise ValueError(
-                f"The saved state for {self.loc} already runs through "
+                f"The saved filter state for {self.loc} already runs through "
                 f"{state.state_date}; forecast date {window.forecast_date} leaves no "
                 "new day to assimilate."
             )
@@ -137,13 +137,13 @@ class MechNSSPDailyPipeline(ForecastPipeline):
             needed = (window.forecast_date - first_new_day).days
             raise ValueError(
                 f"n_lookback_days={window.n_lookback_days} starts the data after "
-                f"{first_new_day}, the first day the saved state for {self.loc} has "
+                f"{first_new_day}, the first day the saved filter state for {self.loc} has "
                 f"not seen. Use at least {needed}, or None."
             )
         last_forecast_day = window.forecast_date + dt.timedelta(days=state.n_ahead - 1)
         if window.forecast_through > last_forecast_day:
             raise ValueError(
-                f"The saved state for {self.loc} forecasts {state.n_ahead} days, to "
+                f"The saved filter state for {self.loc} forecasts {state.n_ahead} days, to "
                 f"{last_forecast_day}, short of forecast_through="
                 f"{window.forecast_through}."
             )
@@ -151,7 +151,7 @@ class MechNSSPDailyPipeline(ForecastPipeline):
     def prepare_model_artifacts(self, run: ForecastRun) -> None:
         state = self.resolve_state()
         self.logger.info(
-            "Resuming the saved state at %s (through %s).",
+            "Resuming the saved filter state at %s (through %s).",
             state.state_dir,
             state.state_date,
         )
@@ -194,7 +194,7 @@ class MechNSSPDailyPipeline(ForecastPipeline):
         run_mech_nssp_daily_forecast(
             json_input_path=run.model_dir / f"{run.model_name}_input.json",
             model_dir=run.model_dir,
-            # The state the input was built against, not whichever is newest now.
+            # The filter state the input was built against, not whichever is newest now.
             state_dir=Path(
                 json.loads((run.model_dir / "state.json").read_text())["state_dir"]
             ),
@@ -207,8 +207,8 @@ class MechNSSPDailyPipeline(ForecastPipeline):
         self.logger.info("Resume diagnostics: %s", diagnostics)
         if diagnostics["overlap_days_revised"] > 0:
             self.logger.warning(
-                "%s of the %s days the saved state had already assimilated now "
-                "report a different count; the state was fitted to data that have "
+                "%s of the %s days the saved filter state had already assimilated now "
+                "report a different count; the filter state was fitted to data that have "
                 "since been revised.",
                 diagnostics["overlap_days_revised"],
                 diagnostics["overlap_days_compared"],

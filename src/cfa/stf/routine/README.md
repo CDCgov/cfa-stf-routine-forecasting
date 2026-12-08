@@ -15,7 +15,7 @@ Existing implementations are useful references:
 - [`fable/forecast_fable.py`](fable/forecast_fable.py) is the smallest example.
 - [`pyrenew_hew/forecast_pyrenew.py`](pyrenew_hew/forecast_pyrenew.py) shows model-specific inputs and every optional lifecycle hook.
 - [`nowcastautogp/forecast_nowcastautogp.py`](nowcastautogp/forecast_nowcastautogp.py) shows a model with its own configuration, input conversion, and external runtime.
-- [`AlgebraicEpiModels/mech_nssp_daily_covid/forecast_mech_nssp_daily.py`](AlgebraicEpiModels/mech_nssp_daily_covid/forecast_mech_nssp_daily.py) shows a model that resumes a saved state instead of fitting, and that runs for one disease only.
+- [`AlgebraicEpiModels/mech_nssp_daily_covid/forecast_mech_nssp_daily.py`](AlgebraicEpiModels/mech_nssp_daily_covid/forecast_mech_nssp_daily.py) shows a model that resumes a saved filter state instead of fitting, and that runs for one disease only.
 
 ## 1. Create the model package
 
@@ -199,7 +199,7 @@ Models, fusion, and postprocessing share `resources.output_config.config.output_
 The output root defaults to `output` in production and `test-output` otherwise.
 Set `n_lookback_days` in each model's resource config: `fable_e_other_config`, `pyrenew_config`, `nowcastautogp_e_pct_epiweekly_config`, or `mech_nssp_daily_config`.
 Fable and PyRenew default to 150 days; NowcastAutoGP defaults to all supported history (`null`) in production and 150 days otherwise.
-The mechanistic daily NSSP model defaults to all supported history, because its data must reach back to its saved state, and it has its own `exclude_last_n_days`, defaulting to 0.
+The mechanistic daily NSSP model defaults to all supported history, because its data must reach back to its saved filter state, and it has its own `exclude_last_n_days`, defaulting to 0.
 An explicitly set `n_lookback_days` in `model_base_config.config_overrides` takes precedence for that location across models; omitting it preserves each model's setting, while `null` selects all supported history.
 Location overrides support `n_lookback_days` and `exclude_last_n_days`; set `fail_on_stale_data` in `model_base_config` to apply one stale-input policy across locations.
 Fusion assets discover every location/disease pair with both required completed inputs across execution directories, writing results under the current execution.

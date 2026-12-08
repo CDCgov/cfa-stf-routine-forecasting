@@ -174,11 +174,11 @@ class NowcastAutoGPEPctEpiweeklyConfig(dg.ConfigurableResource):
 class MechNSSPDailyConfig(dg.ConfigurableResource):
     """Configuration for the mechanistic daily NSSP model's two assets.
 
-    The state asset fits and publishes saved states; the forecast asset resumes
-    the newest one. Both read the same state location from here.
+    The filter state asset fits and publishes saved filter states; the forecast
+    asset resumes the newest one. Both read the same state root from here.
     """
 
-    # Saved states exist for covid only.
+    # Saved filter states exist for covid only.
     diseases: GraphDimensionExclusion[Disease] = GraphDimensionExclusion(  # type: ignore[reportInvalidTypeForm]
         [disease for disease in DISEASES if disease != "covid"]
     )
@@ -193,29 +193,29 @@ class MechNSSPDailyConfig(dg.ConfigurableResource):
         default=None,
         description=(
             "Training lookback. It must reach back to the day after the saved "
-            "state's last day; null loads the full history."
+            "filter state's last day; null loads the full history."
         ),
     )
     state_root: str | None = Field(
         default=None,
         description=(
-            "Directory holding the saved states. Null uses the shared output "
-            "directory, so states sit beside the forecasts that resume them."
+            "Directory holding the saved filter states. Null uses the shared output "
+            "directory, so they sit beside the forecasts that resume them."
         ),
     )
     state_prefix: str = "mech-states"
     result_set: str = Field(
         default="hot-start-2026-12",
         description=(
-            "Set of saved states to publish to and resume from. Published states "
-            "are never replaced, so refitting the same days needs a new name."
+            "Set of saved filter states to publish to and resume from. Published "
+            "filter states are never replaced, so refitting the same days needs a new name."
         ),
     )
     revision_margin_days: int = Field(
         default=0,
         ge=0,
         description=(
-            "State fit only: end the state this many days before the last fully "
+            "Filter state fit only: end the filter state this many days before the last fully "
             "reported day, on days less exposed to revision."
         ),
     )
@@ -224,7 +224,7 @@ class MechNSSPDailyConfig(dg.ConfigurableResource):
         gt=0,
         allow_inf_nan=False,
         description=(
-            "State fit only: maximum Julia subprocess runtime in seconds for each "
+            "Filter state fit only: maximum Julia subprocess runtime in seconds for each "
             "location. Null disables the timeout."
         ),
     )
@@ -232,13 +232,13 @@ class MechNSSPDailyConfig(dg.ConfigurableResource):
         default=4,
         ge=1,
         description=(
-            "Julia threads. The saved states were fitted with 4; the threaded "
+            "Julia threads. The saved filter states were fitted with 4; the threaded "
             "filter is only reproducible at a fixed thread count."
         ),
     )
     seed: int | None = Field(
         default=None,
-        description="Base seed. Null uses the seed stored in the saved state.",
+        description="Base seed. Null uses the seed stored in the saved filter state.",
     )
     timeout_seconds: float | None = Field(
         default=3600,

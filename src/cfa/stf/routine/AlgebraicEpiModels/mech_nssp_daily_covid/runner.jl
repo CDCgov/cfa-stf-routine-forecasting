@@ -1,5 +1,5 @@
 # The production runner for the daily NSSP split-mixture model: fit once on settled data and save
-# the filter state (`fit_state`), then load a saved state, take a newer vintage and forecast
+# the filter state (`fit_state`), then load a saved filter state, take a newer vintage and forecast
 # (`resume_forecast`). It needs only the ConfigurableEpi package and a model file's four hooks,
 # passed as `(; parse_epi_config, default_priors, default_learned, build_model)`.
 module MechNSSPDaily
@@ -115,7 +115,7 @@ function _hyper(table::AbstractDict)
     return from_dict(SplitMixture, options)
 end
 
-# `inputs` is everything a model build needs, as the plain table the state's metadata carries.
+# `inputs` is everything a model build needs, as the plain table the filter state's metadata carries.
 # The engine is built at full reporting: it assimilates settled days only, and the forecasts it
 # scores for the mixture weights are compared with settled counts. `fork_forecast` alone applies
 # the reporting fractions.
@@ -167,7 +167,7 @@ end
 Fit the model to the settled days of the `report_date` vintage of `triangle`
 ([`prepare_triangle`](@ref)) and write the filter state to `state_dir`. `config` is the production
 configuration table. The initial state is built from the `initialisation_origin` vintage, and a
-plug-in weekday effect from the triangle's earliest one. `revision_margin_days` ends the state that
+plug-in weekday effect from the triangle's earliest one. `revision_margin_days` ends the filter state that
 many days before the settled boundary. With `diagnostic_forecast` a fork also assimilates the
 provisional tail and forecasts from `report_date`, as a backtest origin would.
 """
@@ -235,13 +235,13 @@ end
     resume_forecast(hooks, state_dir, data; report_date, forecast_through = nothing, seed = nothing)
         -> (; samples, target_dates, rows, diagnostics)
 
-Load the state in `state_dir`, rebuild its model from the state's own metadata, and forecast from
+Load the filter state in `state_dir`, rebuild its model from the filter state's own metadata, and forecast from
 `report_date`. `data` is one vintage: `date`, `counts` (as reported; `missing` for a gap) and
-`reporting_fraction`, covering at least the days after the state's last one.
+`reporting_fraction`, covering at least the days after the filter state's last one.
 Newly settled days go to the restored filter, the provisional tail to a fork, and the forecast
 starts on `report_date`. Nothing is written back. `rows` is the routine `samples.parquet` table;
 `diagnostics` counts the days at or before the state date whose values now differ from the ones
-the state assimilated.
+the filter state assimilated.
 """
 function resume_forecast(
         hooks, state_dir::AbstractString, data::DataFrame;
@@ -253,7 +253,7 @@ function resume_forecast(
     n_state = saved.state.slot - 1
     state_date = start_date + Day(n_state - 1)
     T = Dates.value(report_date - start_date)
-    T > n_state || error("the data end on $(report_date - Day(1)), not after the state's last day $state_date")
+    T > n_state || error("the data end on $(report_date - Day(1)), not after the filter state's last day $state_date")
 
     slot(date) = Dates.value(date - start_date) + 1
     counts = Vector{Union{Missing, Int}}(missing, T)
@@ -263,14 +263,14 @@ function resume_forecast(
         (n_state < k <= T && !ismissing(row.counts)) || continue
         counts[k], fractions[k] = round(Int, row.counts), Float64(row.reporting_fraction)
     end
-    any(!ismissing, counts) || error("the data hold no observation after the state's last day $state_date")
+    any(!ismissing, counts) || error("the data hold no observation after the filter state's last day $state_date")
 
     built = build_engine(hooks, inputs)
     restore_engine_state!(built.engine, saved.state; seed = origin_seed(base_seed + 1, report_date))
     revised = compared = 0
     for row in eachrow(data)
         k = slot(Date(row.date))
-        # A day the state saw as missing (NaN) and the data now hold counts as revised.
+        # A day the filter state saw as missing (NaN) and the data now hold counts as revised.
         (1 <= k <= n_state && !ismissing(row.counts)) || continue
         compared += 1
         revised += round(Int, row.counts) != saved.state.truth[k]

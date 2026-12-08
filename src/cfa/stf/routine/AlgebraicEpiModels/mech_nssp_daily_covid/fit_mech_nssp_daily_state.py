@@ -2,7 +2,7 @@
 
 Fitting the model from the start of its history is the expensive half of the
 work. It runs here, on the same NSSP feed the weekly forecast reads, and leaves
-a state the forecast pipeline resumes from.
+a filter state the forecast pipeline resumes from.
 """
 
 import datetime as dt
@@ -51,7 +51,7 @@ def build_vintaged_counts(
     `counts` holds the latest NSSP version's ``date`` and ``value``. The result
     is those counts under several vintage dates, not a reporting triangle of what
     was known when. The report vintage is the whole version, with each day's
-    reporting fraction, and supplies the days the state assimilates. Each origin
+    reporting fraction, and supplies the days the filter state assimilates. Each origin
     vintage is the same counts for the days before the origin, as fully reported,
     and is what the model initialises itself from: a fit made now should start
     from the best counts there are.
@@ -109,7 +109,7 @@ def run_mech_nssp_daily_state_fit(
     n_threads: int | str = 4,
     timeout_seconds: float | None = 10800,
 ) -> None:
-    """Fit the model to the settled days of one vintage and write its state."""
+    """Fit the model to the settled days of one vintage and write its filter state."""
     run_julia_script(
         _FIT_SCRIPT,
         [
@@ -149,12 +149,12 @@ def main(
     logger: logging.Logger | None = None,
 ) -> SavedState | None:
     """
-    Fit and publish one location's saved state from the latest NSSP version.
+    Fit and publish one location's saved filter state from the latest NSSP version.
 
     `report_date` is the date the fit is run for. A latest version dated any
     other day is stale: the fit then uses the version's own date, or stops when
-    `fail_on_stale_data` is set. Returns the published state, or None when a
-    state fitted to this version or a later one is already published.
+    `fail_on_stale_data` is set. Returns the published filter state, or None when a
+    filter state fitted to this version or a later one is already published.
     """
     if logger is None:
         logging.basicConfig(level=logging.INFO)
@@ -183,7 +183,7 @@ def main(
         fail_on_stale_data=fail_on_stale_data,
         logger=logger,
     )
-    # The days the state assimilates end with the version that was loaded,
+    # The days the filter state assimilates end with the version that was loaded,
     # whatever date the fit was asked for.
     vintage_date = surveillance.nssp.freshness.selected_version_date
     store = {
@@ -195,7 +195,7 @@ def main(
     fitted_through = latest_fitted_report_date(state_root, **store)
     if fitted_through is not None and fitted_through >= vintage_date:
         logger.info(
-            "A state for %s fitted to the %s vintage is already published; nothing "
+            "A filter state for %s fitted to the %s vintage is already published; nothing "
             "to do for the %s vintage.",
             loc,
             fitted_through,
@@ -231,7 +231,7 @@ def main(
             else f"a {timeout_seconds}-second time limit"
         )
         logger.info(
-            "Fitting the %s state for %s to the %s vintage with %s...",
+            "Fitting the %s filter state for %s to the %s vintage with %s...",
             disease,
             loc,
             vintage_date,
@@ -250,7 +250,7 @@ def main(
         )
         state = publish_state(Path(work_dir) / "state", state_root, **store)
     logger.info(
-        "Published the %s state for %s through %s at %s.",
+        "Published the %s filter state for %s through %s at %s.",
         disease,
         loc,
         state.state_date,

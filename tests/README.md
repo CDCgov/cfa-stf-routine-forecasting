@@ -15,7 +15,7 @@ The data source can also be selected explicitly with `--e2e-data-mode real|mock`
 
 Each model has a standalone `just` recipe that runs one disease/location pair.
 The PyRenew recipe runs the H, E, and HE versions once each; the NowcastAutoGP recipe runs weekly NHSN counts, weekly NSSP percentages, daily NSSP disease counts, and daily NSSP other counts.
-The mechanistic daily NSSP recipe first fits a small saved state, then resumes it; it runs for covid only.
+The mechanistic daily NSSP recipe first fits a small saved filter state, then resumes it; it runs for covid only.
 
 ```bash
 just test-fable mock CA covid

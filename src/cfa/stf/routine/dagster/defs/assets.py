@@ -209,16 +209,16 @@ def nowcastautogp_e_pct_epiweekly(
     )
 
 
-# Mechanistic daily NSSP saved states ("pre-baking"). Fitting from the start of
+# Mechanistic daily NSSP saved filter states ("pre-baking"). Fitting from the start of
 # the model's history is slow, so it is launched by hand: there is no automation
-# condition and no sensor. The forecast asset below resumes the newest state it
+# condition and no sensor. The forecast asset below resumes the newest filter state it
 # finds and does not depend on this one, so a week without a refit still runs.
 @dynamic_graph_asset(
     **common_asset_args,
-    group_name="MechNSSPDailyState",
+    group_name="MechNSSPDailyFilterState",
     ins={"comprehensive_nssp_gold": dg.In(dg.Nothing)},
 )
-def mech_nssp_daily_state(
+def mech_nssp_daily_filter_state(
     context: dg.OpExecutionContext,
     mech_nssp_daily_config: MechNSSPDailyConfig,
     model_base_config: ModelBaseConfig,
@@ -232,7 +232,7 @@ def mech_nssp_daily_state(
     )
 
 
-# Mechanistic daily NSSP (covid ED visit counts, resumed from a saved state)
+# Mechanistic daily NSSP (covid ED visit counts, resumed from a saved filter state)
 @dynamic_graph_asset(
     **common_asset_args,
     automation_condition=eager_on_wednesday,

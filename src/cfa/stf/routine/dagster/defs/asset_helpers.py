@@ -207,7 +207,7 @@ def _run_nowcastautogp_e_pct_epiweekly(
 def _mech_nssp_daily_state_root(
     mech_nssp_daily_config: MechNSSPDailyConfig, output_config: OutputConfig
 ) -> str:
-    """Saved states live in the shared output directory unless told otherwise."""
+    """Saved filter states live in the shared output directory unless told otherwise."""
     return mech_nssp_daily_config.state_root or output_config.output_basedir
 
 
@@ -217,7 +217,7 @@ def _run_mech_nssp_daily_state(
     model_base_config: ModelBaseConfig,
     output_config: OutputConfig,
 ) -> None:
-    """Fit and publish one location's saved state for the mechanistic NSSP model."""
+    """Fit and publish one location's saved filter state for the mechanistic NSSP model."""
     disease = model_base_config.diseases.current_value
     location = model_base_config.locations.current_value
     report_date = dt.datetime.strptime(context.partition_key, "%Y-%m-%d").date()
@@ -258,8 +258,8 @@ def _run_mech_nssp_daily(
     context.log.debug(f"loc_config: '{loc_config}'")
     context.log.info(f"mech_nssp_daily_config: '{mech_nssp_daily_config}'")
 
-    # Not every location need have a fitted state. A location without one is
-    # skipped; a result set with no states at all raises.
+    # Not every location need have a fitted filter state. A location without one is
+    # skipped; a result set with no filter states at all raises.
     state_root = _mech_nssp_daily_state_root(mech_nssp_daily_config, output_config)
     try:
         resolve_state(

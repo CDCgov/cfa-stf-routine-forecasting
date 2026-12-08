@@ -1,13 +1,13 @@
 """Saved filter states for the mechanistic daily NSSP model, as files on disk.
 
-A state is the directory `fit_state.jl` writes: parquet tables plus a
-`manifest.toml`. States live under a state root (the pipeline's output directory)
-as
+A filter state is the directory `fit_state.jl` writes: parquet tables plus a
+`manifest.toml`. Filter states live under a state root (the pipeline's output
+directory) as
 
-    {prefix}/mech_nssp_daily/{disease}/{result_set}/states/{state_date}/{LOCATION}/
+    {prefix}/mech_nssp_daily/{disease}/{result_set}/{state_date}/{LOCATION}/
 
 and a location's newest one is the one forecasts resume. The manifest is copied
-last, so a state exists once its manifest does. A published state is never
+last, so a filter state exists once its manifest does. A published filter state is never
 replaced; to withdraw one, delete its directory.
 """
 
@@ -23,7 +23,7 @@ MANIFEST = "manifest.toml"
 
 
 class MissingStateError(FileNotFoundError):
-    """No saved state has been published for the requested location."""
+    """No saved filter state has been published for the requested location."""
 
 
 @dataclass(frozen=True)
@@ -51,12 +51,12 @@ def state_family_dir(
     result_set: str,
     prefix: str = DEFAULT_STATE_PREFIX,
 ) -> Path:
-    """Directory holding one result set's states."""
+    """Directory holding one result set's filter states."""
     return Path(state_root) / prefix / STATE_MODEL / disease / result_set
 
 
 def read_state(state_dir: Path, *, loc: str, disease: str) -> SavedState:
-    """Read a state directory's manifest and check whom it was fitted for."""
+    """Read a filter state directory's manifest and check whom it was fitted for."""
     with (state_dir / MANIFEST).open("rb") as file:
         metadata = tomllib.load(file)["metadata"]
     inputs = metadata["inputs"]
@@ -73,7 +73,7 @@ def read_state(state_dir: Path, *, loc: str, disease: str) -> SavedState:
     )
     if state.location.upper() != loc.upper() or state.disease != disease:
         raise ValueError(
-            f"The state at {state_dir} was fitted for {state.location.upper()} "
+            f"The filter state at {state_dir} was fitted for {state.location.upper()} "
             f"{state.disease}, not {loc.upper()} {disease}."
         )
     return state
@@ -88,11 +88,11 @@ def resolve_state(
     prefix: str = DEFAULT_STATE_PREFIX,
 ) -> SavedState:
     """
-    Find the newest saved state for one location under a state root.
+    Find the newest saved filter state for one location under a state root.
 
     That is the latest state date whose directory holds a manifest: the manifest
     is published last, so a directory with one is complete. A location with no
-    state raises `MissingStateError`; a result set with no states at all raises
+    filter state raises `MissingStateError`; a result set with none at all raises
     a plain `FileNotFoundError`, since that is a configuration problem and not
     one location that was never fitted.
     """
@@ -103,13 +103,15 @@ def resolve_state(
     )
     if not family.is_dir():
         raise FileNotFoundError(
-            f"No saved states at {family}. Fit them first, or check state_root="
+            f"No saved filter states at {family}. Fit them first, or check state_root="
             f"{str(state_root)!r} and result_set={result_set!r}."
         )
 
-    candidates = sorted((family / "states").glob(f"*/{loc}/{MANIFEST}"))
+    candidates = sorted(family.glob(f"*/{loc}/{MANIFEST}"))
     if not candidates:
-        raise MissingStateError(f"No saved state for location {loc} under {family}.")
+        raise MissingStateError(
+            f"No saved filter state for location {loc} under {family}."
+        )
     return read_state(candidates[-1].parent, loc=loc, disease=disease)
 
 
@@ -121,12 +123,12 @@ def latest_fitted_report_date(
     result_set: str,
     prefix: str = DEFAULT_STATE_PREFIX,
 ) -> dt.date | None:
-    """Newest report vintage any published state for this location was fitted to."""
+    """Newest report vintage any published filter state for this location was fitted to."""
     family = state_family_dir(
         state_root, disease=disease, result_set=result_set, prefix=prefix
     )
     report_dates = []
-    for manifest in (family / "states").glob(f"*/{loc.upper()}/{MANIFEST}"):
+    for manifest in family.glob(f"*/{loc.upper()}/{MANIFEST}"):
         state = read_state(manifest.parent, loc=loc, disease=disease)
         if state.report_date is not None:
             report_dates.append(state.report_date)
@@ -143,11 +145,11 @@ def publish_state(
     prefix: str = DEFAULT_STATE_PREFIX,
 ) -> SavedState:
     """
-    Copy a freshly fitted state into the state root.
+    Copy a freshly fitted filter state into the state root.
 
     The tables are copied first and the manifest last, so a directory with a
     manifest is always complete, and a copy that was interrupted is redone by
-    the next one. An existing state is never replaced.
+    the next one. An existing filter state is never replaced.
     """
     state_root = Path(state_root)
     loc = loc.upper()
@@ -156,14 +158,13 @@ def publish_state(
         state_family_dir(
             state_root, disease=disease, result_set=result_set, prefix=prefix
         )
-        / "states"
         / fitted.state_date.isoformat()
         / loc
     )
     if (state_dir / MANIFEST).exists():
         raise FileExistsError(
-            f"A state for {loc} ending {fitted.state_date} is already published at "
-            f"{state_dir}. Published states are never replaced; use a new result_set "
+            f"A filter state for {loc} ending {fitted.state_date} is already published at "
+            f"{state_dir}. Published filter states are never replaced; use a new result_set "
             "to refit the same days."
         )
     state_dir.mkdir(parents=True, exist_ok=True)

@@ -182,7 +182,6 @@ def write_test_mech_state(
         / "mech_nssp_daily"
         / disease
         / result_set
-        / "states"
         / state_date.isoformat()
         / loc
     )

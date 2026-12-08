@@ -349,11 +349,11 @@ def test_mech_nssp_daily_state_runner_fits_into_the_configured_state_root(
     )
 
 
-def test_mech_nssp_daily_state_asset_is_launched_by_hand():
-    key = dg.AssetKey("mech_nssp_daily_state")
-    asset = assets.mech_nssp_daily_state
+def test_mech_nssp_daily_filter_state_asset_is_launched_by_hand():
+    key = dg.AssetKey("mech_nssp_daily_filter_state")
+    asset = assets.mech_nssp_daily_filter_state
 
-    assert asset.group_names_by_key[key] == "MechNSSPDailyState"
+    assert asset.group_names_by_key[key] == "MechNSSPDailyFilterState"
     assert asset.asset_deps[key] == {dg.AssetKey("comprehensive_nssp_gold")}
     # No automation, no sensor, and nothing waits on it: the forecast resumes
     # whichever state is newest, so a week without a refit still runs.
@@ -370,7 +370,7 @@ def test_mech_nssp_daily_state_asset_is_launched_by_hand():
         for value in vars(automation).values()
         if isinstance(value, dg.AutomationConditionSensorDefinition)
     ]
-    assert "MechNSSPDailyState" not in {sensor.name for sensor in sensors}
+    assert "MechNSSPDailyFilterState" not in {sensor.name for sensor in sensors}
 
 
 def test_mech_nssp_daily_runs_need_no_mount_of_their_own():

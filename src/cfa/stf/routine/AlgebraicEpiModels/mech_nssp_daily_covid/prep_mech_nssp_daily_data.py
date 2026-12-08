@@ -57,7 +57,7 @@ def convert_to_mech_nssp_daily_json(
     if not any(state_date < date < forecast_run.forecast_date for date in dates):
         raise ValueError(
             f"No reported ED visit counts for {forecast_run.loc} fall after the saved "
-            f"state's last day, {state_date}, and before the forecast date, "
+            f"filter state's last day, {state_date}, and before the forecast date, "
             f"{forecast_run.forecast_date}."
         )
 

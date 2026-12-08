@@ -13,10 +13,7 @@ from cfa.stf.forecasttools import (
     write_tabular,
 )
 
-from cfa.stf.routine.utils.data_utils import (
-    aggregate_long_to_epiweekly,
-    training_observations,
-)
+from cfa.stf.routine.utils.data_utils import aggregate_long_to_epiweekly
 
 
 class InvalidFusionSamplesError(ValueError):
@@ -74,18 +71,10 @@ def create_prop_fusion(
         ]
         return data.select(populated_columns)
 
-    num_samples = read_model_output(
-        numerator_dir, num_var_name, "samples.parquet"
-    ).drop("data_type", strict=False)
-    other_samples = read_model_output(
-        other_dir, other_var_name, "samples.parquet"
-    ).drop("data_type", strict=False)
-    num_data = training_observations(
-        read_model_output(numerator_dir, num_var_name, "data/combined_data.tsv")
-    ).drop("data_type", strict=False)
-    other_data = training_observations(
-        read_model_output(other_dir, other_var_name, "data/combined_data.tsv")
-    ).drop("data_type", strict=False)
+    num_samples = read_model_output(numerator_dir, num_var_name, "samples.parquet")
+    other_samples = read_model_output(other_dir, other_var_name, "samples.parquet")
+    num_data = read_model_output(numerator_dir, num_var_name, "data/combined_data.tsv")
+    other_data = read_model_output(other_dir, other_var_name, "data/combined_data.tsv")
 
     if augment_num_with_obs:
         num_samples = augment_samples_with_observations(num_samples, num_data)
@@ -137,7 +126,7 @@ def create_prop_fusion(
         num_val_col=num_var_name,
         other_val_col=other_var_name,
         prop_var=prop_var_name,
-    ).with_columns(data_type=pl.lit("train"))
+    )
 
     prop_model_dir = destination_dir
     data_dir = prop_model_dir / "data"

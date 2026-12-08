@@ -5,13 +5,6 @@ import polars.selectors as cs
 from cfa.stf.forecasttools import daily_to_weekly
 
 
-def training_observations(data: pl.DataFrame) -> pl.DataFrame:
-    """Select retained observations, including when reading older artifacts."""
-    if "data_type" in data.columns:
-        return data.filter(pl.col("data_type") == "train")
-    return data
-
-
 def aggregate_long_to_epiweekly(
     data: pl.DataFrame,
     date_col: str = "date",

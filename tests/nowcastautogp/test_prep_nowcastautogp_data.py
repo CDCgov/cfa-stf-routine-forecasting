@@ -44,14 +44,13 @@ def _nowcastautogp_run(tmp_path):
         model_name="test_model",
         sources=("nssp",),
     )
-    dates = pl.date_range(run.first_training_date, forecast_date, eager=True)
+    dates = pl.date_range(run.first_training_date, run.last_training_date, eager=True)
     variables = ("observed_ed_visits", "other_ed_visits")
-    values_by_date = ((10.0, 90.0), (20.0, 80.0), (999.0, 1.0))
+    values_by_date = ((10.0, 90.0), (20.0, 80.0))
     nssp_data = pl.DataFrame(
         {
             "date": date,
             "state_abb": run.loc,
-            "data_type": "train" if date <= run.last_training_date else "eval",
             "resolution": run.nssp.resolution,
             ".variable": variable,
             ".value": value,
@@ -69,8 +68,7 @@ def _nowcastautogp_run(tmp_path):
 class TestConvertToNowcastAutoGPJson:
     """Tests for NowcastAutoGP JSON serialization."""
 
-    def test_only_training_rows_are_serialized_without_nowcast_source(self, tmp_path):
-        """Test converter excludes evaluation rows from model input."""
+    def test_serializes_retained_observations_without_nowcast_source(self, tmp_path):
         forecast_run = _nowcastautogp_run(tmp_path)
 
         output_path = convert_to_nowcastautogp_json(

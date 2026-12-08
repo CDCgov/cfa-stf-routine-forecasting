@@ -101,9 +101,8 @@ def _model_frame(
     variable: str,
     draws=None,
     resolution: str = "daily",
-    data_type="forecast",
 ) -> pl.DataFrame:
-    columns = {"date": dates, ".value": values, "data_type": data_type}
+    columns = {"date": dates, ".value": values}
     if draws is not None:
         columns[".draw"] = draws
     return pl.DataFrame(columns).with_columns(
@@ -136,9 +135,7 @@ def test_create_prop_fusion_aggregates_with_forecasttools(tmp_path):
         .with_row_index(".iteration", offset=1)
         .with_columns(pl.lit(1).alias(".chain"))
     )
-    num_data = num_samples.drop(".draw", ".chain", ".iteration").with_columns(
-        pl.lit("train").alias("data_type")
-    )
+    num_data = num_samples.drop(".draw", ".chain", ".iteration")
     weekly_dates = [dt.date(2025, 1, 11), dt.date(2025, 1, 18)]
     other_samples = _model_frame(
         weekly_dates,
@@ -147,9 +144,7 @@ def test_create_prop_fusion_aggregates_with_forecasttools(tmp_path):
         draws=[1, 1],
         resolution="epiweekly",
     )
-    other_data = other_samples.drop(".draw").with_columns(
-        pl.lit("train").alias("data_type")
-    )
+    other_data = other_samples.drop(".draw")
     _write_model_outputs(tmp_path / "num_model", num_samples, num_data)
     _write_model_outputs(tmp_path / "other_model", other_samples, other_data)
 
@@ -175,19 +170,18 @@ def test_create_prop_fusion_aggregates_with_forecasttools(tmp_path):
     assert_frame_equal(samples.select(expected.columns), expected, check_exact=False)
     assert ".chain" not in samples.columns
     assert ".iteration" not in samples.columns
+    assert "data_type" not in data.columns
     assert_frame_equal(data.select(expected.columns), expected, check_exact=False)
 
 
 def test_create_prop_fusion_augments_samples_with_observations(tmp_path):
-    legacy_eval_date = dt.date(2024, 12, 31)
     training_date = dt.date(2025, 1, 1)
     forecast_date = dt.date(2025, 1, 2)
     num_samples = _model_frame(
-        [legacy_eval_date] * 2 + [training_date] * 2 + [forecast_date] * 2,
-        [2, 3, 2, 3, 4, 5],
+        [training_date] * 2 + [forecast_date] * 2,
+        [2, 3, 4, 5],
         variable="observed_ed_visits",
-        draws=[1, 2] * 3,
-        data_type=["forecast", "forecast", "train", "train", "forecast", "forecast"],
+        draws=[1, 2] * 2,
     )
     other_samples = _model_frame(
         [forecast_date] * 2,
@@ -197,10 +191,9 @@ def test_create_prop_fusion_augments_samples_with_observations(tmp_path):
     )
     num_data = num_samples.filter(pl.col("date") == training_date).drop(".draw")
     other_data = _model_frame(
-        [legacy_eval_date, training_date],
-        [999, 8],
+        [training_date],
+        [8],
         variable="other_ed_visits",
-        data_type=["eval", "train"],
     )
     _write_model_outputs(tmp_path / "num_model", num_samples, num_data)
     _write_model_outputs(tmp_path / "other_model", other_samples, other_data)
@@ -220,61 +213,6 @@ def test_create_prop_fusion_augments_samples_with_observations(tmp_path):
         }
     )
     assert_frame_equal(samples.select(expected.columns), expected, check_exact=False)
-
-
-@pytest.mark.parametrize(
-    ("other_data_type", "expected_days"),
-    [
-        (["train", "eval", "eval", "eval"], [1]),
-        (["eval", "train", "train", "eval"], [2, 3]),
-        (["train", "train", "train", "train"], [1, 2, 3]),
-    ],
-    ids=["other-earlier", "disagreement", "other-later"],
-)
-def test_create_prop_fusion_uses_only_retained_observations(
-    tmp_path, other_data_type, expected_days
-):
-    dates = pl.date_range(dt.date(2025, 1, 1), dt.date(2025, 1, 4), eager=True)
-    num_data_type = ["train", "train", "train", "eval"]
-    num_samples = _model_frame(
-        dates,
-        [2, 3, 4, 5],
-        variable="observed_ed_visits",
-        draws=[1] * 4,
-        data_type=num_data_type,
-    )
-    other_samples = _model_frame(
-        dates,
-        [8, 7, 6, 5],
-        variable="other_ed_visits",
-        draws=[1] * 4,
-        data_type=other_data_type,
-    )
-    _write_model_outputs(
-        tmp_path / "num_model",
-        num_samples,
-        num_samples.drop(".draw"),
-    )
-    _write_model_outputs(
-        tmp_path / "other_model",
-        other_samples,
-        other_samples.drop(".draw"),
-    )
-
-    create_prop_fusion(
-        numerator_dir=tmp_path / "num_model",
-        other_dir=tmp_path / "other_model",
-        destination_dir=tmp_path / "prop_num_model_other_model",
-        augment_other_with_obs=False,
-    )
-
-    output_dir = tmp_path / "prop_num_model_other_model"
-    samples = read_tabular(output_dir / "samples.parquet").sort("date")
-    data = read_tabular(output_dir / "data" / "combined_data.tsv").sort("date")
-    assert samples.height == 4
-    assert "data_type" not in samples.columns
-    assert data["date"].dt.day().to_list() == expected_days
-    assert data["data_type"].to_list() == ["train"] * len(expected_days)
 
 
 @pytest.mark.parametrize("short_other", [False, True])

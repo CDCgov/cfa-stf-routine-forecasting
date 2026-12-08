@@ -6,6 +6,7 @@
 #' Loads and preprocesses training data for timeseries
 #' forecasting models in the format expected by
 #' the forecasting functions.
+#' The input file contains only retained observations.
 #'
 #' @param model_dir Path to the
 #' directory containing model run data.
@@ -29,14 +30,11 @@ load_training_data <- function(
       date = readr::col_date(),
       geo_value = readr::col_character(),
       disease = readr::col_character(),
-      data_type = readr::col_character(),
       .variable = readr::col_character(),
       .value = readr::col_double(),
       resolution = readr::col_character()
     )
   ) |>
-    dplyr::filter(.data$data_type == "train") |>
-    dplyr::select(-"data_type") |>
     dplyr::filter(stringr::str_ends(.data$.variable, "ed_visits")) |>
     tidyr::pivot_wider(names_from = ".variable", values_from = ".value")
 

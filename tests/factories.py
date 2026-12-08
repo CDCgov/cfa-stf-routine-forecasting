@@ -39,7 +39,6 @@ def make_test_surveillance_inputs(
             ".variable": ["observed_ed_visits", "other_ed_visits"]
             * len(training_dates),
             ".value": [10, 90] * len(training_dates),
-            "data_type": ["train"] * (2 * len(training_dates)),
             "resolution": ["daily"] * (2 * len(training_dates)),
         }
     )
@@ -48,7 +47,6 @@ def make_test_surveillance_inputs(
             "date": training_dates,
             "state_abb": [loc_abb] * len(training_dates),
             "value": [5] * len(training_dates),
-            "data_type": ["train"] * len(training_dates),
             "resolution": ["epiweekly"] * len(training_dates),
         }
     )

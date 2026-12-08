@@ -319,7 +319,6 @@ def test_fusion_run_skips_whole_pair_after_one_invalid_sample(tmp_path, monkeypa
             samples.head(1).drop(".draw").with_columns(
                 pl.lit(window.forecast_date - dt.timedelta(days=1)).alias("date"),
                 pl.lit(value).alias(".value"),
-                pl.lit("train").alias("data_type"),
             ).write_csv(directory / "data/combined_data.tsv", separator="\t")
             write_json(
                 directory / "metadata.json",

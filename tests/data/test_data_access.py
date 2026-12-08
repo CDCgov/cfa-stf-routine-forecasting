@@ -42,9 +42,7 @@ def test_forecast_source_data_derives_training_dates_from_observations():
                 "date": [
                     dt.date(2026, 1, 3),
                     dt.date(2026, 1, 4),
-                    dt.date(2026, 1, 5),
                 ],
-                "data_type": ["train", "train", "eval"],
             }
         ),
         freshness=_freshness("nssp"),
@@ -114,7 +112,6 @@ def test_load_dataops_nssp_returns_normalized_source(monkeypatch):
             "date": [dt.date(2026, 1, 7)] * 2,
             ".variable": ["observed_ed_visits", "other_ed_visits"],
             ".value": [10, 90],
-            "data_type": ["train"] * 2,
             "resolution": ["daily"] * 2,
         }
     )
@@ -123,7 +120,6 @@ def test_load_dataops_nssp_returns_normalized_source(monkeypatch):
             "date",
             ".variable",
             ".value",
-            "data_type",
             "resolution",
         ),
         expected,
@@ -272,7 +268,6 @@ def test_load_dataops_nhsn_returns_normalized_source(monkeypatch):
             ],
             "state_abb": ["CA"] * 2,
             "value": [4, 5],
-            "data_type": ["train"] * 2,
             "resolution": ["epiweekly"] * 2,
         }
     )
@@ -531,7 +526,6 @@ def test_load_surveillance_inputs_uses_dataops_loaders(monkeypatch):
                 "state_abb": ["CA"] * 2,
                 ".variable": ["observed_ed_visits", "other_ed_visits"],
                 ".value": [10, 90],
-                "data_type": ["train"] * 2,
                 "resolution": ["daily"] * 2,
             }
         ),
@@ -544,7 +538,6 @@ def test_load_surveillance_inputs_uses_dataops_loaders(monkeypatch):
                 "date": [dt.date(2026, 1, 3)],
                 "state_abb": ["CA"],
                 "value": [5],
-                "data_type": ["train"],
                 "resolution": ["epiweekly"],
             }
         ),
@@ -582,7 +575,6 @@ def test_load_surveillance_inputs_uses_dataops_loaders(monkeypatch):
         {
             ".variable": ["observed_ed_visits", "other_ed_visits"],
             ".value": [10, 90],
-            "data_type": ["train"] * 2,
             "resolution": ["daily"] * 2,
         }
     )
@@ -590,19 +582,17 @@ def test_load_surveillance_inputs_uses_dataops_loaders(monkeypatch):
         surveillance.nssp.data.select(
             ".variable",
             ".value",
-            "data_type",
             "resolution",
         ),
         expected_nssp,
     )
     expected_nhsn = pl.DataFrame(
         {
-            "data_type": ["train"],
             "resolution": ["epiweekly"],
         }
     )
     assert_frame_equal(
-        surveillance.nhsn.data.select("data_type", "resolution"),
+        surveillance.nhsn.data.select("resolution"),
         expected_nhsn,
     )
     assert surveillance.nhsn.prelim
@@ -639,7 +629,6 @@ def test_load_surveillance_inputs_stores_aggregated_nssp_data(monkeypatch):
                 "state_abb": ["CA"] * 2,
                 ".variable": ["observed_ed_visits", "other_ed_visits"],
                 ".value": [10, 90],
-                "data_type": ["train"] * 2,
                 "resolution": ["daily"] * 2,
             }
         ),
@@ -689,7 +678,6 @@ def test_load_surveillance_inputs_only_loads_requested_source(
                 "state_abb": ["CA"] * 2,
                 ".variable": ["observed_ed_visits", "other_ed_visits"],
                 ".value": [10, 90],
-                "data_type": ["train"] * 2,
                 "resolution": ["daily"] * 2,
             }
         ),
@@ -702,7 +690,6 @@ def test_load_surveillance_inputs_only_loads_requested_source(
                 "date": [dt.date(2026, 1, 3)],
                 "state_abb": ["CA"],
                 "value": [5],
-                "data_type": ["train"],
                 "resolution": ["epiweekly"],
             }
         ),

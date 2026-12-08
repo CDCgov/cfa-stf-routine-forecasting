@@ -295,14 +295,12 @@ def make_surveillance_inputs(
                     )
                 )
                 .with_columns(
-                    data_type=pl.lit("train"),
                     resolution=pl.lit("epiweekly"),
                 )
                 .select(
                     "date",
                     "state_abb",
                     "value",
-                    "data_type",
                     "resolution",
                 )
             ),

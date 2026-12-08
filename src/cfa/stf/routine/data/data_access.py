@@ -13,10 +13,7 @@ from cfa.stf.data import (
 )
 from cfa.stf.forecasttools import get_us_loc_pop_tbl
 
-from cfa.stf.routine.utils.data_utils import (
-    aggregate_nssp_to_epiweekly,
-    training_observations,
-)
+from cfa.stf.routine.utils.data_utils import aggregate_nssp_to_epiweekly
 
 DataResolution = Literal["daily", "epiweekly"]
 ForecastSourceName = Literal["nssp", "nhsn"]
@@ -50,12 +47,8 @@ class ForecastSourceData:
         """Number of days represented by one observation."""
         return 7 if self.resolution == "epiweekly" else 1
 
-    @property
-    def training_data(self) -> pl.DataFrame:
-        return training_observations(self.data)
-
     def _training_dates(self) -> pl.Series:
-        training_dates = self.training_data.get_column("date")
+        training_dates = self.data.get_column("date")
         if training_dates.is_empty():
             raise ValueError(f"{type(self).__name__} has no training observations")
         return training_dates
@@ -176,7 +169,6 @@ def _normalize_nssp_data(
             ]
         )
         .with_columns(
-            data_type=pl.lit("train"),
             resolution=pl.lit("daily"),
         )
         .sort("date", "state_abb", ".variable")
@@ -253,14 +245,12 @@ def _load_dataops_nhsn(
             )
         )
         .with_columns(
-            data_type=pl.lit("train"),
             resolution=pl.lit("epiweekly"),
         )
         .select(
             "date",
             "state_abb",
             "value",
-            "data_type",
             "resolution",
         )
     )

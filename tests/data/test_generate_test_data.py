@@ -75,7 +75,7 @@ def test_make_surveillance_inputs_respects_nssp_training_window():
     nssp_data = result.nssp.data
     assert nssp_data["date"].min() == min_allowed_training_date
     assert nssp_data["date"].max() == max_allowed_training_date
-    assert nssp_data["data_type"].unique().to_list() == ["train"]
+    assert "data_type" not in nssp_data.columns
 
 
 @pytest.mark.parametrize(("n_selected", "n_nowcast"), [(5, 3), (6, 4)])

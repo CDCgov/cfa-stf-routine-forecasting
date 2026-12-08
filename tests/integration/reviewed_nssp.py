@@ -124,6 +124,7 @@ class ReviewedNSSP:
         combined = pl.read_csv(
             run.data_dir / "combined_data.tsv", separator="\t", try_parse_dates=True
         )
+        assert "data_type" not in combined.columns
         variables = {
             "observed_ed_visits": 0,
             "other_ed_visits": 1,
@@ -132,7 +133,6 @@ class ReviewedNSSP:
         for variable, index in variables.items():
             rows = combined.filter(pl.col(".variable") == variable).sort("date")
             assert rows["date"].to_list() == list(counts)
-            assert rows["data_type"].to_list() == ["train"] * len(counts)
             expected = [
                 (obs, other, obs / (obs + other))[index]
                 for obs, other in counts.values()

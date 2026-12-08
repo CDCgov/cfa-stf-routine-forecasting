@@ -187,9 +187,7 @@ def selected_nhsn_observations(
         )
     return (
         surveillance.nhsn.data.filter(
-            (pl.col("data_type") == "train")
-            & pl.col("value").is_not_null()
-            & pl.col("value").is_finite()
+            pl.col("value").is_not_null(), pl.col("value").is_finite()
         )
         .select("date", "value")
         .sort("date")

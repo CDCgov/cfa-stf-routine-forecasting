@@ -59,11 +59,9 @@ def _extract_model_series(
             "pct": "prop_disease_ed_visits",
         }[config.ed_visit_type]
         source_data = (
-            append_prop_ed_data(source.training_data).with_columns(
-                pl.col(".value") * 100
-            )
+            append_prop_ed_data(source.data).with_columns(pl.col(".value") * 100)
             if config.ed_visit_type == "pct"
-            else source.training_data
+            else source.data
         )
         data = source_data.filter(pl.col(".variable") == variable).select(
             "date",
@@ -73,7 +71,7 @@ def _extract_model_series(
         source = forecast_run.nhsn
         if source is None:
             raise ValueError("The forecast run does not contain NHSN data")
-        data = source.training_data.select(
+        data = source.data.select(
             "date",
             pl.col("value").cast(pl.Float64),
         )

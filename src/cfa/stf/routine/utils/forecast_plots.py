@@ -20,8 +20,6 @@ from plotnine import (
     theme_minimal,
 )
 
-from cfa.stf.routine.utils.data_utils import training_observations
-
 CI_WIDTHS = (0.5, 0.8, 0.95)
 SERIES_COLUMNS = ["geo_value", "disease", "resolution", ".variable"]
 DISEASE_LABELS = {"covid": "COVID-19", "flu": "Flu", "rsv": "RSV"}
@@ -82,7 +80,6 @@ def make_forecast_figure(
     """Build a plotnine plot for one location/disease/resolution/variable series."""
     if y_transform not in ("identity", "log10"):
         raise ValueError("y_transform must be 'identity' or 'log10'")
-    dat = training_observations(dat)
     location, disease, _, variable = ci.select(SERIES_COLUMNS).unique().row(0)
     proportion = variable.startswith("prop")
     core = (

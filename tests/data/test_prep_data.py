@@ -82,6 +82,7 @@ def test_serialize_data_handles_present_sources(
 
     combined_data = read_tabular(forecast_run.data_dir / "combined_data.tsv")
     assert set(combined_data.get_column(".variable")) == expected_variables
+    assert "data_type" not in combined_data.columns
 
 
 def test_serialize_data_uses_run_ed_visits_for_both_artifacts(tmp_path):
@@ -89,9 +90,8 @@ def test_serialize_data_uses_run_ed_visits_for_both_artifacts(tmp_path):
         output_dir=tmp_path,
         sources=("nssp",),
     )
-    dates = pl.date_range(dt.date(2025, 1, 5), dt.date(2025, 1, 18), eager=True)
+    dates = pl.date_range(dt.date(2025, 1, 5), dt.date(2025, 1, 11), eager=True)
     variables = ("observed_ed_visits", "other_ed_visits")
-    max_allowed_training_date = dt.date(2025, 1, 11)
     observed_ed_visits = range(1, len(dates) + 1)
     other_ed_visits = 9
     nssp_data = pl.DataFrame(
@@ -103,11 +103,6 @@ def test_serialize_data_uses_run_ed_visits_for_both_artifacts(tmp_path):
                 value
                 for observed in observed_ed_visits
                 for value in (observed, other_ed_visits)
-            ],
-            "data_type": [
-                "train" if date <= max_allowed_training_date else "eval"
-                for date in dates
-                for _variable in variables
             ],
             "resolution": ["daily" for _date in dates for _ in variables],
         }
@@ -144,11 +139,10 @@ def test_serialize_data_uses_run_ed_visits_for_both_artifacts(tmp_path):
                 "prop_disease_ed_visits",
             ]
         )
-    ).select("date", "data_type", ".variable", ".value")
+    ).select("date", ".variable", ".value")
     expected = pl.DataFrame(
         {
             "date": [dt.date(2025, 1, 11)] * 3,
-            "data_type": ["train"] * 3,
             ".variable": [
                 "observed_ed_visits",
                 "other_ed_visits",

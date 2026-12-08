@@ -39,7 +39,6 @@ def combine_surveillance_data(
         .rename({"state_abb": "geo_value"})
         .with_columns(
             disease=pl.lit(disease),
-            data_type=pl.lit("train"),
         )
         .sort(["date", "geo_value", ".variable"])
         .select(
@@ -50,7 +49,6 @@ def combine_surveillance_data(
                 ".variable",
                 ".value",
                 "resolution",
-                "data_type",
             ]
         )
     )
@@ -65,12 +63,8 @@ def serialize_data(
 
     save_dir.mkdir(parents=True, exist_ok=True)
 
-    nssp_data = (
-        forecast_run.nssp.training_data if forecast_run.nssp is not None else None
-    )
-    nhsn_data = (
-        forecast_run.nhsn.training_data if forecast_run.nhsn is not None else None
-    )
+    nssp_data = forecast_run.nssp.data if forecast_run.nssp is not None else None
+    nhsn_data = forecast_run.nhsn.data if forecast_run.nhsn is not None else None
     nssp_training_data = (
         nssp_data.pivot(
             on=".variable",

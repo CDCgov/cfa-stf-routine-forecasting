@@ -155,6 +155,27 @@ def test_get_ci_reuses_cache_and_save_flags(samples, tmp_path):
     assert not (tmp_path / "figures").exists()
 
 
+def test_forecast_figures_render_from_retained_observations(samples, tmp_path):
+    ed_draws = samples.filter(
+        pl.col(".variable") == "observed_ed_visits",
+        pl.col("resolution") == "daily",
+    )
+    observations = ed_draws.filter(pl.col(".draw") == 4).drop(
+        ".draw", ".chain", ".iteration"
+    )
+    data_dir = tmp_path / "data"
+    data_dir.mkdir()
+    write_tabular(observations, data_dir / "combined_data.tsv")
+
+    plots.write_forecast_figures(tmp_path, plots.summarize_intervals(ed_draws))
+
+    for scale in ("identity", "log10"):
+        figure = (
+            tmp_path / "figures" / f"{tmp_path.name}_observed_ed_visits_{scale}.pdf"
+        )
+        assert figure.read_bytes().startswith(b"%PDF")
+
+
 @pytest.mark.parametrize("resolution", ["daily", "epiweekly"])
 @pytest.mark.parametrize("failure_stage", [None, "ci", "figures", "hubverse"])
 def test_real_fusion_publication_without_r(
@@ -202,7 +223,7 @@ def test_real_fusion_publication_without_r(
         )
         write_tabular(frame, directory / "samples.parquet")
         write_tabular(
-            frame.drop(".draw").with_columns(pl.lit("train").alias("data_type")),
+            frame.drop(".draw"),
             directory / "data/combined_data.tsv",
         )
         write_json(

@@ -15,7 +15,7 @@ Existing implementations are useful references:
 - [`fable/forecast_fable.py`](fable/forecast_fable.py) is the smallest example.
 - [`pyrenew_hew/forecast_pyrenew.py`](pyrenew_hew/forecast_pyrenew.py) shows model-specific inputs and every optional lifecycle hook.
 - [`nowcastautogp/forecast_nowcastautogp.py`](nowcastautogp/forecast_nowcastautogp.py) shows a model with its own configuration, input conversion, and external runtime.
-- [`mech_nssp_daily/forecast_mech_nssp_daily.py`](mech_nssp_daily/forecast_mech_nssp_daily.py) shows a model that resumes a saved state instead of fitting, and that runs for one disease only.
+- [`AlgebraicEpiModels/mech_nssp_daily_covid/forecast_mech_nssp_daily.py`](AlgebraicEpiModels/mech_nssp_daily_covid/forecast_mech_nssp_daily.py) shows a model that resumes a saved state instead of fitting, and that runs for one disease only.
 
 ## 1. Create the model package
 

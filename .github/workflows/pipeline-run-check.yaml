@@ -127,7 +127,7 @@ jobs:
       - name: Set up routine forecasting Julia
         uses: ./.github/actions/setup-routine-forecasting-julia
         with:
-          projects: mech_nssp_daily
+          projects: AlgebraicEpiModels/mech_nssp_daily_covid
 
       - name: Run mechanistic daily NSSP model test
         run: >-

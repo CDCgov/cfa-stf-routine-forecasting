@@ -16,15 +16,15 @@ import polars as pl
 from cfa.stf.data import get_nnh_right_truncation_pmf
 
 from cfa.stf.routine._paths import MECH_NSSP_DAILY_DIR
-from cfa.stf.routine.data.data_access import load_surveillance_inputs
-from cfa.stf.routine.data.reporting_delay import reporting_fractions
-from cfa.stf.routine.forecast_window import EARLIEST_TRAINING_DATE
-from cfa.stf.routine.mech_nssp_daily.state import (
+from cfa.stf.routine.AlgebraicEpiModels.mech_nssp_daily_covid.state import (
     DEFAULT_STATE_PREFIX,
     SavedState,
     latest_fitted_report_date,
     publish_state,
 )
+from cfa.stf.routine.data.data_access import load_surveillance_inputs
+from cfa.stf.routine.data.reporting_delay import reporting_fractions
+from cfa.stf.routine.forecast_window import EARLIEST_TRAINING_DATE
 from cfa.stf.routine.utils.language_utils import run_julia_script
 
 _FIT_SCRIPT = MECH_NSSP_DAILY_DIR / "fit_state.jl"

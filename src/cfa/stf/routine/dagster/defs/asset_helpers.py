@@ -7,6 +7,16 @@ import dagster as dg
 from pyrenew_multisignal.hew.utils import flags_from_hew_letters
 
 from cfa.stf.routine._paths import PRODUCTION_PRIORS
+from cfa.stf.routine.AlgebraicEpiModels.mech_nssp_daily_covid.fit_mech_nssp_daily_state import (
+    main as fit_mech_nssp_daily_state,
+)
+from cfa.stf.routine.AlgebraicEpiModels.mech_nssp_daily_covid.forecast_mech_nssp_daily import (
+    main as forecast_mech_nssp_daily,
+)
+from cfa.stf.routine.AlgebraicEpiModels.mech_nssp_daily_covid.state import (
+    MissingStateError,
+    resolve_state,
+)
 from cfa.stf.routine.dagster.defs.asset_config import (
     FableEOtherConfig,
     MechNSSPDailyConfig,
@@ -19,13 +29,6 @@ from cfa.stf.routine.dagster.defs.asset_config import (
 from cfa.stf.routine.data.data_access import DataResolution
 from cfa.stf.routine.fable.forecast_fable import main as forecast_fable
 from cfa.stf.routine.fusion import FusionSpec, materialize_fusion
-from cfa.stf.routine.mech_nssp_daily.fit_mech_nssp_daily_state import (
-    main as fit_mech_nssp_daily_state,
-)
-from cfa.stf.routine.mech_nssp_daily.forecast_mech_nssp_daily import (
-    main as forecast_mech_nssp_daily,
-)
-from cfa.stf.routine.mech_nssp_daily.state import MissingStateError, resolve_state
 from cfa.stf.routine.nowcastautogp.forecast_nowcastautogp import (
     main as forecast_nowcastautogp,
 )

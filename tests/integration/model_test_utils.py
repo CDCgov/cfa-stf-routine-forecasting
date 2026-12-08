@@ -17,13 +17,15 @@ from tests.integration.generate_test_data import (
 
 from cfa.stf.routine import forecast_pipeline as forecast_pipeline_module
 from cfa.stf.routine._paths import PRODUCTION_PRIORS
+from cfa.stf.routine.AlgebraicEpiModels.mech_nssp_daily_covid import (
+    fit_mech_nssp_daily_state as mech_state_module,
+)
+from cfa.stf.routine.AlgebraicEpiModels.mech_nssp_daily_covid import (
+    forecast_mech_nssp_daily as mech_module,
+)
 from cfa.stf.routine.data.data_access import DataResolution
 from cfa.stf.routine.fable import forecast_fable as fable_module
 from cfa.stf.routine.forecast_window import ForecastWindow
-from cfa.stf.routine.mech_nssp_daily import (
-    fit_mech_nssp_daily_state as mech_state_module,
-)
-from cfa.stf.routine.mech_nssp_daily import forecast_mech_nssp_daily as mech_module
 from cfa.stf.routine.nowcastautogp import forecast_nowcastautogp as nowcastautogp_module
 from cfa.stf.routine.pyrenew_hew import forecast_pyrenew as pyrenew_module
 from cfa.stf.routine.pyrenew_hew import model_inputs as pyrenew_inputs_module

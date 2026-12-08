@@ -3,7 +3,7 @@ description: "Set up Julia and instantiate the routine forecasting Julia project
 inputs:
   projects:
     description: "Model directories under src/cfa/stf/routine whose Julia project to instantiate, space separated."
-    default: "nowcastautogp mech_nssp_daily"
+    default: "nowcastautogp AlgebraicEpiModels/mech_nssp_daily_covid"
 runs:
   using: "composite"
   steps:

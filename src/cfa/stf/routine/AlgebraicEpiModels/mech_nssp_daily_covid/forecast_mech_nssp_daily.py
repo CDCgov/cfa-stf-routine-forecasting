@@ -20,17 +20,17 @@ from pathlib import Path
 from cfa.stf.data import get_nnh_right_truncation_pmf
 
 from cfa.stf.routine._paths import MECH_NSSP_DAILY_DIR
-from cfa.stf.routine.data.data_access import ForecastSourceName
-from cfa.stf.routine.forecast_pipeline import ForecastPipeline
-from cfa.stf.routine.forecast_run import ForecastRun
-from cfa.stf.routine.mech_nssp_daily.prep_mech_nssp_daily_data import (
+from cfa.stf.routine.AlgebraicEpiModels.mech_nssp_daily_covid.prep_mech_nssp_daily_data import (
     convert_to_mech_nssp_daily_json,
 )
-from cfa.stf.routine.mech_nssp_daily.state import (
+from cfa.stf.routine.AlgebraicEpiModels.mech_nssp_daily_covid.state import (
     DEFAULT_STATE_PREFIX,
     SavedState,
     resolve_state,
 )
+from cfa.stf.routine.data.data_access import ForecastSourceName
+from cfa.stf.routine.forecast_pipeline import ForecastPipeline
+from cfa.stf.routine.forecast_run import ForecastRun
 from cfa.stf.routine.run_storage import write_json
 from cfa.stf.routine.utils.language_utils import run_julia_script
 

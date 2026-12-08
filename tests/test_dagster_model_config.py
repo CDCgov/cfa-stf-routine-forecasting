@@ -6,6 +6,9 @@ from unittest.mock import Mock, call
 import dagster as dg
 import pytest
 
+from cfa.stf.routine.AlgebraicEpiModels.mech_nssp_daily_covid.state import (
+    MissingStateError,
+)
 from cfa.stf.routine.dagster.defs import (
     asset_config,
     asset_helpers,
@@ -13,7 +16,6 @@ from cfa.stf.routine.dagster.defs import (
     automation,
 )
 from cfa.stf.routine.dagster.defs import execution as execution_defs
-from cfa.stf.routine.mech_nssp_daily.state import MissingStateError
 from cfa.stf.routine.run_storage import FitKey
 
 

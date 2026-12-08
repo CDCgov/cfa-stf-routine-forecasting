@@ -168,7 +168,7 @@ def test_pyrenew_pipeline_fits_predicts_and_converts_samples(
 def test_run_config_preserves_structure_and_round_trips(tmp_path):
     from yaml12 import format_yaml, parse_yaml
 
-    from cfa.stf.routine.mech_nssp_daily.forecast_mech_nssp_daily import (
+    from cfa.stf.routine.AlgebraicEpiModels.mech_nssp_daily_covid.forecast_mech_nssp_daily import (
         MechNSSPDailyPipeline,
     )
     from cfa.stf.routine.nowcastautogp.forecast_nowcastautogp import (

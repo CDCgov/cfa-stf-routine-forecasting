@@ -13,14 +13,16 @@ import polars as pl
 import pytest
 from tests.factories import write_test_mech_state
 
-from cfa.stf.routine.data import data_access
-from cfa.stf.routine.mech_nssp_daily import fit_mech_nssp_daily_state as fit_module
-from cfa.stf.routine.mech_nssp_daily.state import (
+from cfa.stf.routine.AlgebraicEpiModels.mech_nssp_daily_covid import (
+    fit_mech_nssp_daily_state as fit_module,
+)
+from cfa.stf.routine.AlgebraicEpiModels.mech_nssp_daily_covid.state import (
     MissingStateError,
     latest_fitted_report_date,
     publish_state,
     resolve_state,
 )
+from cfa.stf.routine.data import data_access
 
 STORE = {"loc": "CA", "disease": "covid", "result_set": "test-set"}
 VERSION_DATE = dt.date(2024, 12, 18)

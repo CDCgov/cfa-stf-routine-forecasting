@@ -4,7 +4,7 @@ Tests are organized to match the `cfa.stf.routine` package layout:
 
 - `data/`: tests for `cfa.stf.routine.data`
 - `nowcastautogp/`: tests for `cfa.stf.routine.nowcastautogp`
-- `mech_nssp_daily/`: tests for `cfa.stf.routine.mech_nssp_daily`
+- `AlgebraicEpiModels/mech_nssp_daily_covid/`: tests for `cfa.stf.routine.AlgebraicEpiModels.mech_nssp_daily_covid`
 - `fable/`: tests for `cfa.stf.routine.fable`
 - `pyrenew_hew/`: tests for `cfa.stf.routine.pyrenew_hew`
 - `utils/`: tests for `cfa.stf.routine.utils`

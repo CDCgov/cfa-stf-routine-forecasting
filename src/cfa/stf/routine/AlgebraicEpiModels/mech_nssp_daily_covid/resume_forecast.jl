@@ -1,6 +1,6 @@
 # Load a saved filter state, assimilate a newer vintage and write the forecast draws.
 #
-#   julia --project=. --threads=4 resume_forecast.jl --state-dir=states/NY --json-input=input.json \
+#   julia --project=. --threads=4 resume_forecast.jl --filter-state-dir=states/NY --json-input=input.json \
 #       --output-dir=out [--seed=2026]
 #
 # The JSON input holds one vintage: `dates`, `observations` (counts as reported; `null` for a
@@ -17,7 +17,7 @@ include(joinpath(@__DIR__, "runner.jl"))
 using .MechNSSPDaily
 
 function main(args)
-    cli = parse_cli(args; required = ["state-dir", "json-input", "output-dir"])
+    cli = parse_cli(args; required = ["filter-state-dir", "json-input", "output-dir"])
     input = JSON3.read(read(cli["json-input"], String))
     optional(values) = Union{Missing, Float64}[v === nothing ? missing : Float64(v) for v in values]
     data = DataFrame(
@@ -29,7 +29,7 @@ function main(args)
         MechNSSPDailyModel.default_learned, MechNSSPDailyModel.build_model,
     )
     forecast = resume_forecast(
-        hooks, cli["state-dir"], data;
+        hooks, cli["filter-state-dir"], data;
         report_date = Date(String(input.report_date)),
         forecast_through = haskey(input, :forecast_through) ? Date(String(input.forecast_through)) : nothing,
         seed = haskey(cli, "seed") ? parse(Int, cli["seed"]) : nothing,

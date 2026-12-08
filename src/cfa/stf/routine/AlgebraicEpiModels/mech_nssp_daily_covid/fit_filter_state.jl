@@ -1,7 +1,7 @@
 # Fit the model to the settled days of one report vintage and save the filter state.
 #
-#   julia --project=. --threads=4 fit_state.jl --triangle=triangle.csv --location=ny \
-#       --population=19453561 --state-dir=out/NY [--config=config.toml] [--report-date=YYYY-MM-DD] \
+#   julia --project=. --threads=4 fit_filter_state.jl --triangle=triangle.csv --location=ny \
+#       --population=19453561 --filter-state-dir=out/NY [--config=config.toml] [--report-date=YYYY-MM-DD] \
 #       [--climatology=indoor_activity_climatology.csv2] [--revision-margin-days=0] \
 #       [--diagnostic-samples=samples.parquet]
 
@@ -17,7 +17,7 @@ using .MechNSSPDaily
 
 function main(args)
     cli = parse_cli(
-        args; required = ["triangle", "location", "population", "state-dir"],
+        args; required = ["triangle", "location", "population", "filter-state-dir"],
         defaults = Dict("config" => joinpath(@__DIR__, "config.toml"), "revision-margin-days" => "0"),
     )
     config = TOML.parsefile(cli["config"])
@@ -27,10 +27,10 @@ function main(args)
         MechNSSPDailyModel.parse_epi_config, MechNSSPDailyModel.default_priors,
         MechNSSPDailyModel.default_learned, MechNSSPDailyModel.build_model,
     )
-    fit = fit_state(
+    fit = fit_filter_state(
         hooks, triangle, config;
         location = cli["location"], population = parse(Float64, cli["population"]), report_date,
-        state_dir = cli["state-dir"],
+        filter_state_dir = cli["filter-state-dir"],
         climatology = haskey(cli, "climatology") ? load_indoor_activity_climatology(cli["climatology"]) : nothing,
         revision_margin_days = parse(Int, cli["revision-margin-days"]),
         diagnostic_forecast = haskey(cli, "diagnostic-samples"),
@@ -46,7 +46,7 @@ function main(args)
             ),
         )
     end
-    @info "saved filter state" state_dir = fit.state_dir state_date = fit.state_date report_date
+    @info "saved filter state" filter_state_dir = fit.filter_state_dir filter_state_date = fit.filter_state_date report_date
     return fit
 end
 

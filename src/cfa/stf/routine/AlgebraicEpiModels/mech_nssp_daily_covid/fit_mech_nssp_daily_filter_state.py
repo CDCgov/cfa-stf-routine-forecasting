@@ -16,19 +16,19 @@ import polars as pl
 from cfa.stf.data import get_nnh_right_truncation_pmf
 
 from cfa.stf.routine._paths import MECH_NSSP_DAILY_DIR
-from cfa.stf.routine.AlgebraicEpiModels.mech_nssp_daily_covid.state import (
-    DEFAULT_STATE_PREFIX,
-    SavedState,
+from cfa.stf.routine.AlgebraicEpiModels.mech_nssp_daily_covid.filter_state import (
+    DEFAULT_FILTER_STATE_PREFIX,
+    SavedFilterState,
     latest_fitted_report_date,
-    publish_state,
+    publish_filter_state,
 )
 from cfa.stf.routine.data.data_access import load_surveillance_inputs
 from cfa.stf.routine.data.reporting_delay import reporting_fractions
 from cfa.stf.routine.forecast_window import EARLIEST_TRAINING_DATE
 from cfa.stf.routine.utils.language_utils import run_julia_script
 
-_FIT_SCRIPT = MECH_NSSP_DAILY_DIR / "fit_state.jl"
-STATE_CONFIG = MECH_NSSP_DAILY_DIR / "config.toml"
+_FIT_SCRIPT = MECH_NSSP_DAILY_DIR / "fit_filter_state.jl"
+FILTER_STATE_CONFIG = MECH_NSSP_DAILY_DIR / "config.toml"
 CLIMATOLOGY = MECH_NSSP_DAILY_DIR / "indoor_activity_climatology.csv2"
 COUNT_TARGET = "ed_visit_count"
 
@@ -46,7 +46,7 @@ def build_vintaged_counts(
     reporting_delay_pmf: list[float],
 ) -> pl.DataFrame:
     """
-    Build the vintaged counts `fit_state.jl` reads for one location.
+    Build the vintaged counts `fit_filter_state.jl` reads for one location.
 
     `counts` holds the latest NSSP version's ``date`` and ``value``. The result
     is those counts under several vintage dates, not a reporting triangle of what
@@ -97,14 +97,14 @@ def build_vintaged_counts(
     )
 
 
-def run_mech_nssp_daily_state_fit(
+def run_mech_nssp_daily_filter_state_fit(
     counts_path: Path,
-    state_dir: Path,
+    filter_state_dir: Path,
     *,
     loc: str,
     population: float,
     report_date: dt.date,
-    config_path: Path = STATE_CONFIG,
+    config_path: Path = FILTER_STATE_CONFIG,
     revision_margin_days: int = 0,
     n_threads: int | str = 4,
     timeout_seconds: float | None = 10800,
@@ -117,7 +117,7 @@ def run_mech_nssp_daily_state_fit(
             f"--triangle={counts_path}",
             f"--location={loc}",
             f"--population={population}",
-            f"--state-dir={state_dir}",
+            f"--filter-state-dir={filter_state_dir}",
             f"--config={config_path}",
             f"--report-date={report_date.isoformat()}",
             f"--climatology={CLIMATOLOGY}",
@@ -127,7 +127,7 @@ def run_mech_nssp_daily_state_fit(
             f"--project={MECH_NSSP_DAILY_DIR}",
             f"--threads={n_threads}",
         ],
-        function_name="run_mech_nssp_daily_state_fit",
+        function_name="run_mech_nssp_daily_filter_state_fit",
         capture_output=True,
         timeout=timeout_seconds,
     )
@@ -137,17 +137,17 @@ def main(
     disease: str,
     loc: str,
     report_date: dt.date,
-    state_root: Path | str,
+    filter_state_root: Path | str,
     result_set: str,
-    state_prefix: str = DEFAULT_STATE_PREFIX,
+    filter_state_prefix: str = DEFAULT_FILTER_STATE_PREFIX,
     revision_margin_days: int = 0,
     n_threads: int | str = 4,
     timeout_seconds: float | None = 10800,
     fail_on_stale_data: bool = False,
-    config_path: Path | str = STATE_CONFIG,
+    config_path: Path | str = FILTER_STATE_CONFIG,
     weekday_effect_origin: dt.date | None = WEEKDAY_EFFECT_ORIGIN,
     logger: logging.Logger | None = None,
-) -> SavedState | None:
+) -> SavedFilterState | None:
     """
     Fit and publish one location's saved filter state from the latest NSSP version.
 
@@ -190,9 +190,9 @@ def main(
         "loc": loc,
         "disease": disease,
         "result_set": result_set,
-        "prefix": state_prefix,
+        "prefix": filter_state_prefix,
     }
-    fitted_through = latest_fitted_report_date(state_root, **store)
+    fitted_through = latest_fitted_report_date(filter_state_root, **store)
     if fitted_through is not None and fitted_through >= vintage_date:
         logger.info(
             "A filter state for %s fitted to the %s vintage is already published; nothing "
@@ -222,7 +222,7 @@ def main(
             reference_date=vintage_date,
         ),
     )
-    with tempfile.TemporaryDirectory(prefix=f"mech_state_{loc}_") as work_dir:
+    with tempfile.TemporaryDirectory(prefix=f"mech_filter_state_{loc}_") as work_dir:
         counts_path = Path(work_dir) / "vintaged_counts.csv"
         vintaged_counts.write_csv(counts_path)
         time_limit = (
@@ -237,7 +237,7 @@ def main(
             vintage_date,
             time_limit,
         )
-        run_mech_nssp_daily_state_fit(
+        run_mech_nssp_daily_filter_state_fit(
             counts_path,
             Path(work_dir) / "state",
             loc=loc,
@@ -248,12 +248,14 @@ def main(
             n_threads=n_threads,
             timeout_seconds=timeout_seconds,
         )
-        state = publish_state(Path(work_dir) / "state", state_root, **store)
+        state = publish_filter_state(
+            Path(work_dir) / "state", filter_state_root, **store
+        )
     logger.info(
         "Published the %s filter state for %s through %s at %s.",
         disease,
         loc,
-        state.state_date,
-        state.state_dir,
+        state.filter_state_date,
+        state.filter_state_dir,
     )
     return state

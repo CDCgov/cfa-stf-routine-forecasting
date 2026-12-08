@@ -18,7 +18,7 @@ from tests.integration.generate_test_data import (
 from cfa.stf.routine import forecast_pipeline as forecast_pipeline_module
 from cfa.stf.routine._paths import PRODUCTION_PRIORS
 from cfa.stf.routine.AlgebraicEpiModels.mech_nssp_daily_covid import (
-    fit_mech_nssp_daily_state as mech_state_module,
+    fit_mech_nssp_daily_filter_state as mech_filter_state_module,
 )
 from cfa.stf.routine.AlgebraicEpiModels.mech_nssp_daily_covid import (
     forecast_mech_nssp_daily as mech_module,
@@ -35,7 +35,7 @@ FORECAST_DIR_NAME = f"{FORECAST_DATE.isoformat()}_forecasts"
 N_LOOKBACK_DAYS = 42
 EXCLUDE_LAST_N_DAYS = 1
 MECH_RESULT_SET = "integration-test"
-MECH_STATE_HISTORY_DAYS = 100
+MECH_FILTER_STATE_HISTORY_DAYS = 100
 MECH_INITIALISATION_AGE_DAYS = 21
 MOCK_DATA_MODE = "mock"
 REAL_DATA_MODE = "real"
@@ -132,12 +132,12 @@ def patch_dataops_with_mock_data(monkeypatch) -> None:
         lambda **kwargs: RIGHT_TRUNCATION_PMF.copy(),
     )
     monkeypatch.setattr(
-        mech_state_module,
+        mech_filter_state_module,
         "get_nnh_right_truncation_pmf",
         lambda **kwargs: RIGHT_TRUNCATION_PMF.copy(),
     )
     monkeypatch.setattr(
-        mech_state_module, "load_surveillance_inputs", load_surveillance_inputs
+        mech_filter_state_module, "load_surveillance_inputs", load_surveillance_inputs
     )
 
 
@@ -296,8 +296,10 @@ def run_nowcastautogp(
     )
 
 
-def _mech_state_config(fit_start: dt.date, initialisation_origin: dt.date) -> str:
-    """A fit_state.jl configuration small enough to fit in seconds.
+def _mech_filter_state_config(
+    fit_start: dt.date, initialisation_origin: dt.date
+) -> str:
+    """A fit_filter_state.jl configuration small enough to fit in seconds.
 
     The sizes follow the model's own Julia test fixture, and the horizon covers
     the pipeline's forecast_through. Seasonality is left at the model's default,
@@ -336,7 +338,9 @@ inflation = 2.0
 """
 
 
-def build_mech_nssp_daily_state(workspace: Path, disease: str, location: str) -> Path:
+def build_mech_nssp_daily_filter_state(
+    workspace: Path, disease: str, location: str
+) -> Path:
     """Fit and publish a small saved state with the pipeline's own state fit.
 
     The state is fitted to the latest data, into the workspace, which is returned
@@ -344,19 +348,19 @@ def build_mech_nssp_daily_state(workspace: Path, disease: str, location: str) ->
     """
     if shutil.which("julia") is None:
         pytest.skip("julia is not available")
-    config_path = workspace / "mech_state_config.toml"
+    config_path = workspace / "mech_filter_state_config.toml"
     config_path.write_text(
-        _mech_state_config(
-            fit_start=FORECAST_DATE - dt.timedelta(days=MECH_STATE_HISTORY_DAYS),
+        _mech_filter_state_config(
+            fit_start=FORECAST_DATE - dt.timedelta(days=MECH_FILTER_STATE_HISTORY_DAYS),
             initialisation_origin=FORECAST_DATE
             - dt.timedelta(days=MECH_INITIALISATION_AGE_DAYS),
         )
     )
-    state = mech_state_module.main(
+    state = mech_filter_state_module.main(
         disease=disease,
         loc=location,
         report_date=FORECAST_DATE,
-        state_root=workspace,
+        filter_state_root=workspace,
         result_set=MECH_RESULT_SET,
         n_threads=2,
         config_path=config_path,
@@ -369,7 +373,7 @@ def build_mech_nssp_daily_state(workspace: Path, disease: str, location: str) ->
 
 
 def run_mech_nssp_daily(
-    workspace: Path, disease: str, location: str, *, state_root: Path
+    workspace: Path, disease: str, location: str, *, filter_state_root: Path
 ) -> None:
     mech_module.main(
         disease=disease,
@@ -377,7 +381,7 @@ def run_mech_nssp_daily(
         loc=location,
         output_dir=workspace / FORECAST_DIR_NAME,
         n_lookback_days=N_LOOKBACK_DAYS,
-        state_root=state_root,
+        filter_state_root=filter_state_root,
         result_set=MECH_RESULT_SET,
         n_threads=2,
     )

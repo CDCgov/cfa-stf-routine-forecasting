@@ -41,7 +41,7 @@ def convert_to_mech_nssp_daily_json(
     *,
     forecast_run: ForecastRun,
     reporting_delay_pmf: list[float],
-    state_date: dt.date,
+    filter_state_date: dt.date,
     logger: logging.Logger | None = None,
 ) -> Path:
     """
@@ -54,10 +54,10 @@ def convert_to_mech_nssp_daily_json(
     """
     logger = logger or logging.getLogger(__name__)
     dates, reports = _extract_daily_counts(forecast_run)
-    if not any(state_date < date < forecast_run.forecast_date for date in dates):
+    if not any(filter_state_date < date < forecast_run.forecast_date for date in dates):
         raise ValueError(
             f"No reported ED visit counts for {forecast_run.loc} fall after the saved "
-            f"filter state's last day, {state_date}, and before the forecast date, "
+            f"filter state's last day, {filter_state_date}, and before the forecast date, "
             f"{forecast_run.forecast_date}."
         )
 

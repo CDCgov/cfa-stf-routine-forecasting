@@ -10,8 +10,8 @@ import polars as pl
 import pytest
 
 from cfa.stf.routine import fusion
-from cfa.stf.routine.AlgebraicEpiModels.mech_nssp_daily_covid.state import (
-    MissingStateError,
+from cfa.stf.routine.AlgebraicEpiModels.mech_nssp_daily_covid.filter_state import (
+    MissingFilterStateError,
 )
 from cfa.stf.routine.dagster.defs import (
     asset_config,
@@ -206,13 +206,13 @@ def test_mech_nssp_daily_config_defaults():
     assert config.seed is None
     assert config.timeout_seconds == 3600
     # States sit in the shared output directory unless redirected.
-    assert config.state_root is None
-    assert (config.state_prefix, config.result_set) == (
+    assert config.filter_state_root is None
+    assert (config.filter_state_prefix, config.result_set) == (
         "mech-states",
         "hot-start-2026-12",
     )
     assert config.revision_margin_days == 0
-    assert config.state_fit_timeout_seconds == 10800
+    assert config.filter_state_fit_timeout_seconds == 10800
 
 
 def _run_mech_nssp_daily_helper(monkeypatch, model_config, **base_overrides):
@@ -233,16 +233,16 @@ def _run_mech_nssp_daily_helper(monkeypatch, model_config, **base_overrides):
 
 
 def test_mech_nssp_daily_runner_keeps_its_own_recent_day_exclusion(monkeypatch):
-    resolve_state = Mock()
-    monkeypatch.setattr(asset_helpers, "resolve_state", resolve_state)
+    resolve_filter_state = Mock()
+    monkeypatch.setattr(asset_helpers, "resolve_filter_state", resolve_filter_state)
 
     context, forecast = _run_mech_nssp_daily_helper(
         monkeypatch,
         asset_config.MechNSSPDailyConfig(result_set="a-result-set", seed=5),
     )
 
-    # With no state_root set, states are read from the shared output directory.
-    resolve_state.assert_called_once_with(
+    # With no filter_state_root set, states are read from the shared output directory.
+    resolve_filter_state.assert_called_once_with(
         "default-output",
         loc="CA",
         disease="covid",
@@ -254,9 +254,9 @@ def test_mech_nssp_daily_runner_keeps_its_own_recent_day_exclusion(monkeypatch):
         loc="CA",
         output_dir=Path("default-output/2026-09-09_forecasts/run"),
         n_lookback_days=None,
-        state_root="default-output",
+        filter_state_root="default-output",
         result_set="a-result-set",
-        state_prefix="mech-states",
+        filter_state_prefix="mech-states",
         # The location override reaches the model's own field (2); the shared
         # default of 1 does not.
         exclude_last_n_days=2,
@@ -275,11 +275,11 @@ def test_mech_nssp_daily_runner_keeps_its_own_recent_day_exclusion(monkeypatch):
     )
 
 
-def test_mech_nssp_daily_runner_skips_a_location_without_a_state(monkeypatch):
+def test_mech_nssp_daily_runner_skips_a_location_without_a_filter_state(monkeypatch):
     monkeypatch.setattr(
         asset_helpers,
-        "resolve_state",
-        Mock(side_effect=MissingStateError("No saved state for location CA")),
+        "resolve_filter_state",
+        Mock(side_effect=MissingFilterStateError("No saved state for location CA")),
     )
 
     context, forecast = _run_mech_nssp_daily_helper(
@@ -291,10 +291,12 @@ def test_mech_nssp_daily_runner_skips_a_location_without_a_state(monkeypatch):
     assert "Skipping CA covid" in context.log.warning.call_args.args[0]
 
 
-def test_mech_nssp_daily_runner_fails_when_the_state_store_is_absent(monkeypatch):
+def test_mech_nssp_daily_runner_fails_when_the_filter_state_store_is_absent(
+    monkeypatch,
+):
     monkeypatch.setattr(
         asset_helpers,
-        "resolve_state",
+        "resolve_filter_state",
         Mock(side_effect=FileNotFoundError("No saved states at default-output")),
     )
 
@@ -315,32 +317,34 @@ def test_mech_nssp_daily_asset_is_wired_like_the_other_e_only_models():
     )
 
 
-def test_mech_nssp_daily_state_runner_fits_into_the_configured_state_root(
+def test_mech_nssp_daily_filter_state_runner_fits_into_the_configured_filter_state_root(
     monkeypatch,
 ):
-    fit_state = Mock()
-    monkeypatch.setattr(asset_helpers, "fit_mech_nssp_daily_state", fit_state)
+    fit_filter_state = Mock()
+    monkeypatch.setattr(
+        asset_helpers, "fit_mech_nssp_daily_filter_state", fit_filter_state
+    )
     context = SimpleNamespace(partition_key="2026-09-09", log=Mock())
 
-    asset_helpers._run_mech_nssp_daily_state(
+    asset_helpers._run_mech_nssp_daily_filter_state(
         context,
         asset_config.MechNSSPDailyConfig(
-            state_root="a-state-root",
+            filter_state_root="a-state-root",
             result_set="a-result-set",
             revision_margin_days=3,
-            state_fit_timeout_seconds=None,
+            filter_state_fit_timeout_seconds=None,
         ),
         _model_base_config({}),
         asset_config.OutputConfig(output_basedir="default-output"),
     )
 
-    fit_state.assert_called_once_with(
+    fit_filter_state.assert_called_once_with(
         disease="covid",
         loc="CA",
         report_date=dt.date(2026, 9, 9),
-        state_root="a-state-root",
+        filter_state_root="a-state-root",
         result_set="a-result-set",
-        state_prefix="mech-states",
+        filter_state_prefix="mech-states",
         revision_margin_days=3,
         n_threads=4,
         timeout_seconds=None,

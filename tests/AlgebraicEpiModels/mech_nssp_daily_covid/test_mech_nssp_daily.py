@@ -11,16 +11,16 @@ from unittest.mock import Mock
 
 import polars as pl
 import pytest
-from tests.factories import write_test_mech_state
+from tests.factories import write_test_mech_filter_state
 
 from cfa.stf.routine.AlgebraicEpiModels.mech_nssp_daily_covid import (
-    fit_mech_nssp_daily_state as fit_module,
+    fit_mech_nssp_daily_filter_state as fit_module,
 )
-from cfa.stf.routine.AlgebraicEpiModels.mech_nssp_daily_covid.state import (
-    MissingStateError,
+from cfa.stf.routine.AlgebraicEpiModels.mech_nssp_daily_covid.filter_state import (
+    MissingFilterStateError,
     latest_fitted_report_date,
-    publish_state,
-    resolve_state,
+    publish_filter_state,
+    resolve_filter_state,
 )
 from cfa.stf.routine.data import data_access
 
@@ -29,59 +29,68 @@ VERSION_DATE = dt.date(2024, 12, 18)
 
 
 def _fitted(tmp_path, name, **kwargs):
-    """A state directory as `fit_state.jl` leaves it, outside the state root."""
-    return write_test_mech_state(tmp_path / name, **kwargs)
+    """A state directory as `fit_filter_state.jl` leaves it, outside the state root."""
+    return write_test_mech_filter_state(tmp_path / name, **kwargs)
 
 
-def test_published_state_is_never_replaced(tmp_path):
+def test_published_filter_state_is_never_replaced(tmp_path):
     root = tmp_path / "root"
-    publish_state(_fitted(tmp_path, "first"), root, **STORE)
+    publish_filter_state(_fitted(tmp_path, "first"), root, **STORE)
 
     with pytest.raises(FileExistsError, match="never replaced"):
-        publish_state(_fitted(tmp_path, "again"), root, **STORE)
+        publish_filter_state(_fitted(tmp_path, "again"), root, **STORE)
 
 
-def test_newest_state_date_is_resumed_whatever_the_publication_order(tmp_path):
+def test_newest_filter_state_date_is_resumed_whatever_the_publication_order(tmp_path):
     root = tmp_path / "root"
-    newer = publish_state(
-        _fitted(tmp_path, "newer", state_date=dt.date(2024, 12, 17)), root, **STORE
+    newer = publish_filter_state(
+        _fitted(tmp_path, "newer", filter_state_date=dt.date(2024, 12, 17)),
+        root,
+        **STORE,
     )
 
     # A slower fit of an older vintage finishes after a newer one.
-    publish_state(
-        _fitted(tmp_path, "older", state_date=dt.date(2024, 12, 10)), root, **STORE
+    publish_filter_state(
+        _fitted(tmp_path, "older", filter_state_date=dt.date(2024, 12, 10)),
+        root,
+        **STORE,
     )
 
-    assert resolve_state(root, **STORE).state_dir == newer.state_dir
+    assert (
+        resolve_filter_state(root, **STORE).filter_state_dir == newer.filter_state_dir
+    )
 
 
 def test_interrupted_publication_is_unseen_and_redone(tmp_path):
     root = tmp_path / "root"
-    published = publish_state(_fitted(tmp_path, "first"), root, **STORE)
-    interrupted = _fitted(tmp_path, "next", state_date=dt.date(2024, 12, 17))
+    published = publish_filter_state(_fitted(tmp_path, "first"), root, **STORE)
+    interrupted = _fitted(tmp_path, "next", filter_state_date=dt.date(2024, 12, 17))
     # The copy stopped before the manifest, the last file, was written.
-    partial = published.state_dir.parents[1] / "2024-12-17" / "CA"
+    partial = published.filter_state_dir.parents[1] / "2024-12-17" / "CA"
     partial.mkdir(parents=True)
     (partial / "particles.parquet").touch()
 
     # The forecast and the "already fitted?" check agree that it is not there ...
-    assert resolve_state(root, **STORE).state_dir == published.state_dir
+    assert (
+        resolve_filter_state(root, **STORE).filter_state_dir
+        == published.filter_state_dir
+    )
     assert latest_fitted_report_date(root, **STORE) == published.report_date
     # ... and the retry completes it.
-    assert publish_state(interrupted, root, **STORE).state_dir == partial
-    assert resolve_state(root, **STORE).state_dir == partial
+    assert publish_filter_state(interrupted, root, **STORE).filter_state_dir == partial
+    assert resolve_filter_state(root, **STORE).filter_state_dir == partial
 
 
 def test_unfitted_location_is_told_apart_from_an_empty_result_set(tmp_path):
-    write_test_mech_state(tmp_path, loc="NY")
+    write_test_mech_filter_state(tmp_path, loc="NY")
 
     # The Dagster asset skips a location that was never fitted ...
-    with pytest.raises(MissingStateError):
-        resolve_state(tmp_path, **STORE)
+    with pytest.raises(MissingFilterStateError):
+        resolve_filter_state(tmp_path, **STORE)
     # ... but a result set with no states at all must stop the run.
     with pytest.raises(FileNotFoundError) as error:
-        resolve_state(tmp_path, **{**STORE, "result_set": "unpublished"})
-    assert not isinstance(error.value, MissingStateError)
+        resolve_filter_state(tmp_path, **{**STORE, "result_set": "unpublished"})
+    assert not isinstance(error.value, MissingFilterStateError)
 
 
 @pytest.fixture
@@ -106,9 +115,10 @@ def julia_fit(monkeypatch, tmp_path):
             resolution="daily",
         )
 
-    def fit(counts_path, state_dir, **kwargs):
+    def fit(counts_path, filter_state_dir, **kwargs):
         shutil.copytree(
-            _fitted(tmp_path, "fit", report_date=kwargs["report_date"]), state_dir
+            _fitted(tmp_path, "fit", report_date=kwargs["report_date"]),
+            filter_state_dir,
         )
 
     fit = Mock(side_effect=fit)
@@ -116,12 +126,12 @@ def julia_fit(monkeypatch, tmp_path):
     monkeypatch.setattr(
         fit_module, "get_nnh_right_truncation_pmf", Mock(return_value=[0.25, 0.5, 0.25])
     )
-    monkeypatch.setattr(fit_module, "run_mech_nssp_daily_state_fit", fit)
+    monkeypatch.setattr(fit_module, "run_mech_nssp_daily_filter_state_fit", fit)
     return fit
 
 
 @pytest.mark.parametrize("fail_on_stale_data", [False, True])
-def test_state_is_fitted_to_the_version_found_when_the_feed_is_behind(
+def test_filter_state_is_fitted_to_the_version_found_when_the_feed_is_behind(
     julia_fit, tmp_path, fail_on_stale_data
 ):
     def fit_for_the_next_day():
@@ -129,7 +139,7 @@ def test_state_is_fitted_to_the_version_found_when_the_feed_is_behind(
             disease="covid",
             loc="CA",
             report_date=VERSION_DATE + dt.timedelta(days=1),
-            state_root=tmp_path / "root",
+            filter_state_root=tmp_path / "root",
             result_set="test-set",
             fail_on_stale_data=fail_on_stale_data,
             logger=logging.getLogger("test-mech-nssp-daily"),

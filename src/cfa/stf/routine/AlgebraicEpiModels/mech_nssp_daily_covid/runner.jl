@@ -1,5 +1,5 @@
 # The production runner for the daily NSSP split-mixture model: fit once on settled data and save
-# the filter state (`fit_state`), then load a saved filter state, take a newer vintage and forecast
+# the filter state (`fit_filter_state`), then load a saved filter state, take a newer vintage and forecast
 # (`resume_forecast`). It needs only the ConfigurableEpi package and a model file's four hooks,
 # passed as `(; parse_epi_config, default_priors, default_learned, build_model)`.
 module MechNSSPDaily
@@ -12,7 +12,7 @@ import TOML
 
 const Configurations = ConfigurableEpi.Configurations
 
-export prepare_triangle, fit_state, resume_forecast, parse_cli
+export prepare_triangle, fit_filter_state, resume_forecast, parse_cli
 
 const SETTLED_TOLERANCE = 1.0e-12
 const COUNT_TARGET = "ed_visit_count"
@@ -161,20 +161,20 @@ end
 # --- fit and save ------------------------------------------------------------------------------
 
 """
-    fit_state(hooks, triangle, config; location, population, report_date, state_dir, ...)
-        -> (; state_dir, state_date, samples, target_dates)
+    fit_filter_state(hooks, triangle, config; location, population, report_date, filter_state_dir, ...)
+        -> (; filter_state_dir, filter_state_date, samples, target_dates)
 
 Fit the model to the settled days of the `report_date` vintage of `triangle`
-([`prepare_triangle`](@ref)) and write the filter state to `state_dir`. `config` is the production
+([`prepare_triangle`](@ref)) and write the filter state to `filter_state_dir`. `config` is the production
 configuration table. The initial state is built from the `initialisation_origin` vintage, and a
 plug-in weekday effect from the triangle's earliest one. `revision_margin_days` ends the filter state that
 many days before the settled boundary. With `diagnostic_forecast` a fork also assimilates the
 provisional tail and forecasts from `report_date`, as a backtest origin would.
 """
-function fit_state(
+function fit_filter_state(
         hooks, triangle::DataFrame, config::AbstractDict;
         location::AbstractString, population::Real, report_date::Date = maximum(triangle.as_of),
-        state_dir::AbstractString, climatology = nothing,
+        filter_state_dir::AbstractString, climatology = nothing,
         initialisation_origin::Date = Date(config["initialisation_origin"]),
         revision_margin_days::Integer = 0, diagnostic_forecast::Bool = false,
         provenance::AbstractDict = Dict{String, Any}(),
@@ -212,7 +212,7 @@ function fit_state(
     fit_forecast!(built.engine, observations[1:n_main], 1; update_range = 1:n_main, emit_forecast = false)
 
     metadata = Dict{String, Any}(
-        "inputs" => inputs, "state_date" => asof.date[n_main], "data_report_date" => report_date,
+        "inputs" => inputs, "filter_state_date" => asof.date[n_main], "data_report_date" => report_date,
         "provenance" => merge(
             Dict{String, Any}(
                 "julia_version" => string(VERSION), "package_version" => string(pkgversion(ConfigurableEpi)),
@@ -221,21 +221,21 @@ function fit_state(
             provenance,
         ),
     )
-    write_engine_state(state_dir, engine_state(built.engine); metadata)
+    write_engine_state(filter_state_dir, engine_state(built.engine); metadata)
     samples = diagnostic_forecast ?
         fork_forecast(built, asof.reporting_fraction, observations, n_main, origin_seed(Int(config["seed"]), report_date)) :
         nothing
     target_dates = report_date .+ Day.(0:(Int(config["n_ahead"]) - 1))
-    return (; state_dir, state_date = asof.date[n_main], samples, target_dates)
+    return (; filter_state_dir, filter_state_date = asof.date[n_main], samples, target_dates)
 end
 
 # --- load and forecast -------------------------------------------------------------------------
 
 """
-    resume_forecast(hooks, state_dir, data; report_date, forecast_through = nothing, seed = nothing)
+    resume_forecast(hooks, filter_state_dir, data; report_date, forecast_through = nothing, seed = nothing)
         -> (; samples, target_dates, rows, diagnostics)
 
-Load the filter state in `state_dir`, rebuild its model from the filter state's own metadata, and forecast from
+Load the filter state in `filter_state_dir`, rebuild its model from the filter state's own metadata, and forecast from
 `report_date`. `data` is one vintage: `date`, `counts` (as reported; `missing` for a gap) and
 `reporting_fraction`, covering at least the days after the filter state's last one.
 Newly settled days go to the restored filter, the provisional tail to a fork, and the forecast
@@ -244,16 +244,16 @@ starts on `report_date`. Nothing is written back. `rows` is the routine `samples
 the filter state assimilated.
 """
 function resume_forecast(
-        hooks, state_dir::AbstractString, data::DataFrame;
+        hooks, filter_state_dir::AbstractString, data::DataFrame;
         report_date::Date, forecast_through::Union{Nothing, Date} = nothing, seed::Union{Nothing, Integer} = nothing,
     )
-    saved = read_engine_state(state_dir)
+    saved = read_engine_state(filter_state_dir)
     inputs = saved.metadata["inputs"]
     start_date, base_seed = Date(inputs["start_date"]), something(seed, Int(inputs["seed"]))
     n_state = saved.state.slot - 1
-    state_date = start_date + Day(n_state - 1)
+    filter_state_date = start_date + Day(n_state - 1)
     T = Dates.value(report_date - start_date)
-    T > n_state || error("the data end on $(report_date - Day(1)), not after the filter state's last day $state_date")
+    T > n_state || error("the data end on $(report_date - Day(1)), not after the filter state's last day $filter_state_date")
 
     slot(date) = Dates.value(date - start_date) + 1
     counts = Vector{Union{Missing, Int}}(missing, T)
@@ -263,7 +263,7 @@ function resume_forecast(
         (n_state < k <= T && !ismissing(row.counts)) || continue
         counts[k], fractions[k] = round(Int, row.counts), Float64(row.reporting_fraction)
     end
-    any(!ismissing, counts) || error("the data hold no observation after the filter state's last day $state_date")
+    any(!ismissing, counts) || error("the data hold no observation after the filter state's last day $filter_state_date")
 
     built = build_engine(hooks, inputs)
     restore_engine_state!(built.engine, saved.state; seed = origin_seed(base_seed + 1, report_date))
@@ -294,7 +294,7 @@ function resume_forecast(
         variable = "observed_ed_visits", resolution = "daily",
     )
     diagnostics = Dict{String, Any}(
-        "state_date" => state_date, "report_date" => report_date,
+        "filter_state_date" => filter_state_date, "report_date" => report_date,
         "newly_settled_days" => n_main - n_state, "provisional_days" => T - n_main,
         "overlap_days_compared" => compared, "overlap_days_revised" => revised,
     )

@@ -19,7 +19,7 @@ from cfa.stf.routine.dagster.defs.asset_helpers import (
     _run_fable_e_other,
     _run_fusion_model,
     _run_mech_nssp_daily,
-    _run_mech_nssp_daily_state,
+    _run_mech_nssp_daily_filter_state,
     _run_nowcastautogp_e_pct_epiweekly,
     _run_pyrenew_model,
     _throw_if_backfill,
@@ -224,7 +224,7 @@ def mech_nssp_daily_filter_state(
     model_base_config: ModelBaseConfig,
     output_config: OutputConfig,
 ):
-    _run_mech_nssp_daily_state(
+    _run_mech_nssp_daily_filter_state(
         context,
         mech_nssp_daily_config,
         model_base_config,

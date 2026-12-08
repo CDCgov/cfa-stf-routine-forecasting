@@ -1,7 +1,7 @@
 """Forecast with the mechanistic daily NSSP model by resuming a saved filter state.
 
 This is the cheap, weekly half of the work. The model is not fitted here: the
-newest filter state published by `fit_mech_nssp_daily_state` is loaded, advanced over
+newest filter state published by `fit_mech_nssp_daily_filter_state` is loaded, advanced over
 the days reported since it was fitted, and forecast from. Nothing is written
 back to the filter state.
 
@@ -20,13 +20,13 @@ from pathlib import Path
 from cfa.stf.data import get_nnh_right_truncation_pmf
 
 from cfa.stf.routine._paths import MECH_NSSP_DAILY_DIR
+from cfa.stf.routine.AlgebraicEpiModels.mech_nssp_daily_covid.filter_state import (
+    DEFAULT_FILTER_STATE_PREFIX,
+    SavedFilterState,
+    resolve_filter_state,
+)
 from cfa.stf.routine.AlgebraicEpiModels.mech_nssp_daily_covid.prep_mech_nssp_daily_data import (
     convert_to_mech_nssp_daily_json,
-)
-from cfa.stf.routine.AlgebraicEpiModels.mech_nssp_daily_covid.state import (
-    DEFAULT_STATE_PREFIX,
-    SavedState,
-    resolve_state,
 )
 from cfa.stf.routine.data.data_access import ForecastSourceName
 from cfa.stf.routine.forecast_pipeline import ForecastPipeline
@@ -42,7 +42,7 @@ def run_mech_nssp_daily_forecast(
     json_input_path: Path,
     model_dir: Path,
     *,
-    state_dir: Path,
+    filter_state_dir: Path,
     n_threads: int | str = 4,
     seed: int | None = None,
     timeout_seconds: float | None = 3600,
@@ -50,7 +50,7 @@ def run_mech_nssp_daily_forecast(
     """Resume a saved filter state on one vintage and write the forecast draws."""
     model_dir.mkdir(parents=True, exist_ok=True)
     args = [
-        f"--state-dir={state_dir}",
+        f"--filter-state-dir={filter_state_dir}",
         f"--json-input={json_input_path}",
         f"--output-dir={model_dir}",
     ]
@@ -73,16 +73,16 @@ class MechNSSPDailyPipeline(ForecastPipeline):
     """Single-location pipeline for the mechanistic daily NSSP model.
 
     The model is not fitted here. A saved filter state, fitted by
-    `fit_mech_nssp_daily_state`, is read from ``state_root``, advanced over the
+    `fit_mech_nssp_daily_filter_state`, is read from ``filter_state_root``, advanced over the
     days reported since, and forecast from.
     """
 
     def __init__(
         self,
         *,
-        state_root: Path | str,
+        filter_state_root: Path | str,
         result_set: str,
-        state_prefix: str = DEFAULT_STATE_PREFIX,
+        filter_state_prefix: str = DEFAULT_FILTER_STATE_PREFIX,
         n_threads: int | str = 4,
         seed: int | None = None,
         timeout_seconds: float | None = 3600,
@@ -90,9 +90,9 @@ class MechNSSPDailyPipeline(ForecastPipeline):
         **kwargs,
     ) -> None:
         super().__init__(**kwargs)
-        self.state_root = str(state_root)
+        self.filter_state_root = str(filter_state_root)
         self.result_set = result_set
-        self.state_prefix = state_prefix
+        self.filter_state_prefix = filter_state_prefix
         self.n_threads = n_threads
         self.seed = seed
         self.timeout_seconds = timeout_seconds
@@ -106,14 +106,14 @@ class MechNSSPDailyPipeline(ForecastPipeline):
     def sources(self) -> set[ForecastSourceName]:
         return {"nssp"}
 
-    def resolve_state(self) -> SavedState:
+    def resolve_filter_state(self) -> SavedFilterState:
         """Find this location's saved filter state in the mounted state store."""
-        return resolve_state(
-            self.state_root,
+        return resolve_filter_state(
+            self.filter_state_root,
             loc=self.loc,
             disease=self.disease,
             result_set=self.result_set,
-            prefix=self.state_prefix,
+            prefix=self.filter_state_prefix,
         )
 
     def validate_configuration(self) -> None:
@@ -124,13 +124,13 @@ class MechNSSPDailyPipeline(ForecastPipeline):
         if isinstance(self.n_threads, int) and self.n_threads < 1:
             raise ValueError("n_threads must be at least 1")
 
-        state = self.resolve_state()
+        state = self.resolve_filter_state()
         window = self.requested_window
-        first_new_day = state.state_date + dt.timedelta(days=1)
+        first_new_day = state.filter_state_date + dt.timedelta(days=1)
         if window.forecast_date <= first_new_day:
             raise ValueError(
                 f"The saved filter state for {self.loc} already runs through "
-                f"{state.state_date}; forecast date {window.forecast_date} leaves no "
+                f"{state.filter_state_date}; forecast date {window.forecast_date} leaves no "
                 "new day to assimilate."
             )
         if window.min_allowed_training_date > first_new_day:
@@ -149,17 +149,17 @@ class MechNSSPDailyPipeline(ForecastPipeline):
             )
 
     def prepare_model_artifacts(self, run: ForecastRun) -> None:
-        state = self.resolve_state()
+        state = self.resolve_filter_state()
         self.logger.info(
             "Resuming the saved filter state at %s (through %s).",
-            state.state_dir,
-            state.state_date,
+            state.filter_state_dir,
+            state.filter_state_date,
         )
         write_json(
-            run.model_dir / "state.json",
+            run.model_dir / "filter_state.json",
             {
-                "state_dir": state.state_dir,
-                "state_date": state.state_date,
+                "filter_state_dir": state.filter_state_dir,
+                "filter_state_date": state.filter_state_date,
                 "provenance": state.provenance,
             },
         )
@@ -178,7 +178,7 @@ class MechNSSPDailyPipeline(ForecastPipeline):
         convert_to_mech_nssp_daily_json(
             forecast_run=run,
             reporting_delay_pmf=reporting_delay_pmf,
-            state_date=state.state_date,
+            filter_state_date=state.filter_state_date,
             logger=self.logger,
         )
 
@@ -195,8 +195,10 @@ class MechNSSPDailyPipeline(ForecastPipeline):
             json_input_path=run.model_dir / f"{run.model_name}_input.json",
             model_dir=run.model_dir,
             # The filter state the input was built against, not whichever is newest now.
-            state_dir=Path(
-                json.loads((run.model_dir / "state.json").read_text())["state_dir"]
+            filter_state_dir=Path(
+                json.loads((run.model_dir / "filter_state.json").read_text())[
+                    "filter_state_dir"
+                ]
             ),
             n_threads=self.n_threads,
             seed=self.seed,
@@ -221,9 +223,9 @@ def main(
     loc: str,
     output_dir: Path | str,
     n_lookback_days: int | None,
-    state_root: Path | str,
+    filter_state_root: Path | str,
     result_set: str,
-    state_prefix: str = DEFAULT_STATE_PREFIX,
+    filter_state_prefix: str = DEFAULT_FILTER_STATE_PREFIX,
     exclude_last_n_days: int = 0,
     n_threads: int | str = 4,
     seed: int | None = None,
@@ -243,9 +245,9 @@ def main(
         output_dir=output_dir,
         n_lookback_days=n_lookback_days,
         exclude_last_n_days=exclude_last_n_days,
-        state_root=state_root,
+        filter_state_root=filter_state_root,
         result_set=result_set,
-        state_prefix=state_prefix,
+        filter_state_prefix=filter_state_prefix,
         logger=logger,
         forecast_date=forecast_date,
         fail_on_stale_data=fail_on_stale_data,

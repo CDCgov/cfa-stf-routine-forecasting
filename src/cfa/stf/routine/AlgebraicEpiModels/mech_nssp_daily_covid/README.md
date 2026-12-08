@@ -8,7 +8,7 @@ This directory holds the Julia model, its two entry points and the Python code t
 Fitting this model from the start of its history is expensive, and advancing a fitted model by a week is cheap.
 So the work is split in two:
 
-1. **Fit occasionally ("pre-baking").** `fit_state.jl` fits the model to the fully reported ("settled") days of one report vintage and saves the filter state as a directory of parquet tables plus a `manifest.toml`, one per location.
+1. **Fit occasionally ("pre-baking").** `fit_filter_state.jl` fits the model to the fully reported ("settled") days of one report vintage and saves the filter state as a directory of parquet tables plus a `manifest.toml`, one per location.
    The critical part of getting this correct is not pre-baking on data that then gets heavily revised in future data issues.
 2. **Resume every week.** `resume_forecast.jl` loads a saved filter state, takes the latest data vintage, advances the filter with its expected counts scaled to the latest nowcast backfill estimates, and forecasts.
    It writes nothing back to the stored filter state because we expect the most recent data to be revised.
@@ -132,20 +132,20 @@ All of this lives in the `ConfigurableEpi` package; `runner.jl` only prepares da
 
 ## Files
 
-  | File                               | Purpose                                                                                                                         |
-  | ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
-  | `model.jl`                         | The model: configuration schema, default priors, learned parameters and `build_model`.                                          |
-  | `runner.jl`                        | Data preparation, `fit_state` and `resume_forecast`.                                                                            |
-  | `resume_forecast.jl`               | Command line: filter state directory plus one vintage (JSON) to `samples.parquet`. The entry point this repository runs.        |
-  | `fit_state.jl`                     | Command line: reporting triangle (CSV) to filter state directory.                                                               |
-  | `config.toml`                      | The production settings `fit_state.jl` reads. A saved filter state carries the same settings.                                   |
-  | `Project.toml`, `Manifest.toml`    | Pinned Julia environment. `ConfigurableEpi` and `AlgebraicEpiMech` are pinned to release `v0.3.3` by URL, subdirectory and tag. |
-  | `test/`                            | A smoke test on a synthetic reporting triangle: the model builds and filters, and a filter state is fitted, saved and resumed.  |
-  | `indoor_activity_climatology.csv2` | The seasonal curves `fit_state.jl` reads; see [The climatology table](#the-climatology-table).                                  |
-  | `fit_mech_nssp_daily_state.py`     | The filter state fit: builds the vintaged counts from the latest NSSP data, runs `fit_state.jl` and publishes the filter state. |
-  | `forecast_mech_nssp_daily.py`      | The forecast adapter: `MechNSSPDailyPipeline` and its `main()`.                                                                 |
-  | `state.py`                         | Publishes a fitted filter state and finds a location's newest one.                                                              |
-  | `prep_mech_nssp_daily_data.py`     | Builds the JSON vintage from a forecast run's NSSP data.                                                                        |
+  | File                                  | Purpose                                                                                                                                |
+  | ------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+  | `model.jl`                            | The model: configuration schema, default priors, learned parameters and `build_model`.                                                 |
+  | `runner.jl`                           | Data preparation, `fit_filter_state` and `resume_forecast`.                                                                            |
+  | `resume_forecast.jl`                  | Command line: filter state directory plus one vintage (JSON) to `samples.parquet`. The entry point this repository runs.               |
+  | `fit_filter_state.jl`                 | Command line: reporting triangle (CSV) to filter state directory.                                                                      |
+  | `config.toml`                         | The production settings `fit_filter_state.jl` reads. A saved filter state carries the same settings.                                   |
+  | `Project.toml`, `Manifest.toml`       | Pinned Julia environment. `ConfigurableEpi` and `AlgebraicEpiMech` are pinned to release `v0.3.3` by URL, subdirectory and tag.        |
+  | `test/`                               | A smoke test on a synthetic reporting triangle: the model builds and filters, and a filter state is fitted, saved and resumed.         |
+  | `indoor_activity_climatology.csv2`    | The seasonal curves `fit_filter_state.jl` reads; see [The climatology table](#the-climatology-table).                                  |
+  | `fit_mech_nssp_daily_filter_state.py` | The filter state fit: builds the vintaged counts from the latest NSSP data, runs `fit_filter_state.jl` and publishes the filter state. |
+  | `forecast_mech_nssp_daily.py`         | The forecast adapter: `MechNSSPDailyPipeline` and its `main()`.                                                                        |
+  | `filter_state.py`                     | Publishes a fitted filter state and finds a location's newest one.                                                                     |
+  | `prep_mech_nssp_daily_data.py`        | Builds the JSON vintage from a forecast run's NSSP data.                                                                               |
 
 ## In the routine pipeline
 
@@ -154,22 +154,22 @@ Both read NSSP counts from the comprehensive NSSP gold dataset, so a filter stat
 
 ### Saved filter states
 
-Filter states are kept under a state root, which is the shared output directory (`output` in production, `test-output` otherwise) unless `state_root` says otherwise:
+Filter states are kept under a state root, which is the shared output directory (`output` in production, `test-output` otherwise) unless `filter_state_root` says otherwise:
 
 ```text
-<state_root>/mech-states/mech_nssp_daily/<disease>/<result_set>/
-    <state_date>/<LOCATION>/        manifest.toml and parquet tables
+<filter_state_root>/mech-states/mech_nssp_daily/<disease>/<result_set>/
+    <filter_state_date>/<LOCATION>/        manifest.toml and parquet tables
 ```
 
-A forecast resumes the location's newest filter state, the latest `state_date` whose directory holds a `manifest.toml`.
+A forecast resumes the location's newest filter state, the latest `filter_state_date` whose directory holds a `manifest.toml`.
 The manifest is copied last, so a filter state that was only partly copied is not used, and fitting again completes it.
 A published filter state is never replaced: to withdraw one, delete its directory, and to refit days that already have a filter state, for example after changing `config.toml`, use a new `result_set`.
 Fit a location from one run at a time; two fits publishing the same location and state date at once are not guarded against.
 
 ### Fitting filter states
 
-`fit_mech_nssp_daily_state.py` fits one location's filter state from the latest NSSP version, loaded the same way the forecast pipelines load it.
-`fit_state.jl` can take a reporting triangle of true as-of vintages.
+`fit_mech_nssp_daily_filter_state.py` fits one location's filter state from the latest NSSP version, loaded the same way the forecast pipelines load it.
+`fit_filter_state.jl` can take a reporting triangle of true as-of vintages.
 Here it is given vintaged counts instead: the one version's counts under three vintage dates.
 
 - **The report vintage** is the version itself, with a reporting fraction for each day as described under [The JSON vintage](#the-json-vintage).
@@ -197,7 +197,7 @@ For one location and forecast date it:
 4. leaves `samples.parquet` for the shared figures and Hubverse table.
 
 `samples.parquet` holds forecast dates only, starting on the forecast date.
-The run directory also keeps `state.json`, which records the filter state that was resumed, and `resume_diagnostics.toml`.
+The run directory also keeps `filter_state.json`, which records the filter state that was resumed, and `resume_diagnostics.toml`.
 
 The forecast date must be at least two days after the filter state's last day, and the data loaded must reach back to the day after it.
 Leave `n_lookback_days` unset to load the full history.
@@ -214,7 +214,7 @@ Nothing is held back from the model: `exclude_last_n_days` defaults to 0 for thi
 
 ### Dagster
 
-Both assets run for COVID-19 only and share the `mech_nssp_daily_config` resource, so they agree on `result_set` and `state_root`.
+Both assets run for COVID-19 only and share the `mech_nssp_daily_config` resource, so they agree on `result_set` and `filter_state_root`.
 
   | Asset                          | Group                      | Runs                                                     |
   | ------------------------------ | -------------------------- | -------------------------------------------------------- |
@@ -224,9 +224,9 @@ Both assets run for COVID-19 only and share the `mech_nssp_daily_config` resourc
 The filter state asset has no automation condition and no sensor, and the forecast asset does not depend on it.
 A forecast resumes whichever filter state is newest, so a week without a refit still runs.
 
-- **Filter state fit settings:** `revision_margin_days` and `state_fit_timeout_seconds`.
+- **Filter state fit settings:** `revision_margin_days` and `filter_state_fit_timeout_seconds`.
 - **Forecast settings:** `seed`, `timeout_seconds`, `n_lookback_days` and `exclude_last_n_days`.
-- **Shared:** `result_set`, `state_root`, `state_prefix` and `n_threads`.
+- **Shared:** `result_set`, `filter_state_root`, `filter_state_prefix` and `n_threads`.
 
 When forecasting, a location with no published filter state is skipped with a warning.
 A result set with no filter states at all is an error: fit the filter states first.
@@ -239,4 +239,4 @@ Only the filter state fit reads it; a saved filter state carries its location's 
 
 ### Tests
 
-`just test-mech-nssp-daily mock CA covid` fits a small filter state through `fit_mech_nssp_daily_state.py`, then runs the whole forecast pipeline on it.
+`just test-mech-nssp-daily mock CA covid` fits a small filter state through `fit_mech_nssp_daily_filter_state.py`, then runs the whole forecast pipeline on it.

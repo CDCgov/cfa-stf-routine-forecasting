@@ -196,14 +196,14 @@ class MechNSSPDailyConfig(dg.ConfigurableResource):
             "filter state's last day; null loads the full history."
         ),
     )
-    state_root: str | None = Field(
+    filter_state_root: str | None = Field(
         default=None,
         description=(
             "Directory holding the saved filter states. Null uses the shared output "
             "directory, so they sit beside the forecasts that resume them."
         ),
     )
-    state_prefix: str = "mech-states"
+    filter_state_prefix: str = "mech-states"
     result_set: str = Field(
         default="hot-start-2026-12",
         description=(
@@ -219,7 +219,7 @@ class MechNSSPDailyConfig(dg.ConfigurableResource):
             "reported day, on days less exposed to revision."
         ),
     )
-    state_fit_timeout_seconds: float | None = Field(
+    filter_state_fit_timeout_seconds: float | None = Field(
         default=10800,
         gt=0,
         allow_inf_nan=False,

@@ -186,7 +186,7 @@ def test_run_config_preserves_structure_and_round_trips(tmp_path):
         ),
         MechNSSPDailyPipeline(
             **_common_kwargs(tmp_path),
-            state_root=Path("state-store"),
+            filter_state_root=Path("state-store"),
             result_set="a-result-set",
         ),
     ]
@@ -210,7 +210,7 @@ def test_run_config_preserves_structure_and_round_trips(tmp_path):
         "exclude_date_ranges": [["2024-01-01", "2024-01-02"]],
     }
     mech_config = pipelines[3].run_config()
-    assert mech_config["state_root"] == "state-store"
+    assert mech_config["filter_state_root"] == "state-store"
     assert mech_config["result_set"] == "a-result-set"
     assert mech_config["n_threads"] == 4
     assert mech_config["seed"] is None

@@ -7,15 +7,15 @@ import dagster as dg
 from pyrenew_multisignal.hew.utils import flags_from_hew_letters
 
 from cfa.stf.routine._paths import PRODUCTION_PRIORS
-from cfa.stf.routine.AlgebraicEpiModels.mech_nssp_daily_covid.fit_mech_nssp_daily_state import (
-    main as fit_mech_nssp_daily_state,
+from cfa.stf.routine.AlgebraicEpiModels.mech_nssp_daily_covid.filter_state import (
+    MissingFilterStateError,
+    resolve_filter_state,
+)
+from cfa.stf.routine.AlgebraicEpiModels.mech_nssp_daily_covid.fit_mech_nssp_daily_filter_state import (
+    main as fit_mech_nssp_daily_filter_state,
 )
 from cfa.stf.routine.AlgebraicEpiModels.mech_nssp_daily_covid.forecast_mech_nssp_daily import (
     main as forecast_mech_nssp_daily,
-)
-from cfa.stf.routine.AlgebraicEpiModels.mech_nssp_daily_covid.state import (
-    MissingStateError,
-    resolve_state,
 )
 from cfa.stf.routine.dagster.defs.asset_config import (
     FableEOtherConfig,
@@ -204,14 +204,14 @@ def _run_nowcastautogp_e_pct_epiweekly(
     )
 
 
-def _mech_nssp_daily_state_root(
+def _mech_nssp_daily_filter_state_root(
     mech_nssp_daily_config: MechNSSPDailyConfig, output_config: OutputConfig
 ) -> str:
     """Saved filter states live in the shared output directory unless told otherwise."""
-    return mech_nssp_daily_config.state_root or output_config.output_basedir
+    return mech_nssp_daily_config.filter_state_root or output_config.output_basedir
 
 
-def _run_mech_nssp_daily_state(
+def _run_mech_nssp_daily_filter_state(
     context: dg.OpExecutionContext,
     mech_nssp_daily_config: MechNSSPDailyConfig,
     model_base_config: ModelBaseConfig,
@@ -224,16 +224,18 @@ def _run_mech_nssp_daily_state(
     loc_config = model_base_config.get_by_location(location)
     context.log.info(f"mech_nssp_daily_config: '{mech_nssp_daily_config}'")
 
-    fit_mech_nssp_daily_state(
+    fit_mech_nssp_daily_filter_state(
         disease=disease,
         loc=location,
         report_date=report_date,
-        state_root=_mech_nssp_daily_state_root(mech_nssp_daily_config, output_config),
+        filter_state_root=_mech_nssp_daily_filter_state_root(
+            mech_nssp_daily_config, output_config
+        ),
         result_set=mech_nssp_daily_config.result_set,
-        state_prefix=mech_nssp_daily_config.state_prefix,
+        filter_state_prefix=mech_nssp_daily_config.filter_state_prefix,
         revision_margin_days=mech_nssp_daily_config.revision_margin_days,
         n_threads=mech_nssp_daily_config.n_threads,
-        timeout_seconds=mech_nssp_daily_config.state_fit_timeout_seconds,
+        timeout_seconds=mech_nssp_daily_config.filter_state_fit_timeout_seconds,
         fail_on_stale_data=loc_config.fail_on_stale_data,
         logger=context.log,
     )
@@ -260,16 +262,18 @@ def _run_mech_nssp_daily(
 
     # Not every location need have a fitted filter state. A location without one is
     # skipped; a result set with no filter states at all raises.
-    state_root = _mech_nssp_daily_state_root(mech_nssp_daily_config, output_config)
+    filter_state_root = _mech_nssp_daily_filter_state_root(
+        mech_nssp_daily_config, output_config
+    )
     try:
-        resolve_state(
-            state_root,
+        resolve_filter_state(
+            filter_state_root,
             loc=location,
             disease=disease,
             result_set=mech_nssp_daily_config.result_set,
-            prefix=mech_nssp_daily_config.state_prefix,
+            prefix=mech_nssp_daily_config.filter_state_prefix,
         )
-    except MissingStateError as error:
+    except MissingFilterStateError as error:
         context.log.warning(f"Skipping {location} {disease}: {error}")
         return
 
@@ -287,9 +291,9 @@ def _run_mech_nssp_daily(
         loc=location,
         output_dir=daily_forecast_output_dir,
         n_lookback_days=mech_nssp_daily_config.n_lookback_days,
-        state_root=state_root,
+        filter_state_root=filter_state_root,
         result_set=mech_nssp_daily_config.result_set,
-        state_prefix=mech_nssp_daily_config.state_prefix,
+        filter_state_prefix=mech_nssp_daily_config.filter_state_prefix,
         exclude_last_n_days=mech_nssp_daily_config.exclude_last_n_days,
         n_threads=mech_nssp_daily_config.n_threads,
         seed=mech_nssp_daily_config.seed,

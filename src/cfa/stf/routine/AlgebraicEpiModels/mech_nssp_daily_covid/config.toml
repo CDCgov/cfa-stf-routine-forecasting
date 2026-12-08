@@ -1,4 +1,4 @@
-# The covid daily NSSP split-inference trend model as run in production. `fit_state.jl` reads
+# The covid daily NSSP split-inference trend model as run in production. `fit_filter_state.jl` reads
 # this file; a saved filter state carries the same settings, so `resume_forecast.jl` does not.
 
 disease = "covid"

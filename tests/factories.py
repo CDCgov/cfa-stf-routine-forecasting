@@ -160,19 +160,19 @@ def make_test_forecast_run(
     )
 
 
-def write_test_mech_state(
-    state_root: Path,
+def write_test_mech_filter_state(
+    filter_state_root: Path,
     *,
     loc: str = "CA",
     disease: str = "covid",
     result_set: str = "test-set",
-    state_date: dt.date = dt.date(2024, 12, 10),
+    filter_state_date: dt.date = dt.date(2024, 12, 10),
     start_date: dt.date = dt.date(2024, 5, 4),
     n_ahead: int = 42,
     report_date: dt.date | None = None,
     prefix: str = "mech-states",
 ) -> Path:
-    """Lay out a saved mechanistic NSSP state as `publish_state` does.
+    """Lay out a saved mechanistic NSSP state as `publish_filter_state` does.
 
     Only the manifest metadata the pipeline reads is written; the parquet tables
     are empty placeholders, so the state can be resolved but not resumed.
@@ -182,22 +182,22 @@ def write_test_mech_state(
         / "mech_nssp_daily"
         / disease
         / result_set
-        / state_date.isoformat()
+        / filter_state_date.isoformat()
         / loc
     )
-    state_dir = state_root / relative
-    state_dir.mkdir(parents=True)
+    filter_state_dir = filter_state_root / relative
+    filter_state_dir.mkdir(parents=True)
     tables = ["particle_weights.parquet", "particles.parquet"]
     for name in tables:
-        (state_dir / name).touch()
-    (state_dir / "manifest.toml").write_text(
+        (filter_state_dir / name).touch()
+    (filter_state_dir / "manifest.toml").write_text(
         f"""
 kind = "split_mixture"
 schema_version = 1
 
 [metadata]
-data_report_date = {(report_date or state_date + dt.timedelta(days=2)).isoformat()}
-state_date = {state_date.isoformat()}
+data_report_date = {(report_date or filter_state_date + dt.timedelta(days=2)).isoformat()}
+filter_state_date = {filter_state_date.isoformat()}
 
 [metadata.inputs]
 disease = "{disease}"
@@ -209,4 +209,4 @@ start_date = {start_date.isoformat()}
 julia_version = "1.13.4"
 """
     )
-    return state_dir
+    return filter_state_dir

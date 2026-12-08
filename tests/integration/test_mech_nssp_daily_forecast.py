@@ -6,7 +6,7 @@ from tests.integration.generate_test_data import FORECAST_DATE
 from tests.integration.model_test_utils import (
     FORECAST_DIR_NAME,
     assert_model_outputs,
-    build_mech_nssp_daily_state,
+    build_mech_nssp_daily_filter_state,
     configure_data_mode,
     run_mech_nssp_daily,
 )
@@ -21,9 +21,13 @@ def test_mech_nssp_daily_forecast(pipeline_workspace, monkeypatch, request):
     if disease != "covid":
         pytest.skip("The mechanistic daily NSSP model is fitted for covid only")
     configure_data_mode(request, monkeypatch)
-    state_root = build_mech_nssp_daily_state(pipeline_workspace, disease, location)
+    filter_state_root = build_mech_nssp_daily_filter_state(
+        pipeline_workspace, disease, location
+    )
 
-    run_mech_nssp_daily(pipeline_workspace, disease, location, state_root=state_root)
+    run_mech_nssp_daily(
+        pipeline_workspace, disease, location, filter_state_root=filter_state_root
+    )
 
     assert_model_outputs(pipeline_workspace, disease, location, ["mech_nssp_daily"])
     model_dir = find_fits(pipeline_workspace / FORECAST_DIR_NAME)[
@@ -40,6 +44,6 @@ def test_mech_nssp_daily_forecast(pipeline_workspace, monkeypatch, request):
         diagnostics = tomllib.load(file)
     assert diagnostics["report_date"] == FORECAST_DATE
     # The state was fitted to today's data, so only the provisional tail is new.
-    assert diagnostics["state_date"] < FORECAST_DATE
+    assert diagnostics["filter_state_date"] < FORECAST_DATE
     assert diagnostics["provisional_days"] > 0
     assert list(model_dir.glob("figures/*.pdf"))

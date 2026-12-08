@@ -11,7 +11,7 @@ from tests.integration.generate_test_data import (
 from tests.integration.model_test_utils import (
     FORECAST_DIR_NAME,
     assert_model_outputs,
-    build_mech_nssp_daily_state,
+    build_mech_nssp_daily_filter_state,
     configure_data_mode,
     run_fable,
     run_mech_nssp_daily,
@@ -78,14 +78,17 @@ def test_reduced_pipeline_end_to_end(pipeline_workspace, monkeypatch, request):
                 with _status_step(
                     f"Fitting a mechanistic NSSP state for {disease}, {location}"
                 ):
-                    state_root = build_mech_nssp_daily_state(
+                    filter_state_root = build_mech_nssp_daily_filter_state(
                         workspace, disease, location
                     )
                 with _status_step(
                     f"Resuming mechanistic NSSP for {disease}, {location}"
                 ):
                     run_mech_nssp_daily(
-                        workspace, disease, location, state_root=state_root
+                        workspace,
+                        disease,
+                        location,
+                        filter_state_root=filter_state_root,
                     )
 
     from cfa.stf.routine.fusion import FUSION_SPECS, materialize_fusion

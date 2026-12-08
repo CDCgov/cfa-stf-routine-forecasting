@@ -1,5 +1,4 @@
 import datetime as dt
-import json
 from collections.abc import Collection
 from pathlib import Path
 
@@ -171,7 +170,6 @@ def write_test_mech_state(
     start_date: dt.date = dt.date(2024, 5, 4),
     n_ahead: int = 42,
     report_date: dt.date | None = None,
-    pointer: bool = True,
     prefix: str = "mech-states",
 ) -> Path:
     """Lay out a saved mechanistic NSSP state as `publish_state` does.
@@ -212,18 +210,4 @@ start_date = {start_date.isoformat()}
 julia_version = "1.13.4"
 """
     )
-    if pointer:
-        pointer_path = state_dir.parents[2] / "latest" / f"{loc}.json"
-        pointer_path.parent.mkdir(exist_ok=True)
-        pointer_path.write_text(
-            json.dumps(
-                {
-                    "path": relative.as_posix(),
-                    "state_date": state_date.isoformat(),
-                    "location": loc,
-                    "files": [*tables, "manifest.toml"],
-                    "published_at": "2024-12-11T00:00:00+00:00",
-                }
-            )
-        )
     return state_dir

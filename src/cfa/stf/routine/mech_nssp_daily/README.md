@@ -120,6 +120,7 @@ The engine is a particle filter with split inference over the slow parameter, `[
 - Each grid value has its own particle filter (1,000 particles), which learns the other two static parameters with a Liu-West kernel.
 - The grid values are weighted by how well their forecasts scored (CRPS at horizons of 1 to 6 weeks) on days that have since been observed.
   The weights are shrunk towards a reference filter that learns all three parameters at once.
+  The scored forecasts are made at full reporting ($f = 1$), since they are compared with settled counts; reporting fractions apply only when the provisional days are assimilated for a forecast.
 - A forecast draws from the weighted mixture of the grid members, with weights $\pi_k$ on the grid values $R_0^{(k)}$:
 
 ```math
@@ -157,12 +158,13 @@ States are kept under a state root, which is the shared output directory (`outpu
 
 ```text
 <state_root>/mech-states/mech_nssp_daily/<disease>/<result_set>/
-    latest/<LOCATION>.json                 pointer to the newest state
     states/<state_date>/<LOCATION>/        manifest.toml and parquet tables
 ```
 
-A published state is never replaced, and a location's pointer only moves to a later state date.
-To refit days that already have a state, for example after changing `config.toml`, use a new `result_set`.
+A forecast resumes the location's newest state, the latest `state_date` whose directory holds a `manifest.toml`.
+The manifest is copied last, so a state that was only partly copied is not used, and fitting again completes it.
+A published state is never replaced: to withdraw one, delete its directory, and to refit days that already have a state, for example after changing `config.toml`, use a new `result_set`.
+Fit a location from one run at a time; two fits publishing the same location and state date at once are not guarded against.
 
 ### Fitting states
 
@@ -189,7 +191,7 @@ The population comes from the shared location table, and the seasonal curve from
 `MechNSSPDailyPipeline` in `forecast_mech_nssp_daily.py` extends the shared `ForecastPipeline`, with model name `mech_nssp_daily`.
 For one location and forecast date it:
 
-1. finds the location's newest saved state, by its pointer or, without one, the newest state directory holding a manifest;
+1. finds the location's newest saved state;
 2. builds the JSON vintage from the run's daily NSSP counts;
 3. runs `resume_forecast.jl` with four threads and a time limit; and
 4. leaves `samples.parquet` for the shared figures and Hubverse table.

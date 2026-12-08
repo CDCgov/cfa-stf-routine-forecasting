@@ -151,17 +151,15 @@ class MechNSSPDailyPipeline(ForecastPipeline):
     def prepare_model_artifacts(self, run: ForecastRun) -> None:
         state = self.resolve_state()
         self.logger.info(
-            "Resuming the saved state at %s (through %s, found by %s).",
+            "Resuming the saved state at %s (through %s).",
             state.state_dir,
             state.state_date,
-            state.source,
         )
         write_json(
             run.model_dir / "state.json",
             {
                 "state_dir": state.state_dir,
                 "state_date": state.state_date,
-                "source": state.source,
                 "provenance": state.provenance,
             },
         )

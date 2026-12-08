@@ -5,7 +5,6 @@ The happy path is covered by the integration test.
 """
 
 import datetime as dt
-import json
 import logging
 import shutil
 from unittest.mock import Mock
@@ -18,6 +17,7 @@ from cfa.stf.routine.data import data_access
 from cfa.stf.routine.mech_nssp_daily import fit_mech_nssp_daily_state as fit_module
 from cfa.stf.routine.mech_nssp_daily.state import (
     MissingStateError,
+    latest_fitted_report_date,
     publish_state,
     resolve_state,
 )
@@ -28,7 +28,7 @@ VERSION_DATE = dt.date(2024, 12, 18)
 
 def _fitted(tmp_path, name, **kwargs):
     """A state directory as `fit_state.jl` leaves it, outside the state root."""
-    return write_test_mech_state(tmp_path / name, pointer=False, **kwargs)
+    return write_test_mech_state(tmp_path / name, **kwargs)
 
 
 def test_published_state_is_never_replaced(tmp_path):
@@ -39,28 +39,35 @@ def test_published_state_is_never_replaced(tmp_path):
         publish_state(_fitted(tmp_path, "again"), root, **STORE)
 
 
-def test_pointer_only_moves_forward_in_state_date(tmp_path):
+def test_newest_state_date_is_resumed_whatever_the_publication_order(tmp_path):
     root = tmp_path / "root"
     newer = publish_state(
         _fitted(tmp_path, "newer", state_date=dt.date(2024, 12, 17)), root, **STORE
     )
 
+    # A slower fit of an older vintage finishes after a newer one.
     publish_state(
         _fitted(tmp_path, "older", state_date=dt.date(2024, 12, 10)), root, **STORE
     )
 
-    resolved = resolve_state(root, **STORE)
-    assert (resolved.source, resolved.state_dir) == ("pointer", newer.state_dir)
+    assert resolve_state(root, **STORE).state_dir == newer.state_dir
 
 
-@pytest.mark.parametrize("path", ["/etc", "mech-states/../../elsewhere"])
-def test_pointer_path_outside_the_state_root_is_rejected(tmp_path, path):
-    state_dir = write_test_mech_state(tmp_path)
-    pointer = state_dir.parents[2] / "latest" / "CA.json"
-    pointer.write_text(json.dumps({**json.loads(pointer.read_text()), "path": path}))
+def test_interrupted_publication_is_unseen_and_redone(tmp_path):
+    root = tmp_path / "root"
+    published = publish_state(_fitted(tmp_path, "first"), root, **STORE)
+    interrupted = _fitted(tmp_path, "next", state_date=dt.date(2024, 12, 17))
+    # The copy stopped before the manifest, the last file, was written.
+    partial = published.state_dir.parents[1] / "2024-12-17" / "CA"
+    partial.mkdir(parents=True)
+    (partial / "particles.parquet").touch()
 
-    with pytest.raises(ValueError, match="invalid state path"):
-        resolve_state(tmp_path, **STORE)
+    # The forecast and the "already fitted?" check agree that it is not there ...
+    assert resolve_state(root, **STORE).state_dir == published.state_dir
+    assert latest_fitted_report_date(root, **STORE) == published.report_date
+    # ... and the retry completes it.
+    assert publish_state(interrupted, root, **STORE).state_dir == partial
+    assert resolve_state(root, **STORE).state_dir == partial
 
 
 def test_unfitted_location_is_told_apart_from_an_empty_result_set(tmp_path):

@@ -116,7 +116,10 @@ function _hyper(table::AbstractDict)
 end
 
 # `inputs` is everything a model build needs, as the plain table the state's metadata carries.
-function build_engine(hooks, inputs::AbstractDict; reporting_fractions = nothing)
+# The engine is built at full reporting: it assimilates settled days only, and the forecasts it
+# scores for the mixture weights are compared with settled counts. `fork_forecast` alone applies
+# the reporting fractions.
+function build_engine(hooks, inputs::AbstractDict)
     epi = hooks.parse_epi_config(inputs["epi"])
     prior_specs = Dict{String, PriorSpec}(name => from_dict(PriorSpec, spec) for (name, spec) in inputs["priors"])
     history = inputs["history"]
@@ -127,7 +130,7 @@ function build_engine(hooks, inputs::AbstractDict; reporting_fractions = nothing
         priors = build_priors(prior_specs), prior_specs, learn_params = Symbol[Symbol(p) for p in inputs["learn_params"]],
         history = (times = collect(Float64, history["times"]), counts = collect(Float64, history["counts"])),
         day_of_week_effects = _weekday_effects(get(inputs, "day_of_week_effects", nothing)),
-        reporting_fractions, epi,
+        reporting_fractions = Float64[], epi,
         climatology = climatology === nothing ? nothing :
             Dict{String, Vector{Float64}}(k => collect(Float64, v) for (k, v) in climatology),
     )
@@ -145,9 +148,12 @@ end
 _count_samples(samples::AbstractMatrix) = samples
 _count_samples(samples::AbstractArray{<:Real, 3}) = samples[:, :, 1]
 
-# A reseeded copy assimilates the provisional tail and forecasts; the engine itself is untouched.
-function fork_forecast(engine, observations, n_main::Integer, seed::Integer)
-    fork = reseed_split_mixture!(deepcopy(engine), seed)
+# A reseeded copy, which alone sees the reporting fractions, assimilates the provisional tail and
+# forecasts; the engine itself is untouched.
+function fork_forecast(built, fractions, observations, n_main::Integer, seed::Integer)
+    set_reporting_fractions!(built.bundle.reporting, fractions)
+    fork = reseed_split_mixture!(deepcopy(built.engine), seed)
+    set_reporting_fractions!(built.bundle.reporting, Float64[])
     result = fit_forecast!(fork, observations, 1; update_range = (n_main + 1):length(observations), emit_forecast = true)
     return _count_samples(result.samples)
 end
@@ -199,8 +205,7 @@ function fit_state(
 
     asof = daily_grid(asof_series(triangle; r_k = report_date), report_date; start_date).asof
     T = nrow(asof)
-    built = build_engine(hooks, inputs; reporting_fractions = asof.reporting_fraction)
-    set_reporting_fractions!(built.bundle.reporting, asof.reporting_fraction)
+    built = build_engine(hooks, inputs)
     observations = asof.counts
     n_main = min(settled_prefix_length(asof.reporting_fraction), T - 1) - revision_margin_days
     n_main >= 1 || error("no settled observations to fit at $report_date")
@@ -218,7 +223,8 @@ function fit_state(
     )
     write_engine_state(state_dir, engine_state(built.engine); metadata)
     samples = diagnostic_forecast ?
-        fork_forecast(built.engine, observations, n_main, origin_seed(Int(config["seed"]), report_date)) : nothing
+        fork_forecast(built, asof.reporting_fraction, observations, n_main, origin_seed(Int(config["seed"]), report_date)) :
+        nothing
     target_dates = report_date .+ Day.(0:(Int(config["n_ahead"]) - 1))
     return (; state_dir, state_date = asof.date[n_main], samples, target_dates)
 end
@@ -259,9 +265,8 @@ function resume_forecast(
     end
     any(!ismissing, counts) || error("the data hold no observation after the state's last day $state_date")
 
-    built = build_engine(hooks, inputs; reporting_fractions = fractions)
+    built = build_engine(hooks, inputs)
     restore_engine_state!(built.engine, saved.state; seed = origin_seed(base_seed + 1, report_date))
-    set_reporting_fractions!(built.bundle.reporting, fractions)
     revised = compared = 0
     for row in eachrow(data)
         k = slot(Date(row.date))
@@ -275,7 +280,7 @@ function resume_forecast(
     n_main > n_state && fit_forecast!(
         built.engine, counts[1:n_main], 1; update_range = (n_state + 1):n_main, emit_forecast = false,
     )
-    samples = fork_forecast(built.engine, counts, n_main, origin_seed(base_seed, report_date))
+    samples = fork_forecast(built, fractions, counts, n_main, origin_seed(base_seed, report_date))
     target_dates = report_date .+ Day.(0:(size(samples, 1) - 1))
     if forecast_through !== nothing
         keep = Dates.value(forecast_through - report_date) + 1

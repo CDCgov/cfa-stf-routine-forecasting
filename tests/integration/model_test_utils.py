@@ -360,7 +360,7 @@ def build_mech_nssp_daily_filter_state(
     state = mech_filter_state_module.main(
         disease=disease,
         loc=location,
-        report_date=FORECAST_DATE,
+        version_date=FORECAST_DATE,
         filter_state_root=workspace,
         result_set=MECH_RESULT_SET,
         # Stop short of the settled days, so that the forecast has some to assimilate.

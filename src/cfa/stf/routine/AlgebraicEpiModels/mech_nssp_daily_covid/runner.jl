@@ -44,21 +44,21 @@ function prepare_triangle(rows::DataFrame, location::AbstractString)
     return triangle
 end
 
-# One vintage on the complete daily grid through `report_date - 1`, with the history and first
+# One vintage on the complete daily grid through `version_date - 1`, with the history and first
 # count the model's initial state is built from. The history keeps fully reported days only: a
 # provisional count is a share of the day's final one.
-function daily_grid(vintage::DataFrame, report_date::Date; start_date::Union{Nothing, Date} = nothing)
-    inside = (vintage.date .<= report_date - Day(1)) .&
+function daily_grid(vintage::DataFrame, version_date::Date; start_date::Union{Nothing, Date} = nothing)
+    inside = (vintage.date .<= version_date - Day(1)) .&
         (start_date === nothing ? trues(nrow(vintage)) : vintage.date .>= start_date)
     reported = sort(vintage[inside, :], :date)
-    isempty(reported) && error("no observations reported by $report_date")
-    allunique(reported.date) || error("vintage $report_date has duplicate observation dates")
+    isempty(reported) && error("no observations reported by $version_date")
+    allunique(reported.date) || error("vintage $version_date has duplicate observation dates")
     asof = reindex_to_grid(
-        reported, 1; start = something(start_date, first(reported.date)), stop = report_date - Day(1),
+        reported, 1; start = something(start_date, first(reported.date)), stop = version_date - Day(1),
         value_cols = GRID_COLUMNS,
     )
-    ismissing(first(asof.counts)) && error("vintage $report_date must start with an observed count")
-    prepared = prepare_day_of_week_history(asof.date, asof.counts, report_date)
+    ismissing(first(asof.counts)) && error("vintage $version_date must start with an observed count")
+    prepared = prepare_day_of_week_history(asof.date, asof.counts, version_date)
     settled = coalesce.(asof.reporting_fraction, 1.0) .>= 1.0 - SETTLED_TOLERANCE
     observed = [i for i in eachindex(prepared.counts) if !ismissing(prepared.counts[i]) && settled[i]]
     history = (
@@ -76,8 +76,8 @@ function settled_prefix_length(reporting_fraction)
     return something(findlast(!ismissing, view(reporting_fraction, 1:stop)), 0)
 end
 
-origin_seed(base_seed::Integer, report_date::Date) =
-    Int(mod(base_seed + Dates.value(report_date - Date(1970, 1, 1)), typemax(Int32) - 1) + 1)
+origin_seed(base_seed::Integer, date::Date) =
+    Int(mod(base_seed + Dates.value(date - Date(1970, 1, 1)), typemax(Int32) - 1) + 1)
 
 # --- model -------------------------------------------------------------------------------------
 
@@ -86,13 +86,13 @@ function _weekday_effects(epi, triangle::DataFrame)
     cfg isa NoDayOfWeekConfig && return nothing
     cfg isa PluginDayOfWeekConfig && cfg.fit_policy == "first_vintage" ||
         error("the production runner keeps one observation model: use a first-vintage plugin weekday effect, or none")
-    first_report = minimum(triangle.as_of)
-    first_vintage = daily_grid(asof_series(triangle; r_k = first_report), first_report).prepared
+    first_version = minimum(triangle.as_of)
+    first_vintage = daily_grid(asof_series(triangle; r_k = first_version), first_version).prepared
     effects = estimate_day_of_week_effects(
         first_vintage.dates, first_vintage.counts;
         phi = epi.fixed.phi, window_days = cfg.window_days, exclude_recent_days = cfg.exclude_recent_days,
     )
-    effects.fallback && error("first-vintage weekday estimation at $first_report fell back to no effect")
+    effects.fallback && error("first-vintage weekday estimation at $first_version fell back to no effect")
     return Dict{String, Any}(
         "weights" => collect(effects.weights), "extra_var" => collect(effects.extra_var),
         "fallback" => effects.fallback, "n_used" => effects.n_used,
@@ -163,19 +163,19 @@ end
 # --- fit and save ------------------------------------------------------------------------------
 
 """
-    fit_filter_state(hooks, triangle, config; location, population, report_date, filter_state_dir, ...)
+    fit_filter_state(hooks, triangle, config; location, population, version_date, filter_state_dir, ...)
         -> (; filter_state_dir, filter_state_date, samples, target_dates)
 
-Fit the model to the settled days of the `report_date` vintage of `triangle`
+Fit the model to the settled days of the `version_date` vintage of `triangle`
 ([`prepare_triangle`](@ref)) and write the filter state to `filter_state_dir`. `config` is the production
 configuration table. The initial state is built from the `initialisation_origin` vintage, and a
 plug-in weekday effect from the triangle's earliest one. `revision_margin_days` ends the filter state that
 many days before the settled boundary. With `diagnostic_forecast` a fork also assimilates the
-provisional tail and forecasts from `report_date`, as a backtest origin would.
+provisional tail and forecasts from `version_date`, as a backtest origin would.
 """
 function fit_filter_state(
         hooks, triangle::DataFrame, config::AbstractDict;
-        location::AbstractString, population::Real, report_date::Date = maximum(triangle.as_of),
+        location::AbstractString, population::Real, version_date::Date = maximum(triangle.as_of),
         filter_state_dir::AbstractString, climatology = nothing,
         initialisation_origin::Date = Date(config["initialisation_origin"]),
         revision_margin_days::Integer = 0, diagnostic_forecast::Bool = false,
@@ -205,16 +205,16 @@ function fit_filter_state(
     curves = _climatology(epi, location, climatology)
     curves === nothing || (inputs["climatology"] = curves)
 
-    asof = daily_grid(asof_series(triangle; r_k = report_date), report_date; start_date).asof
+    asof = daily_grid(asof_series(triangle; r_k = version_date), version_date; start_date).asof
     T = nrow(asof)
     built = build_engine(hooks, inputs)
     observations = asof.counts
     n_main = min(settled_prefix_length(asof.reporting_fraction), T - 1) - revision_margin_days
-    n_main >= 1 || error("no settled observations to fit at $report_date")
+    n_main >= 1 || error("no settled observations to fit at $version_date")
     fit_forecast!(built.engine, observations[1:n_main], 1; update_range = 1:n_main, emit_forecast = false)
 
     metadata = Dict{String, Any}(
-        "inputs" => inputs, "filter_state_date" => asof.date[n_main], "data_report_date" => report_date,
+        "inputs" => inputs, "filter_state_date" => asof.date[n_main], "version_date" => version_date,
         "provenance" => merge(
             Dict{String, Any}(
                 "julia_version" => string(VERSION), "package_version" => string(pkgversion(ConfigurableEpi)),
@@ -225,9 +225,9 @@ function fit_filter_state(
     )
     write_engine_state(filter_state_dir, engine_state(built.engine); metadata)
     samples = diagnostic_forecast ?
-        fork_forecast(built, asof.reporting_fraction, observations, n_main, origin_seed(Int(config["seed"]), report_date)) :
+        fork_forecast(built, asof.reporting_fraction, observations, n_main, origin_seed(Int(config["seed"]), version_date)) :
         nothing
-    target_dates = report_date .+ Day.(0:(Int(config["n_ahead"]) - 1))
+    target_dates = version_date .+ Day.(0:(Int(config["n_ahead"]) - 1))
     return (; filter_state_dir, filter_state_date = asof.date[n_main], samples, target_dates)
 end
 

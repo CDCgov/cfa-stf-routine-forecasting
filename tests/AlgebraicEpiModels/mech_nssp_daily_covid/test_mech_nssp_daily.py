@@ -18,7 +18,7 @@ from cfa.stf.routine.AlgebraicEpiModels.mech_nssp_daily_covid import (
 )
 from cfa.stf.routine.AlgebraicEpiModels.mech_nssp_daily_covid.filter_state import (
     MissingFilterStateError,
-    latest_fitted_report_date,
+    latest_fitted_version_date,
     publish_filter_state,
     resolve_filter_state,
 )
@@ -61,10 +61,10 @@ def test_newest_filter_state_date_is_resumed_whatever_the_publication_order(tmp_
     )
 
 
-def test_filter_state_fitted_to_a_later_release_is_passed_over(tmp_path):
+def test_filter_state_fitted_to_a_later_version_is_passed_over(tmp_path):
     root = tmp_path / "root"
     older = publish_filter_state(_fitted(tmp_path, "older"), root, **STORE)
-    # Fitted to the 19 December release.
+    # Fitted to the 19 December NSSP version.
     publish_filter_state(
         _fitted(tmp_path, "newer", filter_state_date=dt.date(2024, 12, 17)),
         root,
@@ -91,7 +91,7 @@ def test_interrupted_publication_is_unseen_and_redone(tmp_path):
         resolve_filter_state(root, **STORE).filter_state_dir
         == published.filter_state_dir
     )
-    assert latest_fitted_report_date(root, **STORE) == published.report_date
+    assert latest_fitted_version_date(root, **STORE) == published.version_date
     # ... and the retry completes it.
     assert publish_filter_state(interrupted, root, **STORE).filter_state_dir == partial
     assert resolve_filter_state(root, **STORE).filter_state_dir == partial
@@ -133,7 +133,7 @@ def julia_fit(monkeypatch, tmp_path):
 
     def fit(counts_path, filter_state_dir, **kwargs):
         shutil.copytree(
-            _fitted(tmp_path, "fit", report_date=kwargs["report_date"]),
+            _fitted(tmp_path, "fit", version_date=kwargs["version_date"]),
             filter_state_dir,
         )
 
@@ -154,7 +154,7 @@ def test_filter_state_is_fitted_to_the_version_found_when_the_feed_is_behind(
         return fit_module.main(
             disease="covid",
             loc="CA",
-            report_date=VERSION_DATE + dt.timedelta(days=1),
+            version_date=VERSION_DATE + dt.timedelta(days=1),
             filter_state_root=tmp_path / "root",
             result_set="test-set",
             fail_on_stale_data=fail_on_stale_data,
@@ -168,5 +168,5 @@ def test_filter_state_is_fitted_to_the_version_found_when_the_feed_is_behind(
     else:
         state = fit_for_the_next_day()
         # A day with no data must not be assimilated as if it were a settled gap.
-        assert julia_fit.call_args.kwargs["report_date"] == VERSION_DATE
-        assert state.report_date == VERSION_DATE
+        assert julia_fit.call_args.kwargs["version_date"] == VERSION_DATE
+        assert state.version_date == VERSION_DATE

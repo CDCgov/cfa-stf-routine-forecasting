@@ -21,7 +21,6 @@ from cfa.stf.data import get_nnh_right_truncation_pmf
 
 from cfa.stf.routine._paths import MECH_NSSP_DAILY_DIR
 from cfa.stf.routine.AlgebraicEpiModels.mech_nssp_daily_covid.filter_state import (
-    DEFAULT_FILTER_STATE_PREFIX,
     SavedFilterState,
     resolve_filter_state,
 )
@@ -82,7 +81,6 @@ class MechNSSPDailyPipeline(ForecastPipeline):
         *,
         filter_state_root: Path | str,
         result_set: str,
-        filter_state_prefix: str = DEFAULT_FILTER_STATE_PREFIX,
         n_threads: int | str = 4,
         seed: int | None = None,
         timeout_seconds: float | None = 3600,
@@ -92,7 +90,6 @@ class MechNSSPDailyPipeline(ForecastPipeline):
         super().__init__(**kwargs)
         self.filter_state_root = str(filter_state_root)
         self.result_set = result_set
-        self.filter_state_prefix = filter_state_prefix
         self.n_threads = n_threads
         self.seed = seed
         self.timeout_seconds = timeout_seconds
@@ -113,7 +110,6 @@ class MechNSSPDailyPipeline(ForecastPipeline):
             loc=self.loc,
             disease=self.disease,
             result_set=self.result_set,
-            prefix=self.filter_state_prefix,
             forecast_date=self.requested_window.forecast_date,
         )
 
@@ -168,13 +164,13 @@ class MechNSSPDailyPipeline(ForecastPipeline):
         if reporting_delay_pmf is None:
             if run.nssp is None:
                 raise ValueError("The forecast run does not contain NSSP data")
-            # The distribution describes the NSSP vintage, so look it up as of that date.
-            vintage_date = run.nssp.freshness.selected_version_date
+            # The distribution describes the NSSP version, so look it up as of its date.
+            version_date = run.nssp.freshness.selected_version_date
             reporting_delay_pmf = get_nnh_right_truncation_pmf(
                 state_abb=run.loc,
                 disease=run.disease,
-                as_of=vintage_date,
-                reference_date=vintage_date,
+                as_of=version_date,
+                reference_date=version_date,
             )
         convert_to_mech_nssp_daily_json(
             forecast_run=run,
@@ -226,7 +222,6 @@ def main(
     n_lookback_days: int | None,
     filter_state_root: Path | str,
     result_set: str,
-    filter_state_prefix: str = DEFAULT_FILTER_STATE_PREFIX,
     exclude_last_n_days: int = 0,
     n_threads: int | str = 4,
     seed: int | None = None,
@@ -248,7 +243,6 @@ def main(
         exclude_last_n_days=exclude_last_n_days,
         filter_state_root=filter_state_root,
         result_set=result_set,
-        filter_state_prefix=filter_state_prefix,
         logger=logger,
         forecast_date=forecast_date,
         fail_on_stale_data=fail_on_stale_data,

@@ -1,10 +1,10 @@
 """Saved filter states for the mechanistic daily NSSP model, as files on disk.
 
 A filter state is the directory `fit_filter_state.jl` writes: parquet tables plus a
-`manifest.toml`. Filter states live under a state root (the pipeline's output
-directory) as
+`manifest.toml`. Filter states live under a filter state root (a dedicated blob
+container) as
 
-    {prefix}/mech_nssp_daily/{disease}/{result_set}/{filter_state_date}/{LOCATION}/
+    mech_nssp_daily/{disease}/{result_set}/{filter_state_date}/{LOCATION}/
 
 and a location's newest one is the one forecasts resume. The manifest is copied
 last, so a filter state exists once its manifest does. A published filter state is never
@@ -18,7 +18,6 @@ from dataclasses import dataclass
 from pathlib import Path
 
 FILTER_STATE_MODEL = "mech_nssp_daily"
-DEFAULT_FILTER_STATE_PREFIX = "mech-states"
 MANIFEST = "manifest.toml"
 
 
@@ -32,7 +31,7 @@ class SavedFilterState:
 
     filter_state_dir: Path
     filter_state_date: dt.date
-    report_date: dt.date | None
+    version_date: dt.date | None
     start_date: dt.date
     n_ahead: int
     location: str
@@ -49,10 +48,9 @@ def filter_state_family_dir(
     *,
     disease: str,
     result_set: str,
-    prefix: str = DEFAULT_FILTER_STATE_PREFIX,
 ) -> Path:
     """Directory holding one result set's filter states."""
-    return Path(filter_state_root) / prefix / FILTER_STATE_MODEL / disease / result_set
+    return Path(filter_state_root) / FILTER_STATE_MODEL / disease / result_set
 
 
 def read_filter_state(
@@ -62,11 +60,11 @@ def read_filter_state(
     with (filter_state_dir / MANIFEST).open("rb") as file:
         metadata = tomllib.load(file)["metadata"]
     inputs = metadata["inputs"]
-    report_date = metadata.get("data_report_date")
+    version_date = metadata.get("version_date")
     state = SavedFilterState(
         filter_state_dir=filter_state_dir,
         filter_state_date=_as_date(metadata["filter_state_date"]),
-        report_date=None if report_date is None else _as_date(report_date),
+        version_date=None if version_date is None else _as_date(version_date),
         start_date=_as_date(inputs["start_date"]),
         n_ahead=int(inputs["n_ahead"]),
         location=inputs["location"],
@@ -87,15 +85,14 @@ def resolve_filter_state(
     loc: str,
     disease: str,
     result_set: str,
-    prefix: str = DEFAULT_FILTER_STATE_PREFIX,
     forecast_date: dt.date | None = None,
 ) -> SavedFilterState:
     """
-    Find the newest saved filter state for one location under a state root.
+    Find the newest saved filter state for one location under a filter state root.
 
     That is the latest state date whose directory holds a manifest: the manifest
     is published last, so a directory with one is complete. With `forecast_date`,
-    filter states fitted to data released after that date are passed over. A
+    filter states fitted to an NSSP version dated after that date are passed over. A
     location with no such filter state raises `MissingFilterStateError`; a result set with none at all raises
     a plain `FileNotFoundError`, since that is a configuration problem and not
     one location that was never fitted.
@@ -103,7 +100,7 @@ def resolve_filter_state(
     filter_state_root = Path(filter_state_root)
     loc = loc.upper()
     family = filter_state_family_dir(
-        filter_state_root, disease=disease, result_set=result_set, prefix=prefix
+        filter_state_root, disease=disease, result_set=result_set
     )
     if not family.is_dir():
         raise FileNotFoundError(
@@ -113,33 +110,36 @@ def resolve_filter_state(
 
     for manifest in sorted(family.glob(f"*/{loc}/{MANIFEST}"), reverse=True):
         state = read_filter_state(manifest.parent, loc=loc, disease=disease)
-        released = state.report_date
-        if forecast_date is None or released is None or released <= forecast_date:
+        version = state.version_date
+        if forecast_date is None or version is None or version <= forecast_date:
             return state
     raise MissingFilterStateError(
         f"No saved filter state for location {loc} under {family}"
-        + ("." if forecast_date is None else f" fitted to data out by {forecast_date}.")
+        + (
+            "."
+            if forecast_date is None
+            else f" fitted to an NSSP version dated on or before {forecast_date}."
+        )
     )
 
 
-def latest_fitted_report_date(
+def latest_fitted_version_date(
     filter_state_root: Path | str,
     *,
     loc: str,
     disease: str,
     result_set: str,
-    prefix: str = DEFAULT_FILTER_STATE_PREFIX,
 ) -> dt.date | None:
-    """Newest report vintage any published filter state for this location was fitted to."""
+    """Newest NSSP version any published filter state for this location was fitted to."""
     family = filter_state_family_dir(
-        filter_state_root, disease=disease, result_set=result_set, prefix=prefix
+        filter_state_root, disease=disease, result_set=result_set
     )
-    report_dates = []
+    version_dates = []
     for manifest in family.glob(f"*/{loc.upper()}/{MANIFEST}"):
         state = read_filter_state(manifest.parent, loc=loc, disease=disease)
-        if state.report_date is not None:
-            report_dates.append(state.report_date)
-    return max(report_dates, default=None)
+        if state.version_date is not None:
+            version_dates.append(state.version_date)
+    return max(version_dates, default=None)
 
 
 def publish_filter_state(
@@ -149,10 +149,9 @@ def publish_filter_state(
     loc: str,
     disease: str,
     result_set: str,
-    prefix: str = DEFAULT_FILTER_STATE_PREFIX,
 ) -> SavedFilterState:
     """
-    Copy a freshly fitted filter state into the state root.
+    Copy a freshly fitted filter state into the filter state root.
 
     The tables are copied first and the manifest last, so a directory with a
     manifest is always complete, and a copy that was interrupted is redone by
@@ -163,7 +162,7 @@ def publish_filter_state(
     fitted = read_filter_state(fitted_filter_state_dir, loc=loc, disease=disease)
     filter_state_dir = (
         filter_state_family_dir(
-            filter_state_root, disease=disease, result_set=result_set, prefix=prefix
+            filter_state_root, disease=disease, result_set=result_set
         )
         / fitted.filter_state_date.isoformat()
         / loc

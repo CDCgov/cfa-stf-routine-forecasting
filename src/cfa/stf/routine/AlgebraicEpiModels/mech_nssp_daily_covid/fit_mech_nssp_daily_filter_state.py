@@ -17,9 +17,8 @@ from cfa.stf.data import get_nnh_right_truncation_pmf
 
 from cfa.stf.routine._paths import MECH_NSSP_DAILY_DIR
 from cfa.stf.routine.AlgebraicEpiModels.mech_nssp_daily_covid.filter_state import (
-    DEFAULT_FILTER_STATE_PREFIX,
     SavedFilterState,
-    latest_fitted_report_date,
+    latest_fitted_version_date,
     publish_filter_state,
 )
 from cfa.stf.routine.data.data_access import load_surveillance_inputs
@@ -33,7 +32,7 @@ CLIMATOLOGY = MECH_NSSP_DAILY_DIR / "indoor_activity_climatology.csv"
 COUNT_TARGET = "ed_visit_count"
 
 # The model's weekday effect is estimated once, from the counts before the
-# earliest vintage it is given. This is the report date the model was developed on.
+# earliest vintage it is given. This is the first NSSP version the model was developed on.
 WEEKDAY_EFFECT_ORIGIN = dt.date(2024, 2, 21)
 
 
@@ -41,7 +40,7 @@ def build_vintaged_counts(
     counts: pl.DataFrame,
     *,
     loc: str,
-    vintage_date: dt.date,
+    version_date: dt.date,
     origins: list[dt.date],
     reporting_delay_pmf: list[float],
 ) -> pl.DataFrame:
@@ -50,7 +49,7 @@ def build_vintaged_counts(
 
     `counts` holds the latest NSSP version's ``date`` and ``value``. The result
     is those counts under several vintage dates, not a reporting triangle of what
-    was known when. The report vintage is the whole version, with each day's
+    was known when. The version's own vintage is the whole version, with each day's
     reporting fraction, and supplies the days the filter state assimilates. Each origin
     vintage is the same counts for the days before the origin, as fully reported,
     and is what the model initialises itself from: a fit made now should start
@@ -61,17 +60,17 @@ def build_vintaged_counts(
     vintages = [
         counts.select(
             "date",
-            as_of=pl.lit(vintage_date),
+            as_of=pl.lit(version_date),
             reporting_fraction=pl.Series(
-                reporting_fractions(dates, as_of=vintage_date, pmf=reporting_delay_pmf)
+                reporting_fractions(dates, as_of=version_date, pmf=reporting_delay_pmf)
             ),
         )
     ]
     for origin in sorted(set(origins)):
-        if origin >= vintage_date:
+        if origin >= version_date:
             raise ValueError(
                 f"The model is initialised from the days before {origin}, which is "
-                f"not before the report date {vintage_date}."
+                f"not before the NSSP version date {version_date}."
             )
         history = counts.filter(pl.col("date") < origin)
         if history.is_empty():
@@ -103,13 +102,13 @@ def run_mech_nssp_daily_filter_state_fit(
     *,
     loc: str,
     population: float,
-    report_date: dt.date,
+    version_date: dt.date,
     config_path: Path = FILTER_STATE_CONFIG,
     revision_margin_days: int = 0,
     n_threads: int | str = 4,
     timeout_seconds: float | None = 10800,
 ) -> None:
-    """Fit the model to the settled days of one vintage and write its filter state."""
+    """Fit the model to the settled days of one NSSP version and write its filter state."""
     run_julia_script(
         _FIT_SCRIPT,
         [
@@ -119,7 +118,7 @@ def run_mech_nssp_daily_filter_state_fit(
             f"--population={population}",
             f"--filter-state-dir={filter_state_dir}",
             f"--config={config_path}",
-            f"--report-date={report_date.isoformat()}",
+            f"--version-date={version_date.isoformat()}",
             f"--climatology={CLIMATOLOGY}",
             f"--revision-margin-days={revision_margin_days}",
         ],
@@ -136,10 +135,9 @@ def run_mech_nssp_daily_filter_state_fit(
 def main(
     disease: str,
     loc: str,
-    report_date: dt.date,
+    version_date: dt.date,
     filter_state_root: Path | str,
     result_set: str,
-    filter_state_prefix: str = DEFAULT_FILTER_STATE_PREFIX,
     revision_margin_days: int = 0,
     n_threads: int | str = 4,
     timeout_seconds: float | None = 10800,
@@ -151,8 +149,8 @@ def main(
     """
     Fit and publish one location's saved filter state from the latest NSSP version.
 
-    `report_date` is the date the fit is run for. A latest version dated any
-    other day is stale: the fit then uses the version's own date, or stops when
+    `version_date` is the NSSP version to fit to. If the latest version is older,
+    it is stale: the fit then uses the version's own date, or stops when
     `fail_on_stale_data` is set. Returns the published filter state, or None when a
     filter state fitted to this version or a later one is already published.
     """
@@ -176,30 +174,29 @@ def main(
     surveillance = load_surveillance_inputs(
         disease=disease,
         loc_abb=loc,
-        forecast_date=report_date,
+        forecast_date=version_date,
         min_allowed_training_date=EARLIEST_TRAINING_DATE,
-        max_allowed_training_date=report_date - dt.timedelta(days=1),
+        max_allowed_training_date=version_date - dt.timedelta(days=1),
         sources={"nssp"},
         fail_on_stale_data=fail_on_stale_data,
         logger=logger,
     )
     # The days the filter state assimilates end with the version that was loaded,
-    # whatever date the fit was asked for.
-    vintage_date = surveillance.nssp.freshness.selected_version_date
+    # whatever version the fit was asked for.
+    loaded_version = surveillance.nssp.freshness.selected_version_date
     store = {
         "loc": loc,
         "disease": disease,
         "result_set": result_set,
-        "prefix": filter_state_prefix,
     }
-    fitted_through = latest_fitted_report_date(filter_state_root, **store)
-    if fitted_through is not None and fitted_through >= vintage_date:
+    fitted_through = latest_fitted_version_date(filter_state_root, **store)
+    if fitted_through is not None and fitted_through >= loaded_version:
         logger.info(
-            "A filter state for %s fitted to the %s vintage is already published; nothing "
-            "to do for the %s vintage.",
+            "A filter state for %s fitted to the %s NSSP version is already published; "
+            "nothing to do for the %s version.",
             loc,
             fitted_through,
-            vintage_date,
+            loaded_version,
         )
         return None
 
@@ -209,17 +206,17 @@ def main(
     vintaged_counts = build_vintaged_counts(
         surveillance.nssp.data.filter(
             (pl.col(".variable") == "observed_ed_visits")
-            & (pl.col("date") < vintage_date)
+            & (pl.col("date") < loaded_version)
             & pl.col(".value").is_not_null()
         ).select("date", pl.col(".value").cast(pl.Float64).alias("value")),
         loc=loc,
-        vintage_date=vintage_date,
+        version_date=loaded_version,
         origins=origins,
         reporting_delay_pmf=get_nnh_right_truncation_pmf(
             state_abb=loc,
             disease=disease,
-            as_of=vintage_date,
-            reference_date=vintage_date,
+            as_of=loaded_version,
+            reference_date=loaded_version,
         ),
     )
     with tempfile.TemporaryDirectory(prefix=f"mech_filter_state_{loc}_") as work_dir:
@@ -231,10 +228,10 @@ def main(
             else f"a {timeout_seconds}-second time limit"
         )
         logger.info(
-            "Fitting the %s filter state for %s to the %s vintage with %s...",
+            "Fitting the %s filter state for %s to the %s NSSP version with %s...",
             disease,
             loc,
-            vintage_date,
+            loaded_version,
             time_limit,
         )
         run_mech_nssp_daily_filter_state_fit(
@@ -242,7 +239,7 @@ def main(
             Path(work_dir) / "state",
             loc=loc,
             population=surveillance.loc_pop,
-            report_date=vintage_date,
+            version_date=loaded_version,
             config_path=Path(config_path),
             revision_margin_days=revision_margin_days,
             n_threads=n_threads,

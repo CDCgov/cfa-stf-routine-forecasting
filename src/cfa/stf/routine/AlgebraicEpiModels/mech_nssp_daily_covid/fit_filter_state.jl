@@ -1,7 +1,7 @@
-# Fit the model to the settled days of one report vintage and save the filter state.
+# Fit the model to the settled days of one NSSP version and save the filter state.
 #
 #   julia --project=. --threads=4 fit_filter_state.jl --triangle=triangle.csv --location=ny \
-#       --population=19453561 --filter-state-dir=out/NY [--config=config.toml] [--report-date=YYYY-MM-DD] \
+#       --population=19453561 --filter-state-dir=out/NY [--config=config.toml] [--version-date=YYYY-MM-DD] \
 #       [--climatology=indoor_activity_climatology.csv] [--revision-margin-days=0] \
 #       [--diagnostic-samples=samples.parquet]
 
@@ -22,14 +22,14 @@ function main(args)
     )
     config = TOML.parsefile(cli["config"])
     triangle = prepare_triangle(DataFrame(CSV.File(cli["triangle"])), cli["location"])
-    report_date = haskey(cli, "report-date") ? Date(cli["report-date"]) : maximum(triangle.as_of)
+    version_date = haskey(cli, "version-date") ? Date(cli["version-date"]) : maximum(triangle.as_of)
     hooks = (;
         MechNSSPDailyModel.parse_epi_config, MechNSSPDailyModel.default_priors,
         MechNSSPDailyModel.default_learned, MechNSSPDailyModel.build_model,
     )
     fit = fit_filter_state(
         hooks, triangle, config;
-        location = cli["location"], population = parse(Float64, cli["population"]), report_date,
+        location = cli["location"], population = parse(Float64, cli["population"]), version_date,
         filter_state_dir = cli["filter-state-dir"],
         climatology = haskey(cli, "climatology") ? load_indoor_activity_climatology(cli["climatology"]) : nothing,
         revision_margin_days = parse(Int, cli["revision-margin-days"]),
@@ -46,7 +46,7 @@ function main(args)
             ),
         )
     end
-    @info "saved filter state" filter_state_dir = fit.filter_state_dir filter_state_date = fit.filter_state_date report_date
+    @info "saved filter state" filter_state_dir = fit.filter_state_dir filter_state_date = fit.filter_state_date version_date
     return fit
 end
 

@@ -8,7 +8,7 @@ This directory holds the Julia model, its two entry points and the Python code t
 Fitting this model from the start of its history is expensive, and advancing a fitted model by a week is cheap.
 So the work is split in two:
 
-1. **Fit occasionally ("pre-baking").** `fit_filter_state.jl` fits the model to the fully reported ("settled") days of one report vintage and saves the filter state as a directory of parquet tables plus a `manifest.toml`, one per location.
+1. **Fit occasionally ("pre-baking").** `fit_filter_state.jl` fits the model to the fully reported ("settled") days of one NSSP version and saves the filter state as a directory of parquet tables plus a `manifest.toml`, one per location.
    The critical part of getting this correct is not pre-baking on data that then gets heavily revised in future data issues.
 2. **Resume every week.** `resume_forecast.jl` loads a saved filter state, takes the latest data vintage, advances the filter with its expected counts scaled to the latest nowcast backfill estimates, and forecasts.
    It writes nothing back to the stored filter state because we expect the most recent data to be revised.
@@ -62,7 +62,7 @@ The expected count on day $t$ is the day's outflow from $O$, scaled by an ascert
 ```
 
 $f_t$ is the share of the day's final count expected to have been reported so far.
-It is below 1 only on the provisional days before a report date; on settled days and forecast days it is 1.
+It is below 1 only on the provisional days before the NSSP version date; on settled days and forecast days it is 1.
 
 Ascertainment is a latent state.
 Its logarithm falls at a rate $r$ per year, and $r$ is itself a random walk:
@@ -154,14 +154,16 @@ Both read NSSP counts from the comprehensive NSSP gold dataset, so a filter stat
 
 ### Saved filter states
 
-Filter states are kept under a state root, which is the shared output directory (`output` in production, `test-output` otherwise) unless `filter_state_root` says otherwise:
+Filter states persist from week to week, so they are kept apart from the forecast outputs, in their own blob containers.
+On Azure Batch, `stf-routine-forecasting-prod-filter-states` is mounted at `filter-states` and `stf-routine-forecasting-test-filter-states` at `test-filter-states`.
+`filter_state_root` defaults to `filter-states` in production and `test-filter-states` otherwise; the Docker executor binds the repository's local `test-filter-states/`.
 
 ```text
-<filter_state_root>/mech-states/mech_nssp_daily/<disease>/<result_set>/
+<filter_state_root>/mech_nssp_daily/<disease>/<result_set>/
     <filter_state_date>/<LOCATION>/        manifest.toml and parquet tables
 ```
 
-A forecast resumes the location's newest filter state: the latest `filter_state_date` whose directory holds a `manifest.toml` and whose data were released on or before the forecast date.
+A forecast resumes the location's newest filter state: the latest `filter_state_date` whose directory holds a `manifest.toml` and whose `version_date` (the NSSP version it was fitted to) is on or before the forecast date.
 The manifest is copied last, so a filter state that was only partly copied is not used, and fitting again completes it.
 A published filter state is never replaced: to withdraw one, delete its directory, and to refit days that already have a filter state, for example after changing `config.toml`, use a new `result_set`.
 Fit a location from one run at a time; two fits publishing the same location and state date at once are not guarded against.
@@ -175,12 +177,12 @@ That one version's counts are used for three things:
 - **The days the filter assimilates.** These are the fully reported days, so the filter state ends on the last of them, a few days before the version's date.
   Each day's reporting fraction is found as described under [The JSON vintage](#the-json-vintage).
 - **The initial condition.** It is built from the days before `initialisation_origin` (`config.toml`, 2 October 2024).
-- **The weekday effect.** It is estimated from the days before 21 February 2024, the first report date the model was developed on.
+- **The weekday effect.** It is estimated from the days before 21 February 2024, the first NSSP version the model was developed on.
 
 The initial condition and the weekday effect use the latest counts for their days, not the counts known on those two dates.
 
-The fit is run for a date, which in Dagster is the partition.
-If the latest NSSP version is older than that date, the filter state is fitted to the version's own date, since the days after it have no data yet.
+The fit is asked for an NSSP version date, which in Dagster is the partition.
+If the latest NSSP version is older than that, the filter state is fitted to the latest version instead, since the days after it have no data yet.
 With `fail_on_stale_data` the fit stops instead.
 If a filter state fitted to that version or a later one is already published, the fit does nothing.
 
@@ -191,7 +193,7 @@ The population comes from the shared location table, and the seasonal curve from
 `MechNSSPDailyPipeline` in `forecast_mech_nssp_daily.py` extends the shared `ForecastPipeline`, with model name `mech_nssp_daily`.
 For one location and forecast date it:
 
-1. finds the location's newest saved filter state fitted to data released on or before the forecast date;
+1. finds the location's newest saved filter state fitted to an NSSP version dated on or before the forecast date;
 2. builds the JSON vintage from the run's daily NSSP counts;
 3. runs `resume_forecast.jl` with four threads and a time limit; and
 4. leaves `samples.parquet` for the shared figures and Hubverse table.
@@ -206,7 +208,7 @@ Leave `n_lookback_days` unset, so that the data loaded reach back to the filter 
 ### The JSON vintage
 
 Each reported day carries its count as reported and its reporting fraction $f$.
-The fraction comes from the NNH right-truncation distribution for the location, looked up at the NSSP vintage date: it is the cumulative distribution at the day's age in days before that vintage, and 1 once the distribution is complete.
+The fraction comes from the NNH right-truncation distribution for the location, looked up at the NSSP version date: it is the cumulative distribution at the day's age in days before that date, and 1 once the distribution is complete.
 The filter state fit finds its reporting fractions the same way.
 
 Nothing is held back from the model: `exclude_last_n_days` defaults to 0 for this model, because it weights the provisional tail by its reporting fractions.
@@ -215,17 +217,17 @@ Nothing is held back from the model: `exclude_last_n_days` defaults to 0 for thi
 
 Both assets run for COVID-19 only and share the `mech_nssp_daily_config` resource, so they agree on `result_set` and `filter_state_root`.
 
-  | Asset                          | Group                      | Runs                                                     |
-  | ------------------------------ | -------------------------- | -------------------------------------------------------- |
-  | `mech_nssp_daily_filter_state` | `MechNSSPDailyFilterState` | When launched by hand; the partition is the report date. |
-  | `mech_nssp_daily`              | `MechNSSPDaily`            | With the other E-only models on Wednesdays.              |
+  | Asset                          | Group                      | Runs                                                                |
+  | ------------------------------ | -------------------------- | ------------------------------------------------------------------- |
+  | `mech_nssp_daily_filter_state` | `MechNSSPDailyFilterState` | When launched by hand; the partition is the NSSP version to fit to. |
+  | `mech_nssp_daily`              | `MechNSSPDaily`            | With the other E-only models on Wednesdays.                         |
 
 The filter state asset has no automation condition and no sensor, and the forecast asset does not depend on it.
 A forecast resumes whichever filter state is newest, so a week without a refit still runs.
 
 - **Filter state fit settings:** `revision_margin_days` and `filter_state_fit_timeout_seconds`.
 - **Forecast settings:** `seed`, `timeout_seconds`, `n_lookback_days` and `exclude_last_n_days`.
-- **Shared:** `result_set`, `filter_state_root`, `filter_state_prefix` and `n_threads`.
+- **Shared:** `result_set`, `filter_state_root` and `n_threads`.
 
 When forecasting, a location with no published filter state is skipped with a warning.
 A result set with no filter states at all is an error: fit the filter states first.

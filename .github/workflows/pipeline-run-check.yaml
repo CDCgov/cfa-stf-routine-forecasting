@@ -67,26 +67,6 @@ jobs:
           --model-test-location CA
           --model-test-disease covid
 
-  pyrenew:
-    name: PyRenew H/E/HE model test
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-
-      - name: Set up routine forecasting Python
-        uses: ./.github/actions/setup-routine-forecasting-python
-
-      - name: Set up routine forecasting R
-        uses: ./.github/actions/setup-routine-forecasting-r
-
-      - name: Run PyRenew model test
-        run: >-
-          uv run pytest -s
-          tests/integration/test_pyrenew_forecast.py
-          --e2e-data-mode mock
-          --model-test-location CA
-          --model-test-disease covid
-
   nowcastautogp:
     name: NowcastAutoGP model test
     runs-on: ubuntu-latest

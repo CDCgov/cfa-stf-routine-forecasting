@@ -6,7 +6,6 @@ import pytest
 
 from cfa.stf.routine.fable import forecast_fable
 from cfa.stf.routine.nowcastautogp import forecast_nowcastautogp
-from cfa.stf.routine.pyrenew_hew import forecast_pyrenew
 
 
 @pytest.mark.parametrize(
@@ -83,49 +82,6 @@ from cfa.stf.routine.pyrenew_hew import forecast_pyrenew
             },
             id="fable",
         ),
-        pytest.param(
-            forecast_pyrenew,
-            "PyRenewPipeline",
-            {
-                "disease": "covid",
-                "loc": "CA",
-                "priors_path": Path("priors.py"),
-                "output_dir": Path("pyrenew-output"),
-                "n_lookback_days": 93,
-                "n_chains": 2,
-                "n_warmup": 3,
-                "n_samples": 4,
-                "forecast_date": dt.date(2026, 1, 7),
-                "fit_ed_visits": True,
-                "fit_hospital_admissions": True,
-                "fit_wastewater": True,
-                "forecast_ed_visits": True,
-                "forecast_hospital_admissions": True,
-                "forecast_wastewater": True,
-                "rng_key": 123,
-                "fail_on_stale_data": True,
-            },
-            {
-                "disease": "covid",
-                "loc": "CA",
-                "priors_path": Path("priors.py"),
-                "output_dir": Path("pyrenew-output"),
-                "n_lookback_days": 93,
-                "n_chains": 2,
-                "n_warmup": 3,
-                "n_samples": 4,
-                "forecast_date": dt.date(2026, 1, 7),
-                "fit_ed_visits": True,
-                "fit_hospital_admissions": True,
-                "fit_wastewater": True,
-                "forecast_ed_visits": True,
-                "forecast_hospital_admissions": True,
-                "forecast_wastewater": True,
-                "rng_key": 123,
-                "fail_on_stale_data": True,
-            },
-            id="pyrenew",
-        ),
     ],
 )
 def test_entrypoint_forwards_all_pipeline_options(
@@ -158,35 +114,3 @@ def test_entrypoint_forwards_all_pipeline_options(
         "logger": logger,
     }
     assert captured["executed"] is True
-
-
-@pytest.mark.parametrize(
-    ("fit_ed_visits", "fit_hospital_admissions", "expected_sources"),
-    [
-        pytest.param(True, False, {"nssp"}, id="pyrenew-e"),
-        pytest.param(False, True, {"nhsn"}, id="pyrenew-h"),
-        pytest.param(True, True, {"nssp", "nhsn"}, id="pyrenew-he"),
-    ],
-)
-def test_pyrenew_pipeline_requests_sources_for_fitted_signals(
-    fit_ed_visits,
-    fit_hospital_admissions,
-    expected_sources,
-):
-    pipeline = forecast_pyrenew.PyRenewPipeline(
-        disease="covid",
-        loc="CA",
-        priors_path=Path("unused"),
-        output_dir=Path("unused"),
-        n_lookback_days=90,
-        n_chains=1,
-        n_warmup=1,
-        n_samples=1,
-        forecast_date=dt.date(2026, 1, 7),
-        fit_ed_visits=fit_ed_visits,
-        fit_hospital_admissions=fit_hospital_admissions,
-        forecast_ed_visits=fit_ed_visits,
-        forecast_hospital_admissions=fit_hospital_admissions,
-    )
-
-    assert pipeline.sources == expected_sources

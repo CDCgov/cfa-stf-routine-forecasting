@@ -11,25 +11,16 @@ from cfa.stf.routine.dagster.defs.asset_config import (
     ModelBaseConfig,
     NowcastAutoGPEPctEpiweeklyConfig,
     OutputConfig,
-    PyrenewConfig,
     daily_partitions_def,
 )
 from cfa.stf.routine.dagster.defs.asset_helpers import (
     _run_fable_e_other,
-    _run_fusion_model,
     _run_nowcastautogp_e_pct_epiweekly,
-    _run_pyrenew_model,
     _throw_if_backfill,
 )
 from cfa.stf.routine.dagster.defs.automation import (
     eager_on_wednesday,
     eager_with_any_input,
-)
-from cfa.stf.routine.fusion import (
-    PYRENEW_E_FABLE,
-    PYRENEW_E_FABLE_EPIWEEKLY,
-    PYRENEW_HE_FABLE,
-    PYRENEW_HE_FABLE_EPIWEEKLY,
 )
 from cfa.stf.routine.run_storage import dagster_execution_directory
 from cfa.stf.routine.utils.postprocess_forecast_batches import main as postprocess
@@ -45,16 +36,11 @@ common_asset_args = {
 }
 
 # Selection tags attached to each model type. E-only models participate in E-only
-# runs and H runs without a previous E run; HE models participate in both H runs.
+# runs and H runs without a previous E run.
 E_ONLY_MODEL_SELECTION_TAGS = {
     "stf-routine-e-only": "",
     "stf-routine-h-without-prev-e-run": "",
 }
-HE_MODEL_SELECTION_TAGS = {
-    "stf-routine-h-after-e-run": "",
-    "stf-routine-h-without-prev-e-run": "",
-}
-
 # ============================================================================
 # ASSET DEFINITIONS
 # i.e. "What are our data and their relationships?"
@@ -72,11 +58,6 @@ comprehensive_nssp_gold = dg.AssetSpec(
     partitions_def=daily_partitions_def,
     group_name="Upstream",
 )
-
-nhsn_hrd_prelim = dg.AssetSpec(
-    "nhsn_hrd_prelim", partitions_def=daily_partitions_def, group_name="Upstream"
-)
-
 
 # Forecast Assets
 
@@ -127,63 +108,6 @@ def epiweekly_fable_e_other(
     )
 
 
-# Pyrenew E
-@dynamic_graph_asset(
-    **common_asset_args,
-    automation_condition=eager_on_wednesday,
-    group_name="Pyrenew",
-    ins={
-        "comprehensive_nssp_gold": dg.In(dg.Nothing),
-    },
-    tags=E_ONLY_MODEL_SELECTION_TAGS,
-)
-def pyrenew_e(
-    context: dg.OpExecutionContext,
-    pyrenew_config: PyrenewConfig,
-    model_base_config: ModelBaseConfig,
-    output_config: OutputConfig,
-):
-    _run_pyrenew_model(context, pyrenew_config, model_base_config, output_config, "e")
-
-
-# Pyrenew H
-@dynamic_graph_asset(
-    **common_asset_args,
-    automation_condition=eager_on_wednesday,
-    group_name="Pyrenew",
-    ins={
-        "nhsn_hrd_prelim": dg.In(dg.Nothing),
-    },
-)
-def pyrenew_h(
-    context: dg.OpExecutionContext,
-    pyrenew_config: PyrenewConfig,
-    model_base_config: ModelBaseConfig,
-    output_config: OutputConfig,
-):
-    _run_pyrenew_model(context, pyrenew_config, model_base_config, output_config, "h")
-
-
-# Pyrenew HE
-@dynamic_graph_asset(
-    **common_asset_args,
-    automation_condition=eager_on_wednesday,
-    group_name="Pyrenew",
-    ins={
-        "comprehensive_nssp_gold": dg.In(dg.Nothing),
-        "nhsn_hrd_prelim": dg.In(dg.Nothing),
-    },
-    tags=HE_MODEL_SELECTION_TAGS,
-)
-def pyrenew_he(
-    context: dg.OpExecutionContext,
-    pyrenew_config: PyrenewConfig,
-    model_base_config: ModelBaseConfig,
-    output_config: OutputConfig,
-):
-    _run_pyrenew_model(context, pyrenew_config, model_base_config, output_config, "he")
-
-
 # NowcastAutoGP E-pct (epiweekly)
 @dynamic_graph_asset(
     **common_asset_args,
@@ -206,89 +130,11 @@ def nowcastautogp_e_pct_epiweekly(
     )
 
 
-# Fusion Assets
-
-
-@dg.asset(
-    **common_asset_args,
-    automation_condition=eager_with_any_input,
-    group_name="Fusion",
-    deps=["pyrenew_e", "fable_e_other"],
-)
-def fuse_pyrenew_e_fable(
-    context: dg.AssetExecutionContext,
-    output_config: OutputConfig,
-):
-    _run_fusion_model(
-        context,
-        output_config,
-        spec=PYRENEW_E_FABLE,
-    )
-
-
-@dg.asset(
-    **common_asset_args,
-    automation_condition=eager_with_any_input,
-    group_name="Fusion",
-    deps=["pyrenew_e", "epiweekly_fable_e_other"],
-)
-def fuse_pyrenew_e_fable_epiweekly(
-    context: dg.AssetExecutionContext,
-    output_config: OutputConfig,
-):
-    _run_fusion_model(
-        context,
-        output_config,
-        spec=PYRENEW_E_FABLE_EPIWEEKLY,
-    )
-
-
-@dg.asset(
-    **common_asset_args,
-    automation_condition=eager_with_any_input,
-    group_name="Fusion",
-    deps=["pyrenew_he", "fable_e_other"],
-)
-def fuse_pyrenew_he_fable(
-    context: dg.AssetExecutionContext,
-    output_config: OutputConfig,
-):
-    _run_fusion_model(
-        context,
-        output_config,
-        spec=PYRENEW_HE_FABLE,
-    )
-
-
-@dg.asset(
-    **common_asset_args,
-    automation_condition=eager_with_any_input,
-    group_name="Fusion",
-    deps=["pyrenew_he", "epiweekly_fable_e_other"],
-)
-def fuse_pyrenew_he_fable_epiweekly(
-    context: dg.AssetExecutionContext,
-    output_config: OutputConfig,
-):
-    _run_fusion_model(
-        context,
-        output_config,
-        spec=PYRENEW_HE_FABLE_EPIWEEKLY,
-    )
-
-
 # Postprocessing Asset
 
 
 @dg.asset(
     deps=[
-        "fuse_pyrenew_e_fable",
-        "fuse_pyrenew_e_fable_epiweekly",
-        "fuse_pyrenew_he_fable",
-        "fuse_pyrenew_he_fable_epiweekly",
-        "pyrenew_e",
-        "pyrenew_he",
-        "pyrenew_h",
         "fable_e_other",
         "epiweekly_fable_e_other",
         "nowcastautogp_e_pct_epiweekly",

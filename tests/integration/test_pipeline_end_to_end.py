@@ -14,7 +14,6 @@ from tests.integration.model_test_utils import (
     configure_data_mode,
     run_fable,
     run_nowcastautogp,
-    run_pyrenew,
 )
 
 from cfa.stf.routine.utils.postprocess_forecast_batches import (
@@ -24,10 +23,7 @@ from cfa.stf.routine.utils.postprocess_forecast_batches import (
 EXPECTED_MODELS = [
     "daily_fable_e_other",
     "epiweekly_fable_e_other",
-    "pyrenew_e",
     "nowcastautogp_nssp_daily_other",
-    "prop_pyrenew_e_daily_fable_e_other",
-    "prop_epiweekly_aggregated_pyrenew_e_epiweekly_fable_e_other",
 ]
 
 
@@ -64,25 +60,8 @@ def test_reduced_pipeline_end_to_end(pipeline_workspace, monkeypatch, request):
                     ed_visit_input_resolution="epiweekly",
                 )
 
-            with _status_step(f"Running PyRenew for {disease}, {location}"):
-                run_pyrenew(workspace, disease, location)
-
             with _status_step(f"Running NowcastAutoGP for {disease}, {location}"):
                 run_nowcastautogp(workspace, disease, location)
-
-    from cfa.stf.routine.fusion import FUSION_SPECS, materialize_fusion
-    from cfa.stf.routine.run_storage import find_fits, standalone_directory
-
-    base = workspace / FORECAST_DIR_NAME
-    fusion_execution = standalone_directory(base, {"operation": "fusion"})
-    inputs = find_fits(base)
-    for disease in DEFAULT_DISEASES:
-        for location in DEFAULT_LOCATIONS:
-            for spec in FUSION_SPECS:
-                if spec.numerator == "pyrenew_e":
-                    materialize_fusion(
-                        spec, inputs, fusion_execution, location, disease
-                    )
 
     with _status_step("Postprocessing forecast batches"):
         postprocess_batches(
@@ -107,6 +86,9 @@ def test_reduced_pipeline_end_to_end(pipeline_workspace, monkeypatch, request):
             )
             postprocessed = pl.read_parquet(postprocessed_path)
             assert postprocessed.height > 0
+            assert set(postprocessed["model_id"].unique().to_list()) == set(
+                EXPECTED_MODELS
+            )
             assert set(postprocessed["location"].unique().to_list()) == set(
                 DEFAULT_LOCATIONS
             )

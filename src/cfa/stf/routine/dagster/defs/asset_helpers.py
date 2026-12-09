@@ -4,25 +4,20 @@ import datetime as dt
 from pathlib import Path
 
 import dagster as dg
-from pyrenew_multisignal.hew.utils import flags_from_hew_letters
 
-from cfa.stf.routine._paths import PRODUCTION_PRIORS
 from cfa.stf.routine.dagster.defs.asset_config import (
     FableEOtherConfig,
     ModelBaseConfig,
     NowcastAutoGPEPctEpiweeklyConfig,
     OutputConfig,
-    PyrenewConfig,
     daily_partitions_def,
 )
 from cfa.stf.routine.data.data_access import DataResolution
 from cfa.stf.routine.fable.forecast_fable import main as forecast_fable
-from cfa.stf.routine.fusion import FusionSpec, materialize_fusion
 from cfa.stf.routine.nowcastautogp.forecast_nowcastautogp import (
     main as forecast_nowcastautogp,
 )
-from cfa.stf.routine.pyrenew_hew.forecast_pyrenew import main as forecast_pyrenew
-from cfa.stf.routine.run_storage import dagster_execution_directory, find_fits
+from cfa.stf.routine.run_storage import dagster_execution_directory
 
 # Utility Functions
 
@@ -82,59 +77,6 @@ def _run_fable_e_other(
     )
 
 
-def _run_pyrenew_model(
-    context: dg.OpExecutionContext,
-    pyrenew_config: PyrenewConfig,
-    model_base_config: ModelBaseConfig,
-    output_config: OutputConfig,
-    model_letters: str,
-) -> str | None:
-    """
-    Helper to run Pyrenew models with common arguments.
-    """
-    _throw_if_backfill(context, daily_partitions_def)
-
-    disease = model_base_config.diseases.current_value
-    location = model_base_config.locations.current_value
-    forecast_date = dt.datetime.strptime(context.partition_key, "%Y-%m-%d").date()
-
-    pyrenew_config = model_base_config.apply_location_overrides(
-        location, pyrenew_config
-    )
-
-    # We let the user potentially override the basedir, but the subdirectory is
-    # locked to the partition date.
-    daily_forecast_output_dir: Path = Path(
-        output_config.output_basedir, f"{context.partition_key}_forecasts"
-    )
-
-    fit_flags = flags_from_hew_letters(model_letters)
-    forecast_flags = flags_from_hew_letters(
-        f"{model_letters}{pyrenew_config.additional_forecast_letters}",
-        flag_prefix="forecast",
-    )
-    context.log.info(f"config: '{pyrenew_config}'")
-    daily_forecast_output_dir = dagster_execution_directory(
-        context, daily_forecast_output_dir
-    )
-    context.log.info(f"Will write to: {daily_forecast_output_dir}")
-    forecast_pyrenew(
-        disease=disease,
-        loc=location,
-        priors_path=PRODUCTION_PRIORS,
-        output_dir=daily_forecast_output_dir,
-        n_lookback_days=pyrenew_config.n_lookback_days,
-        n_chains=pyrenew_config.n_chains,
-        n_warmup=pyrenew_config.n_warmup,
-        n_samples=pyrenew_config.n_samples,
-        rng_key=pyrenew_config.rng_key,
-        forecast_date=forecast_date,
-        fail_on_stale_data=model_base_config.fail_on_stale_data,
-        **fit_flags,
-        **forecast_flags,
-    )
-
-
 def _run_nowcastautogp_e_pct_epiweekly(
     context: dg.OpExecutionContext,
     nowcastautogp_e_pct_epiweekly_config: NowcastAutoGPEPctEpiweeklyConfig,
@@ -182,31 +124,3 @@ def _run_nowcastautogp_e_pct_epiweekly(
         fail_on_stale_data=model_base_config.fail_on_stale_data,
         logger=context.log,
     )
-
-
-def _run_fusion_model(
-    context: dg.AssetExecutionContext,
-    output_config: OutputConfig,
-    spec: FusionSpec,
-) -> list[Path]:
-    """Run a fusion recipe for every location/disease pair with completed inputs."""
-    _throw_if_backfill(context, daily_partitions_def)
-    base = Path(output_config.output_basedir, f"{context.partition_key}_forecasts")
-    execution = dagster_execution_directory(context, base)
-    inputs = find_fits(base)
-
-    def pairs_for(model: str) -> set[tuple[str, str]]:
-        return {(key.location, key.disease) for key in inputs if key.model == model}
-
-    pairs = sorted(pairs_for(spec.numerator) & pairs_for(spec.other))
-    context.log.info(
-        "Fusing %d completed input pairs for %s", len(pairs), spec.model_name
-    )
-    completed = []
-    for location, disease in pairs:
-        destination = materialize_fusion(
-            spec, inputs, execution, location, disease, logger=context.log
-        )
-        if destination is not None:
-            completed.append(destination)
-    return completed

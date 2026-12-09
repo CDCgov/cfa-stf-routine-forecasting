@@ -52,8 +52,8 @@ eager_on_wednesday = (
     dg.AutomationCondition.eager() & IsWeekday(Day.WEDNESDAY)
 ).with_label("eager_on_wednesday")
 
-# Fusion and postprocessing discover completed fits from storage, so they can
-# run even when some upstream assets have no Dagster materialization. Require
+# Postprocessing discovers completed fits from storage, so it can run
+# even when some upstream assets have no Dagster materialization. Require
 # at least one input to avoid launching empty runs before any model completes.
 eager_with_any_input = (
     dg.AutomationCondition.eager()
@@ -71,21 +71,6 @@ eager_with_any_input = (
 fable_sensor = dg.AutomationConditionSensorDefinition(
     name="Fable",
     target=dg.AssetSelection.groups("Fable"),
-    run_tags=azure_batch_2cpu_execution_config.to_run_tags(),
-    use_user_code_server=True,  # allows for custom automation conditions
-)
-
-pyrenew_sensor = dg.AutomationConditionSensorDefinition(
-    name="Pyrenew",
-    target=dg.AssetSelection.groups("Pyrenew"),
-    run_tags=azure_batch_4cpu_execution_config.to_run_tags(),
-    use_user_code_server=True,  # allows for custom automation conditions
-)
-
-fusion_sensor = dg.AutomationConditionSensorDefinition(
-    name="Fusion",
-    default_status=dg.DefaultSensorStatus.RUNNING,
-    target=dg.AssetSelection.groups("Fusion"),
     run_tags=azure_batch_2cpu_execution_config.to_run_tags(),
     use_user_code_server=True,  # allows for custom automation conditions
 )

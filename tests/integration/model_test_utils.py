@@ -6,7 +6,6 @@ from pathlib import Path
 
 import polars as pl
 from cfa.stf.forecasttools import ceiling_mmwr_epiweek
-from pyrenew_multisignal.hew.utils import flags_from_hew_letters
 from tests.integration.generate_test_data import (
     FORECAST_DATE,
     REPORTING_DELAY_PMF,
@@ -14,13 +13,10 @@ from tests.integration.generate_test_data import (
 )
 
 from cfa.stf.routine import forecast_pipeline as forecast_pipeline_module
-from cfa.stf.routine._paths import PRODUCTION_PRIORS
 from cfa.stf.routine.data.data_access import DataResolution
 from cfa.stf.routine.fable import forecast_fable as fable_module
 from cfa.stf.routine.forecast_window import ForecastWindow
 from cfa.stf.routine.nowcastautogp import forecast_nowcastautogp as nowcastautogp_module
-from cfa.stf.routine.pyrenew_hew import forecast_pyrenew as pyrenew_module
-from cfa.stf.routine.pyrenew_hew import model_inputs as pyrenew_inputs_module
 from cfa.stf.routine.utils.data_utils import aggregate_nssp_to_epiweekly
 
 FORECAST_DIR_NAME = f"{FORECAST_DATE.isoformat()}_forecasts"
@@ -36,8 +32,6 @@ def _normalize_pmf(weights: list[float]) -> list[float]:
     return pmf
 
 
-GENERATION_INTERVAL_PMF = _normalize_pmf([64, 23, 9, 3, 1])
-DELAY_PMF = _normalize_pmf([0, 2, 17, 24, 20, 14, 9, 6, 4, 2, 1, 1])
 RIGHT_TRUNCATION_PMF = _normalize_pmf(REPORTING_DELAY_PMF.tolist())
 
 
@@ -98,21 +92,6 @@ def patch_dataops_with_mock_data(monkeypatch) -> None:
 
 
 def patch_model_pmfs(monkeypatch) -> None:
-    monkeypatch.setattr(
-        pyrenew_inputs_module,
-        "get_nnh_generation_interval_pmf",
-        lambda **kwargs: GENERATION_INTERVAL_PMF.copy(),
-    )
-    monkeypatch.setattr(
-        pyrenew_inputs_module,
-        "get_nnh_delay_pmf",
-        lambda **kwargs: DELAY_PMF.copy(),
-    )
-    monkeypatch.setattr(
-        pyrenew_inputs_module,
-        "get_nnh_right_truncation_pmf",
-        lambda **kwargs: RIGHT_TRUNCATION_PMF.copy(),
-    )
     monkeypatch.setattr(
         nowcastautogp_module,
         "get_nnh_right_truncation_pmf",
@@ -209,30 +188,6 @@ def run_fable(
         n_samples=40,
         forecast_date=FORECAST_DATE,
         ed_visit_input_resolution=ed_visit_input_resolution,
-    )
-
-
-def run_pyrenew(
-    workspace: Path, disease: str, location: str, *, model_letters: str = "e"
-) -> None:
-    fit_flags = flags_from_hew_letters(model_letters)
-    forecast_flags = flags_from_hew_letters(
-        model_letters,
-        flag_prefix="forecast",
-    )
-    pyrenew_module.main(
-        disease=disease,
-        loc=location,
-        priors_path=PRODUCTION_PRIORS,
-        output_dir=workspace / FORECAST_DIR_NAME,
-        n_lookback_days=N_LOOKBACK_DAYS,
-        n_chains=1,
-        n_samples=40,
-        n_warmup=40,
-        forecast_date=FORECAST_DATE,
-        rng_key=12345,
-        **fit_flags,
-        **forecast_flags,
     )
 
 

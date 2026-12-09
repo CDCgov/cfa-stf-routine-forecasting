@@ -58,11 +58,11 @@ class ConfigOverride(dg.Config):
 
 
 class OutputConfig(dg.ConfigurableResource):
-    """Shared output root for models, fusion, and postprocessing."""
+    """Shared output root for models and postprocessing."""
 
     output_basedir: str = Field(
-        default="output" if is_prod() else "test-output",
-        description="Output directory used by models, fusion, and postprocessing.",
+        default="output" if is_prod() else "test-output/pyrenew-builder",
+        description="Output directory used by models and postprocessing.",
     )
 
 
@@ -123,20 +123,6 @@ class FableEOtherConfig(dg.ConfigurableResource):
     n_samples: int = 400 if not is_prod() else 2000
 
 
-class PyrenewConfig(dg.ConfigurableResource):
-    """
-    Configuration for Pyrenew model assets (pyrenew_e, pyrenew_h, pyrenew_he, etc.).
-    These default values can be modified in the Dagster asset materialization launchpad.
-    """
-
-    n_lookback_days: int | None = 150
-    n_warmup: int = 200 if not is_prod() else 1000
-    n_samples: int = 200 if not is_prod() else 500
-    n_chains: int = 2 if not is_prod() else 4
-    rng_key: int = 12345
-    additional_forecast_letters: str = ""
-
-
 class NowcastAutoGPEPctEpiweeklyConfig(dg.ConfigurableResource):
     """Configuration for the epiweekly NowcastAutoGP E-pct model asset."""
 
@@ -158,20 +144,13 @@ class NowcastAutoGPEPctEpiweeklyConfig(dg.ConfigurableResource):
     )
 
 
-class WModelExclusions(dg.ConfigurableResource):
-    # only covid is valid for W
-    diseases: GraphDimension[Disease] = GraphDimension(["covid"])  # type: ignore[reportInvalidTypeForm]
-
-
 @dg.definitions
 def resources():
     return dg.Definitions(
         resources={
             "output_config": OutputConfig(),
             "model_base_config": ModelBaseConfig(),
-            "pyrenew_config": PyrenewConfig(),
             "nowcastautogp_e_pct_epiweekly_config": NowcastAutoGPEPctEpiweeklyConfig(),
             "fable_e_other_config": FableEOtherConfig(),
-            "w_model_exclusions": WModelExclusions(),
         }
     )

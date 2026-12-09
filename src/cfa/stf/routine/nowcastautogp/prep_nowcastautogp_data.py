@@ -58,28 +58,26 @@ def _extract_model_series(
             "other": "other_ed_visits",
             "pct": "prop_disease_ed_visits",
         }[config.ed_visit_type]
-        source_data = (
-            append_prop_ed_data(source.data).with_columns(pl.col(".value") * 100)
-            if config.ed_visit_type == "pct"
-            else source.data
-        )
-        data = source_data.filter(pl.col(".variable") == variable).select(
-            "date",
-            pl.col(".value").cast(pl.Float64).alias("value"),
+        source_data = source.data
+        value = pl.col(".value")
+        if config.ed_visit_type == "pct":
+            source_data = append_prop_ed_data(source_data)
+            value = value * 100
+        series = (
+            source_data.lazy()
+            .filter(pl.col(".variable") == variable)
+            .select("date", value=value.cast(pl.Float64))
         )
     else:
         source = forecast_run.nhsn
         if source is None:
             raise ValueError("The forecast run does not contain NHSN data")
-        data = source.data.select(
+        series = source.data.lazy().select(
             "date",
             pl.col("value").cast(pl.Float64),
         )
 
-    data = data.filter(
-        pl.col("value").is_not_null(),
-        pl.col("value").is_finite(),
-    ).sort("date")
+    data = series.filter(pl.col("value").is_finite()).sort("date").collect()
     if data.is_empty():
         raise ValueError(
             f"No training observations are available for target={config.target!r}, "

@@ -96,7 +96,7 @@ def test_load_dataops_nssp_returns_normalized_source(monkeypatch):
     monkeypatch.setattr(
         data_access,
         "get_nssp",
-        lambda **kwargs: calls.update(kwargs) or source_data,
+        lambda **kwargs: calls.update(kwargs) or source_data.lazy(),
     )
 
     result = data_access._load_dataops_nssp(
@@ -116,12 +116,7 @@ def test_load_dataops_nssp_returns_normalized_source(monkeypatch):
         }
     )
     assert_frame_equal(
-        result.data.select(
-            "date",
-            ".variable",
-            ".value",
-            "resolution",
-        ),
+        result.data.lazy().drop("state_abb").collect(),
         expected,
     )
     assert result.freshness.selected_version_date == dt.date(2026, 1, 8)
@@ -133,7 +128,8 @@ def test_load_dataops_nssp_returns_normalized_source(monkeypatch):
         "dataset": "comprehensive",
         "as_of": dt.datetime(2026, 1, 8, 12),
         "start_date": dt.date(2025, 12, 1),
-        "lazy": False,
+        "end_date": dt.date(2026, 1, 7),
+        "lazy": True,
         "get_exclusions": True,
     }
 
@@ -168,7 +164,7 @@ def test_normalize_nssp_uses_location_specific_review_flags():
         }
     )
     data = data_access._normalize_nssp_data(source, max_allowed_training_date=date)
-    assert data.select("state_abb", ".variable", ".value").rows() == [
+    assert data.lazy().select("state_abb", ".variable", ".value").collect().rows() == [
         ("GA", "observed_ed_visits", 10),
         ("GA", "other_ed_visits", 100),
     ]
@@ -209,7 +205,7 @@ def test_load_dataops_nssp_all_history_passes_minimum_start_date(monkeypatch):
     monkeypatch.setattr(
         data_access,
         "get_nssp",
-        lambda **kwargs: calls.update(kwargs) or source_data,
+        lambda **kwargs: calls.update(kwargs) or source_data.lazy(),
     )
 
     result = data_access._load_dataops_nssp(
@@ -248,7 +244,7 @@ def test_load_dataops_nhsn_returns_normalized_source(monkeypatch):
     monkeypatch.setattr(
         data_access,
         "get_nhsn_hrd",
-        lambda **kwargs: calls.update(kwargs) or source_data,
+        lambda **kwargs: calls.update(kwargs) or source_data.lazy(),
     )
 
     result = data_access._load_dataops_nhsn(
@@ -282,7 +278,7 @@ def test_load_dataops_nhsn_returns_normalized_source(monkeypatch):
         "prelim": True,
         "as_of": dt.datetime(2026, 1, 8, 8),
         "start_date": dt.date(2026, 1, 1),
-        "lazy": False,
+        "lazy": True,
     }
 
 
@@ -305,7 +301,7 @@ def test_load_dataops_nhsn_all_history_uses_minimum_lower_bound(monkeypatch):
     monkeypatch.setattr(
         data_access,
         "get_nhsn_hrd",
-        lambda **kwargs: calls.update(kwargs) or source_data,
+        lambda **kwargs: calls.update(kwargs) or source_data.lazy(),
     )
 
     result = data_access._load_dataops_nhsn(
@@ -579,11 +575,9 @@ def test_load_surveillance_inputs_uses_dataops_loaders(monkeypatch):
         }
     )
     assert_frame_equal(
-        surveillance.nssp.data.select(
-            ".variable",
-            ".value",
-            "resolution",
-        ),
+        surveillance.nssp.data.lazy()
+        .select(".variable", ".value", "resolution")
+        .collect(),
         expected_nssp,
     )
     expected_nhsn = pl.DataFrame(
@@ -592,7 +586,7 @@ def test_load_surveillance_inputs_uses_dataops_loaders(monkeypatch):
         }
     )
     assert_frame_equal(
-        surveillance.nhsn.data.select("resolution"),
+        surveillance.nhsn.data.lazy().select("resolution").collect(),
         expected_nhsn,
     )
     assert surveillance.nhsn.prelim

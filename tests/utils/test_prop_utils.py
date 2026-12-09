@@ -135,7 +135,7 @@ def test_create_prop_fusion_aggregates_with_forecasttools(tmp_path):
         .with_row_index(".iteration", offset=1)
         .with_columns(pl.lit(1).alias(".chain"))
     )
-    num_data = num_samples.drop(".draw", ".chain", ".iteration")
+    num_data = num_samples.lazy().drop(".draw", ".chain", ".iteration").collect()
     weekly_dates = [dt.date(2025, 1, 11), dt.date(2025, 1, 18)]
     other_samples = _model_frame(
         weekly_dates,
@@ -144,7 +144,7 @@ def test_create_prop_fusion_aggregates_with_forecasttools(tmp_path):
         draws=[1, 1],
         resolution="epiweekly",
     )
-    other_data = other_samples.drop(".draw")
+    other_data = other_samples.lazy().drop(".draw").collect()
     _write_model_outputs(tmp_path / "num_model", num_samples, num_data)
     _write_model_outputs(tmp_path / "other_model", other_samples, other_data)
 

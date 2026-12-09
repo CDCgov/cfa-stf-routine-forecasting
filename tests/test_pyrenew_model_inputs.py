@@ -68,14 +68,17 @@ def test_pyrenew_reporting_age_with_nssp_vintage_one_day_before_forecast_date(
     # Keep an interior report at age 3. Counting rows from the end would
     # give it an age of 1 when the latest report is present.
     interior_date = dt.date(2026, 10, 27)
+    nssp_data = nssp.data.lazy()
     nssp = replace(
         nssp,
         data=pl.concat(
             [
-                nssp.data,
-                nssp.data.head(2).with_columns(date=interior_date),
+                nssp_data,
+                nssp_data.head(2).with_columns(date=interior_date),
             ]
-        ).sort("date", ".variable"),
+        )
+        .sort("date", ".variable")
+        .collect(),
     )
     nhsn = run.nhsn
     if fit_hospital_admissions:

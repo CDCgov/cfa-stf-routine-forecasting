@@ -49,9 +49,9 @@ class ReviewedNSSP:
             n_lookback_days=LOOKBACK,
         )
 
-    def get_nssp(self, *, get_exclusions, **kwargs):
+    def get_nssp(self, *, get_exclusions, lazy, **kwargs):
         """Simulate the flagged table returned by get_nssp(get_exclusions=True)."""
-        assert get_exclusions
+        assert get_exclusions and lazy
         rows = []
         for age in reversed(range(LOOKBACK)):
             date = VINTAGE - (age + 1) * DAY
@@ -74,16 +74,17 @@ class ReviewedNSSP:
             rows,
             schema=["date", "state_abb", "disease", "value", "exclude"],
             orient="row",
-        )
+        ).lazy()
 
-    def get_nhsn(self, **kwargs):
+    def get_nhsn(self, *, lazy, **kwargs):
+        assert lazy
         return pl.DataFrame(
             {
                 "date": [VINTAGE - age * DAY for age in range(106, 0, -7)],
                 "state_abb": self.loc,
                 "value": list(range(100, 116)),
             }
-        )
+        ).lazy()
 
     def expected_counts(self, resolution, maturity):
         """Compute sums from the calendar, independently of Polars aggregation."""
@@ -121,23 +122,31 @@ class ReviewedNSSP:
             )
 
         counts = self.expected_counts(run.nssp.resolution, maturity)
-        combined = pl.read_csv(
+        combined = pl.scan_csv(
             run.data_dir / "combined_data.tsv", separator="\t", try_parse_dates=True
         )
-        assert "data_type" not in combined.columns
+        assert "data_type" not in combined.collect_schema()
         variables = {
             "observed_ed_visits": 0,
             "other_ed_visits": 1,
             "prop_disease_ed_visits": 2,
         }
+        series = {
+            row[".variable"]: row
+            for row in combined.filter(pl.col(".variable").is_in(list(variables)))
+            .sort("date")
+            .group_by(".variable")
+            .agg("date", ".value")
+            .collect()
+            .iter_rows(named=True)
+        }
         for variable, index in variables.items():
-            rows = combined.filter(pl.col(".variable") == variable).sort("date")
-            assert rows["date"].to_list() == list(counts)
+            assert series[variable]["date"] == list(counts)
             expected = [
                 (obs, other, obs / (obs + other))[index]
                 for obs, other in counts.values()
             ]
-            assert rows[".value"].to_list() == pytest.approx(expected)
+            assert series[variable][".value"] == pytest.approx(expected)
 
         fit = json.loads((run.data_dir / "data_for_model_fit.json").read_text())[
             "nssp_training_data"
@@ -149,13 +158,20 @@ class ReviewedNSSP:
 
 
 def assert_forecast_dates(model_dir: Path, variable, last_date, step):
-    samples = pl.read_parquet(model_dir / "samples.parquet").filter(
-        pl.col(".variable") == variable, pl.col("date") > last_date
+    draws = (
+        pl.scan_parquet(model_dir / "samples.parquet")
+        .filter(pl.col(".variable") == variable, pl.col("date") > last_date)
+        .group_by(".draw")
+        .agg(
+            pl.col("date").sort(),
+            all_finite=pl.col(".value").is_finite().fill_null(False).all(),
+        )
+        .collect()
     )
     expected = pl.date_range(
         last_date + step * DAY, THROUGH, interval=f"{step}d", eager=True
     )
-    assert samples.height
-    for draw in samples.partition_by(".draw"):
-        assert draw["date"].sort().to_list() == expected.to_list()
-        assert draw[".value"].is_finite().all() and not draw[".value"].null_count()
+    assert draws.height
+    assert draws["all_finite"].all()
+    expected_dates = expected.to_list()
+    assert all(dates == expected_dates for dates in draws["date"].to_list())

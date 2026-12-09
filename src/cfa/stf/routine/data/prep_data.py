@@ -19,11 +19,13 @@ def combine_surveillance_data(
 ) -> pl.DataFrame:
     source_frames = []
     if nssp_data is not None:
-        source_frames.append(nssp_data)
+        source_frames.append(nssp_data.lazy())
 
     if nhsn_data is not None:
         source_frames.append(
-            nhsn_data.rename({"value": ".value"}).with_columns(
+            nhsn_data.lazy()
+            .rename({"value": ".value"})
+            .with_columns(
                 pl.lit("observed_hospital_admissions").alias(".variable"),
             )
         )
@@ -36,21 +38,16 @@ def combine_surveillance_data(
             source_frames,
             how="diagonal_relaxed",
         )
-        .rename({"state_abb": "geo_value"})
-        .with_columns(
-            disease=pl.lit(disease),
-        )
-        .sort(["date", "geo_value", ".variable"])
         .select(
-            [
-                "date",
-                "geo_value",
-                "disease",
-                ".variable",
-                ".value",
-                "resolution",
-            ]
+            "date",
+            pl.col("state_abb").alias("geo_value"),
+            pl.lit(disease).alias("disease"),
+            ".variable",
+            ".value",
+            "resolution",
         )
+        .sort("date", "geo_value", ".variable")
+        .collect()
     )
 
 
@@ -66,20 +63,27 @@ def serialize_data(
     nssp_data = forecast_run.nssp.data if forecast_run.nssp is not None else None
     nhsn_data = forecast_run.nhsn.data if forecast_run.nhsn is not None else None
     nssp_training_data = (
-        nssp_data.pivot(
+        nssp_data.lazy()
+        .pivot(
             on=".variable",
+            on_columns=["observed_ed_visits", "other_ed_visits"],
             index=["date", "state_abb"],
             values=".value",
-        ).rename({"state_abb": "geo_value"})
+            maintain_order=True,
+        )
+        .rename({"state_abb": "geo_value"})
+        .collect()
         if nssp_data is not None
         else None
     )
     nhsn_training_data = (
-        nhsn_data.select(
+        nhsn_data.lazy()
+        .select(
             pl.col("date").alias("weekendingdate"),
             pl.col("state_abb").alias("jurisdiction"),
             pl.col("value").alias("hospital_admissions"),
         )
+        .collect()
         if nhsn_data is not None
         else None
     )

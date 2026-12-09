@@ -156,13 +156,14 @@ def test_get_ci_reuses_cache_and_save_flags(samples, tmp_path):
 
 
 def test_forecast_figures_render_from_retained_observations(samples, tmp_path):
-    ed_draws = samples.filter(
+    ed_draws = samples.lazy().filter(
         pl.col(".variable") == "observed_ed_visits",
         pl.col("resolution") == "daily",
     )
     observations = ed_draws.filter(pl.col(".draw") == 4).drop(
         ".draw", ".chain", ".iteration"
     )
+    ed_draws, observations = pl.collect_all([ed_draws, observations])
     data_dir = tmp_path / "data"
     data_dir.mkdir()
     write_tabular(observations, data_dir / "combined_data.tsv")
@@ -223,7 +224,7 @@ def test_real_fusion_publication_without_r(
         )
         write_tabular(frame, directory / "samples.parquet")
         write_tabular(
-            frame.drop(".draw"),
+            frame.lazy().drop(".draw").collect(),
             directory / "data/combined_data.tsv",
         )
         write_json(

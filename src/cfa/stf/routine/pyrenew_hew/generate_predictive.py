@@ -9,6 +9,7 @@ import jax
 import numpy as np
 import polarbayes as pb
 import polars as pl
+import polars.selectors as cs
 from pyrenew_multisignal.hew import (
     PyrenewHEWData,
     flags_from_pyrenew_model_name,
@@ -163,19 +164,19 @@ def generate_and_save_predictions(
 
     idata.to_netcdf(str(mcmc_output_dir / "inference_data.nc"), engine="h5netcdf")
 
-    tidy_posterior_predictive = (
+    time_columns = cs.ends_with("_time")
+    (
         pb.gather_draws(
             idata,
             group="posterior_predictive",
             var_names=predictive_vars,
         )
-        .pipe(ft.coalesce_common_columns, "_time", "date")
+        .lazy()
+        .with_columns(date=pl.coalesce(time_columns))
         .rename({"site_level_log_ww_conc_site_id": "lab_site_index"}, strict=False)
         .filter(pl.col("date").cast(pl.Date) <= forecast_through)
-    )
-
-    tidy_posterior_predictive.write_parquet(
-        mcmc_output_dir / "tidy_posterior_predictive.parquet"
+        .drop(time_columns)
+        .sink_parquet(mcmc_output_dir / "tidy_posterior_predictive.parquet")
     )
 
     return None

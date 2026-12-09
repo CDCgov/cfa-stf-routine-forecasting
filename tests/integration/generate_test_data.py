@@ -277,7 +277,7 @@ def make_surveillance_inputs(
     nssp = (
         NSSPData(
             data=_normalize_nssp_data(
-                nssp_data.with_columns(exclude=pl.lit(False)),
+                nssp_data.lazy().with_columns(exclude=pl.lit(False)),
                 max_allowed_training_date=max_allowed_training_date,
             ),
             freshness=nssp_freshness,
@@ -289,20 +289,19 @@ def make_surveillance_inputs(
     nhsn = (
         NHSNData(
             data=(
-                nhsn_data.filter(
+                nhsn_data.lazy()
+                .filter(
                     pl.col("date").is_between(
                         min_allowed_training_date, max_allowed_training_date
                     )
-                )
-                .with_columns(
-                    resolution=pl.lit("epiweekly"),
                 )
                 .select(
                     "date",
                     "state_abb",
                     "value",
-                    "resolution",
+                    resolution=pl.lit("epiweekly"),
                 )
+                .collect()
             ),
             freshness=nhsn_freshness,
             prelim=False,

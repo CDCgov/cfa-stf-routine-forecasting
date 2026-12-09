@@ -4,7 +4,6 @@ from dataclasses import replace
 
 import polars as pl
 import pytest
-from cfa.stf.forecasttools import read_tabular
 from polars.testing import assert_frame_equal
 from tests.factories import make_test_forecast_run
 
@@ -80,9 +79,14 @@ def test_serialize_data_handles_present_sources(
             "hospital_admissions",
         }
 
-    combined_data = read_tabular(forecast_run.data_dir / "combined_data.tsv")
-    assert set(combined_data.get_column(".variable")) == expected_variables
-    assert "data_type" not in combined_data.columns
+    combined_data = pl.scan_csv(
+        forecast_run.data_dir / "combined_data.tsv", separator="\t"
+    )
+    assert "data_type" not in combined_data.collect_schema()
+    assert (
+        set(combined_data.select(pl.col(".variable").unique()).collect().to_series())
+        == expected_variables
+    )
 
 
 def test_serialize_data_uses_run_ed_visits_for_both_artifacts(tmp_path):
@@ -130,16 +134,15 @@ def test_serialize_data_uses_run_ed_visits_for_both_artifacts(tmp_path):
         "other_ed_visits": [63],
     }
 
-    combined_data = read_tabular(forecast_run.data_dir / "combined_data.tsv")
-    weekly_ed_data = combined_data.filter(
-        pl.col(".variable").is_in(
-            [
-                "observed_ed_visits",
-                "other_ed_visits",
-                "prop_disease_ed_visits",
-            ]
+    weekly_ed_data = (
+        pl.scan_csv(
+            forecast_run.data_dir / "combined_data.tsv",
+            separator="\t",
+            try_parse_dates=True,
         )
-    ).select("date", ".variable", ".value")
+        .select("date", ".variable", ".value")
+        .collect()
+    )
     expected = pl.DataFrame(
         {
             "date": [dt.date(2025, 1, 11)] * 3,

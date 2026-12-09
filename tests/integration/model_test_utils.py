@@ -186,11 +186,11 @@ def selected_nhsn_observations(
             "Expected selected surveillance inputs to contain NHSN data"
         )
     return (
-        surveillance.nhsn.data.filter(
-            pl.col("value").is_not_null(), pl.col("value").is_finite()
-        )
+        surveillance.nhsn.data.lazy()
+        .filter(pl.col("value").is_finite())
         .select("date", "value")
         .sort("date")
+        .collect()
     )
 
 

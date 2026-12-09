@@ -4,12 +4,12 @@ import datetime as dt
 from pathlib import Path
 
 import polars as pl
+import polars.selectors as cs
 from cfa.stf.forecasttools import (
     append_prop_data,
     augment_samples_with_observations,
     ceiling_mmwr_epiweek,
     create_proportions,
-    read_tabular,
     write_tabular,
 )
 
@@ -57,19 +57,27 @@ def create_prop_fusion(
     def read_model_output(
         model_dir: Path, var_name: str, filename: str
     ) -> pl.DataFrame:
-        data = read_tabular(model_dir / filename)
+        path = model_dir / filename
+        if path.suffix == ".parquet":
+            rows = pl.scan_parquet(path).with_columns(
+                cs.datetime(time_zone=None).dt.convert_time_zone("UTC")
+            )
+        else:
+            rows = pl.scan_csv(
+                path, separator="\t", try_parse_dates=True, null_values="NA"
+            )
         data = (
-            data.filter(pl.col(".variable") == var_name)
-            .drop(".variable")
+            rows.filter(pl.col(".variable") == var_name)
+            .drop(".variable", ".chain", ".iteration", strict=False)
             .rename({".value": var_name})
-            .drop(".chain", ".iteration", strict=False)
+            .collect()
         )
         populated_columns = [
             column
             for column in data.columns
-            if not data.get_column(column).is_null().all()
+            if data.get_column(column).null_count() < data.height
         ]
-        return data.select(populated_columns)
+        return data[populated_columns]
 
     num_samples = read_model_output(numerator_dir, num_var_name, "samples.parquet")
     other_samples = read_model_output(other_dir, other_var_name, "samples.parquet")
@@ -89,29 +97,32 @@ def create_prop_fusion(
         )
         other_data = aggregate_long_to_epiweekly(other_data, value_col=other_var_name)
 
-    if set(num_samples["resolution"]) != set(other_samples["resolution"]):
+    num_resolutions = set(num_samples["resolution"].unique())
+    other_resolutions = set(other_samples["resolution"].unique())
+    if num_resolutions != other_resolutions:
         raise ValueError("Fusion input resolutions differ")
-    common_dates = set(num_samples["date"]) & set(other_samples["date"])
-    num_samples = num_samples.filter(pl.col("date").is_in(sorted(common_dates)))
-    other_samples = other_samples.filter(pl.col("date").is_in(sorted(common_dates)))
+    if "date" not in num_samples.columns or "date" not in other_samples.columns:
+        raise ValueError("Each fusion input must contain sample dates")
 
-    prop_samples = create_proportions(
-        numerator_df=num_samples,
-        other_df=other_samples,
-        num_val_col=num_var_name,
-        other_val_col=other_var_name,
-        prop_var=prop_var_name,
-    ).sort("date", ".draw")
-    invalid_count, examples = (
-        prop_samples.lazy()
-        .filter(pl.col(".value").is_null() | ~pl.col(".value").is_finite())
-        .select(
-            invalid_count=pl.len(),
-            examples=pl.struct(pl.all()).head(5).implode(),
+    prop_samples = (
+        create_proportions(
+            numerator_df=num_samples,
+            other_df=other_samples,
+            num_val_col=num_var_name,
+            other_val_col=other_var_name,
+            prop_var=prop_var_name,
         )
-        .collect()
-        .row(0)
+        .lazy()
+        .sort("date", ".draw")
     )
+    invalid_samples = prop_samples.filter(
+        pl.col(".value").is_null() | ~pl.col(".value").is_finite()
+    ).select(
+        invalid_count=pl.len(),
+        examples=pl.struct(pl.all()).head(5).implode(),
+    )
+    samples, invalid = pl.collect_all([prop_samples, invalid_samples])
+    invalid_count, examples = invalid.row(0)
     if invalid_count:
         raise InvalidFusionSamplesError(
             "Fusion output contains missing or nonfinite proportions: "
@@ -128,12 +139,11 @@ def create_prop_fusion(
         prop_var=prop_var_name,
     )
 
-    prop_model_dir = destination_dir
-    data_dir = prop_model_dir / "data"
+    data_dir = destination_dir / "data"
     data_dir.mkdir(parents=True, exist_ok=True)
-    write_tabular(prop_samples, prop_model_dir / "samples.parquet")
+    write_tabular(samples, destination_dir / "samples.parquet")
     write_tabular(prop_data, data_dir / "combined_data.tsv")
-    return prop_samples
+    return samples
 
 
 def append_prop_ed_data(
@@ -144,7 +154,9 @@ def append_prop_ed_data(
 ) -> pl.DataFrame:
     """Append disease ED visit proportion rows when both inputs are available."""
     required_vars = {observed_var, other_var}
-    available_vars = set(data.get_column(".variable").unique().to_list())
+    available_vars = set(
+        data.lazy().select(pl.col(".variable").unique()).collect().to_series()
+    )
     missing_vars = required_vars - available_vars
     if missing_vars:
         missing_vars_text = ", ".join(sorted(missing_vars))

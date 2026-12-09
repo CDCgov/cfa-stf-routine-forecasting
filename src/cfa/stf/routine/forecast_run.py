@@ -20,7 +20,6 @@ class ForecastRun:
     disease: str
     loc: str
     forecast_window: ForecastWindow
-    requested_window: ForecastWindow
     model_name: str
     output_dir: Path
     surveillance: SurveillanceInputs
@@ -52,11 +51,6 @@ class ForecastRun:
     def n_forecast_days(self) -> int:
         """Number of days after the last training date through the last target date."""
         return (self.forecast_through - self.last_training_date).days
-
-    @property
-    def exclude_last_n_days(self) -> int:
-        """Effective recent-data omission applied to this model run."""
-        return self.forecast_window.exclude_last_n_days
 
     @property
     def model_batch_dir(self) -> Path:

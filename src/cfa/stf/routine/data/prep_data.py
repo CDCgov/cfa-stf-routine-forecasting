@@ -19,11 +19,13 @@ def combine_surveillance_data(
 ) -> pl.DataFrame:
     source_frames = []
     if nssp_data is not None:
-        source_frames.append(nssp_data)
+        source_frames.append(nssp_data.lazy())
 
     if nhsn_data is not None:
         source_frames.append(
-            nhsn_data.rename({"value": ".value"}).with_columns(
+            nhsn_data.lazy()
+            .rename({"value": ".value"})
+            .with_columns(
                 pl.lit("observed_hospital_admissions").alias(".variable"),
             )
         )
@@ -36,20 +38,16 @@ def combine_surveillance_data(
             source_frames,
             how="diagonal_relaxed",
         )
-        .rename({"state_abb": "geo_value"})
-        .with_columns(pl.lit(disease).alias("disease"))
-        .sort(["date", "geo_value", ".variable"])
         .select(
-            [
-                "date",
-                "geo_value",
-                "disease",
-                ".variable",
-                ".value",
-                "resolution",
-                "data_type",
-            ]
+            "date",
+            pl.col("state_abb").alias("geo_value"),
+            pl.lit(disease).alias("disease"),
+            ".variable",
+            ".value",
+            "resolution",
         )
+        .sort("date", "geo_value", ".variable")
+        .collect()
     )
 
 
@@ -62,29 +60,31 @@ def serialize_data(
 
     save_dir.mkdir(parents=True, exist_ok=True)
 
+    nssp_data = forecast_run.nssp.data if forecast_run.nssp is not None else None
+    nhsn_data = forecast_run.nhsn.data if forecast_run.nhsn is not None else None
     nssp_training_data = (
-        forecast_run.nssp.data.filter(pl.col("data_type") == "train")
+        nssp_data.lazy()
         .pivot(
             on=".variable",
-            index=["date", "state_abb", "data_type", "resolution"],
+            on_columns=["observed_ed_visits", "other_ed_visits"],
+            index=["date", "state_abb"],
             values=".value",
+            maintain_order=True,
         )
-        .drop("resolution", "data_type")
         .rename({"state_abb": "geo_value"})
-        if forecast_run.nssp is not None
+        .collect()
+        if nssp_data is not None
         else None
     )
     nhsn_training_data = (
-        forecast_run.nhsn.data.filter(pl.col("data_type") == "train")
-        .drop("resolution", "data_type")
-        .rename(
-            {
-                "date": "weekendingdate",
-                "state_abb": "jurisdiction",
-                "value": "hospital_admissions",
-            }
+        nhsn_data.lazy()
+        .select(
+            pl.col("date").alias("weekendingdate"),
+            pl.col("state_abb").alias("jurisdiction"),
+            pl.col("value").alias("hospital_admissions"),
         )
-        if forecast_run.nhsn is not None
+        .collect()
+        if nhsn_data is not None
         else None
     )
 
@@ -114,8 +114,8 @@ def serialize_data(
 
     combined_data = combine_surveillance_data(
         disease=forecast_run.disease,
-        nssp_data=(forecast_run.nssp.data if forecast_run.nssp is not None else None),
-        nhsn_data=(forecast_run.nhsn.data if forecast_run.nhsn is not None else None),
+        nssp_data=nssp_data,
+        nhsn_data=nhsn_data,
     )
     if forecast_run.nssp is not None:
         combined_data = append_prop_ed_data(combined_data)

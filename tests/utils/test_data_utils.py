@@ -53,7 +53,6 @@ def test_aggregate_nssp_to_epiweekly_preserves_long_source_schema():
             "state_abb": "CA",
             ".variable": variable,
             ".value": value,
-            "data_type": "train",
             "resolution": "daily",
         }
         for date, observed in zip(dates, observed_ed_visits, strict=True)
@@ -73,7 +72,6 @@ def test_aggregate_nssp_to_epiweekly_preserves_long_source_schema():
             "state_abb": "CA",
             ".variable": variable,
             ".value": value,
-            "data_type": "train",
             "resolution": "epiweekly",
         }
         for date, values in zip(week_end_dates, weekly_values, strict=True)

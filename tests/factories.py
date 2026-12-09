@@ -39,7 +39,6 @@ def make_test_surveillance_inputs(
             ".variable": ["observed_ed_visits", "other_ed_visits"]
             * len(training_dates),
             ".value": [10, 90] * len(training_dates),
-            "data_type": ["train"] * (2 * len(training_dates)),
             "resolution": ["daily"] * (2 * len(training_dates)),
         }
     )
@@ -48,7 +47,6 @@ def make_test_surveillance_inputs(
             "date": training_dates,
             "state_abb": [loc_abb] * len(training_dates),
             "value": [5] * len(training_dates),
-            "data_type": ["train"] * len(training_dates),
             "resolution": ["epiweekly"] * len(training_dates),
         }
     )
@@ -94,50 +92,30 @@ def make_test_forecast_run(
     loc: str = "CA",
     forecast_date: dt.date = DEFAULT_FORECAST_DATE,
     n_lookback_days: int | None = 90,
-    min_allowed_training_date: dt.date | None = None,
     first_training_date: dt.date | None = None,
-    max_allowed_training_date: dt.date | None = None,
     last_training_date: dt.date | None = None,
-    exclude_last_n_days: int = 0,
+    minimum_reporting_age_days: int = 1,
     model_name: str = "test_model",
     loc_pop: int = 1,
     nhsn_prelim: bool = False,
     sources: Collection[ForecastSourceName] = ("nssp", "nhsn"),
 ) -> ForecastRun:
     """Build internally consistent state for one test forecast run."""
-    expected_max_allowed_training_date = forecast_date - dt.timedelta(
-        days=exclude_last_n_days + 1
-    )
-    if max_allowed_training_date is None:
-        max_allowed_training_date = expected_max_allowed_training_date
-    elif max_allowed_training_date != expected_max_allowed_training_date:
-        raise ValueError(
-            "max_allowed_training_date must agree with forecast_date and "
-            "exclude_last_n_days"
-        )
-
     forecast_window = ForecastWindow(
         forecast_date=forecast_date,
         n_lookback_days=n_lookback_days,
-        exclude_last_n_days=exclude_last_n_days,
+        minimum_reporting_age_days=minimum_reporting_age_days,
     )
-    expected_min_allowed_training_date = forecast_window.min_allowed_training_date
-    if (
-        min_allowed_training_date is not None
-        and min_allowed_training_date != expected_min_allowed_training_date
-    ):
-        raise ValueError(
-            "min_allowed_training_date must agree with forecast_date and n_lookback_days"
-        )
-    min_allowed_training_date = expected_min_allowed_training_date
-    first_training_date = (
-        first_training_date or min_allowed_training_date or max_allowed_training_date
-    )
+    min_allowed_training_date = forecast_window.min_allowed_training_date
+    max_allowed_training_date = forecast_window.max_allowed_training_date
+    first_training_date = first_training_date or min_allowed_training_date
     last_training_date = last_training_date or max_allowed_training_date
-    if (
-        min_allowed_training_date is not None
-        and first_training_date < min_allowed_training_date
-    ) or not first_training_date <= last_training_date <= max_allowed_training_date:
+    if not (
+        min_allowed_training_date
+        <= first_training_date
+        <= last_training_date
+        <= max_allowed_training_date
+    ):
         raise ValueError("observed training dates must fall within the allowed window")
 
     surveillance = make_test_surveillance_inputs(
@@ -156,5 +134,4 @@ def make_test_forecast_run(
         model_name=model_name,
         output_dir=Path(output_dir),
         surveillance=surveillance,
-        requested_window=forecast_window,
     )

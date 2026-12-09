@@ -11,7 +11,6 @@ from cfa.stf.routine.forecast_window import (
 )
 from cfa.stf.routine.utils import language_utils
 from cfa.stf.routine.utils.cli_utils import run_command
-from cfa.stf.routine.utils.date_utils import parse_exclude_date_ranges
 from cfa.stf.routine.utils.language_utils import run_julia_script, run_r_script
 
 
@@ -21,21 +20,23 @@ class TestValidationUtils:
     @pytest.mark.parametrize(
         (
             "n_lookback_days",
-            "exclude_last_n_days",
+            "minimum_reporting_age_days",
             "expected_min_allowed",
             "expected_max_allowed",
         ),
         [
-            (90, 0, dt.date(2024, 9, 22), dt.date(2024, 12, 20)),
-            (90, 5, dt.date(2024, 9, 22), dt.date(2024, 12, 15)),
-            (1_200, 5, dt.date(2022, 3, 1), dt.date(2024, 12, 15)),
-            (None, 5, dt.date(2022, 3, 1), dt.date(2024, 12, 15)),
+            (90, 0, dt.date(2024, 9, 22), dt.date(2024, 12, 21)),
+            (90, 1, dt.date(2024, 9, 22), dt.date(2024, 12, 20)),
+            (90, 4, dt.date(2024, 9, 22), dt.date(2024, 12, 17)),
+            (4, 4, dt.date(2024, 12, 17), dt.date(2024, 12, 17)),
+            (1_200, 6, dt.date(2022, 3, 1), dt.date(2024, 12, 15)),
+            (None, 6, dt.date(2022, 3, 1), dt.date(2024, 12, 15)),
         ],
     )
     def test_forecast_window_boundaries(
         self,
         n_lookback_days,
-        exclude_last_n_days,
+        minimum_reporting_age_days,
         expected_min_allowed,
         expected_max_allowed,
     ):
@@ -44,7 +45,7 @@ class TestValidationUtils:
         window = ForecastWindow(
             forecast_date=forecast_date,
             n_lookback_days=n_lookback_days,
-            exclude_last_n_days=exclude_last_n_days,
+            minimum_reporting_age_days=minimum_reporting_age_days,
         )
 
         assert window.min_allowed_training_date == expected_min_allowed
@@ -59,28 +60,28 @@ class TestValidationUtils:
         )
 
     @pytest.mark.parametrize(
-        ("n_lookback_days", "exclude_last_n_days", "message"),
+        ("n_lookback_days", "minimum_reporting_age_days", "message"),
         [
-            (0, 0, "n_lookback_days must be positive"),
-            (7, -1, "exclude_last_n_days must be nonnegative"),
-            (7, 7, "exclude_last_n_days must be less than n_lookback_days"),
+            (0, 1, "n_lookback_days must be positive"),
+            (7, -1, "minimum_reporting_age_days must be nonnegative"),
+            (7, 8, "minimum_reporting_age_days must be at most n_lookback_days"),
         ],
     )
     def test_forecast_window_rejects_invalid_configuration(
-        self, n_lookback_days, exclude_last_n_days, message
+        self, n_lookback_days, minimum_reporting_age_days, message
     ):
         with pytest.raises(ValueError, match=message):
             ForecastWindow(
                 forecast_date=dt.date(2024, 12, 21),
                 n_lookback_days=n_lookback_days,
-                exclude_last_n_days=exclude_last_n_days,
+                minimum_reporting_age_days=minimum_reporting_age_days,
             )
 
     def test_forecast_window_owns_horizon(self):
         window = ForecastWindow(
             forecast_date=dt.date(2026, 9, 8),
             n_lookback_days=150,
-            exclude_last_n_days=3,
+            minimum_reporting_age_days=4,
         )
 
         assert window.forecast_through == dt.date(2026, 10, 3)
@@ -89,66 +90,10 @@ class TestValidationUtils:
         window = ForecastWindow(
             forecast_date=dt.date(2026, 9, 8),
             n_lookback_days=None,
-            exclude_last_n_days=30,
+            minimum_reporting_age_days=31,
         )
 
         assert window.min_allowed_training_date == dt.date(2022, 3, 1)
-
-    @pytest.mark.parametrize(
-        "input_str,expected",
-        [
-            (
-                "2024-01-15:2024-01-20",
-                [(dt.date(2024, 1, 15), dt.date(2024, 1, 20))],
-            ),
-            (
-                "2024-01-15:2024-01-20,2024-03-01:2024-03-07",
-                [
-                    (dt.date(2024, 1, 15), dt.date(2024, 1, 20)),
-                    (dt.date(2024, 3, 1), dt.date(2024, 3, 7)),
-                ],
-            ),
-            (
-                "2024-01-15",
-                [(dt.date(2024, 1, 15), dt.date(2024, 1, 15))],
-            ),
-            (
-                "2024-01-15:2024-01-15",
-                [(dt.date(2024, 1, 15), dt.date(2024, 1, 15))],
-            ),
-            (
-                "2024-01-15,2024-03-01:2024-03-07",
-                [
-                    (dt.date(2024, 1, 15), dt.date(2024, 1, 15)),
-                    (dt.date(2024, 3, 1), dt.date(2024, 3, 7)),
-                ],
-            ),
-            (None, None),
-            ("", None),
-            ("  ", None),
-        ],
-    )
-    def test_parse_exclude_date_ranges_valid(self, input_str, expected):
-        """Test parsing valid date range strings."""
-        result = parse_exclude_date_ranges(input_str)
-        assert result == expected
-
-    @pytest.mark.parametrize(
-        "input_str,error_match",
-        [
-            ("2024-01-15:2024-01-20:extra", "Invalid date range format"),
-            (
-                "2024-01-20:2024-01-15",
-                "start_date.*must be before or equal to end_date",
-            ),
-            ("invalid:date", "Invalid date format"),
-            ("not-a-date", "Invalid date format"),
-        ],
-    )
-    def test_parse_exclude_date_ranges_invalid(self, input_str, error_match):
-        """Test parsing invalid date range strings raises appropriate errors."""
-        with pytest.raises(ValueError, match=error_match):
-            parse_exclude_date_ranges(input_str)
 
 
 class TestCLIUtils:

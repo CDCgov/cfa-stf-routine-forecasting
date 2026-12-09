@@ -64,7 +64,6 @@ def main(
     n_lookback_days: int | None,
     n_samples: int,
     forecast_date: dt.date,
-    exclude_last_n_days: int = 0,
     fail_on_stale_data: bool = False,
     logger: logging.Logger | None = None,
 ) -> None:
@@ -77,7 +76,6 @@ def main(
         output_dir=output_dir,
         n_lookback_days=n_lookback_days,
         forecast_date=forecast_date,
-        exclude_last_n_days=exclude_last_n_days,
         fail_on_stale_data=fail_on_stale_data,
         n_samples=n_samples,
         logger=logger,
@@ -107,8 +105,13 @@ Set `n_lookback_days` to `None` to retain all supported training history, beginn
 A positive integer limits training data to that many days before the report date, subject to the same earliest supported date.
 `ForecastRun` combines that configured window with the surveillance observations that were actually retained, the population, and the model output paths.
 In particular, use `run.model_dir`, `run.data_dir`, and `run.model_run_dir` rather than rebuilding paths in model code.
-Models can override `minimum_exclude_last_n_days` when they require a longer omitted tail than the caller requested.
-The pipeline's `requested_window` preserves that caller configuration; the run's `forecast_window` records the effective omission.
+The shared loader uses the latest published NSSP review snapshot and matches its exclusions to the selected data vintage and location.
+When the snapshot or its matching review date is missing, the upstream loader warns and supplies no exclusions.
+Flagged disease and total counts are removed before weekly aggregation, model serialization, and plotting.
+Epiweekly NSSP totals require seven retained daily observations.
+Canonical reviews currently cover NSSP.
+Models set `minimum_reporting_age_days` internally as the minimum number of calendar days between an eligible observation and the forecast date.
+The run's `forecast_window` records this requirement.
 Output paths are determined by execution, location, disease, and model, independently of the training window.
 The resulting layout is:
 
@@ -122,7 +125,9 @@ The resulting layout is:
     hubverse_table.parquet
 ```
 
-The base pipeline creates `data/`, `combined_data.tsv`, and `data_for_model_fit.json`.
+The base pipeline creates `data/`, `combined_data.tsv`, and `data_for_model_fit.json` from the retained observations.
+Every row of `combined_data.tsv` is a training observation.
+Its columns are `date`, `geo_value`, `disease`, `.variable`, `.value`, and `resolution`.
 The model creates `samples.parquet`; common post-processing creates `ci.parquet`, figures, and `hubverse_table.parquet`.
 Models and fusions use the shared Python `postprocess_model_fit_dir` utility.
 It reads samples once, reuses an existing `ci.parquet` or uses PolarBayes `summarize_frame` to compute medians and central 50%, 80%, and 95% credible intervals, and renders identity and log10 PDFs with plotnine.
@@ -167,19 +172,18 @@ The base class also provides optional hooks for model-specific preparation:
   | ------------------------------ | -------------------------------------------------------- |
   | `validate_configuration()`     | Reject invalid option combinations before loading data   |
   | `prepare_model_artifacts(run)` | Create model-specific inputs, such as JSON or parameters |
-  | `minimum_exclude_last_n_days`  | Require a longer recent-data omission for this model     |
+  | `minimum_reporting_age_days`   | Require a minimum age for observations used in training  |
 
 Do not override `execute()`, `build_forecast_run()`, `prepare_input_artifacts()`, or `publish_outputs()` unless the shared lifecycle itself must change.
 Keeping those methods common preserves data freshness checks and compatible outputs.
 `run_model()` is responsible for any native-output conversion needed to leave a standardized `samples.parquet` for publishing.
 
-When fitting stops before the report date because `exclude_last_n_days` is nonzero, decide whether the model must predict through that excluded tail.
-`run.forecast_window.min_allowed_training_date` and `run.forecast_window.max_allowed_training_date` are the inclusive bounds used while loading and labeling observations for training.
+`run.forecast_window.min_allowed_training_date` and `run.forecast_window.max_allowed_training_date` are the inclusive bounds for training observations.
 `run.first_training_date` and `run.last_training_date` are instead derived from the observations actually retained.
 For daily models, forecasting often means generating `run.n_forecast_days` days from that observed last training date through `run.forecast_through`.
 See the Fable and PyRenew implementations.
-Fable requires at least three omitted calendar days.
-NowcastAutoGP also requires at least three when it runs without a nowcast source.
+Fable and NowcastAutoGP without a nowcast source use data through four calendar days before the forecast date.
+PyRenew and NowcastAutoGP with a nowcast source default to one day, which sets the inclusive upper training bound to the day before the forecast date.
 
 ## 4. Add orchestration explicitly
 
@@ -199,7 +203,8 @@ The output root defaults to `output` in production and `test-output` otherwise.
 Set `n_lookback_days` in each model's resource config: `fable_e_other_config`, `pyrenew_config`, or `nowcastautogp_e_pct_epiweekly_config`.
 Fable and PyRenew default to 150 days; NowcastAutoGP defaults to all supported history (`null`) in production and 150 days otherwise.
 An explicitly set `n_lookback_days` in `model_base_config.config_overrides` takes precedence for that location across models; omitting it preserves each model's setting, while `null` selects all supported history.
-Location overrides support `n_lookback_days` and `exclude_last_n_days`; set `fail_on_stale_data` in `model_base_config` to apply one stale-input policy across locations.
+Set `fail_on_stale_data` in `model_base_config` to apply one stale-input policy across locations.
+Remove `exclude_last_n_days` from saved Dagster launch configurations and retire `--exclude-last-n-days` and `--exclude-date-ranges` from standalone invocations.
 Fusion assets discover every location/disease pair with both required completed inputs across execution directories, writing results under the current execution.
 They retain their upstream dependencies and use the completed fits on disk to select pairs.
 To add a fusion of another model pair, define a named `FusionSpec` in `fusion.py` and include it in `FUSION_SPECS` so provenance validation recognizes it.

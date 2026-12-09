@@ -48,9 +48,7 @@ class ForecastSourceData:
         return 7 if self.resolution == "epiweekly" else 1
 
     def _training_dates(self) -> pl.Series:
-        training_dates = self.data.filter(pl.col("data_type") == "train").get_column(
-            "date"
-        )
+        training_dates = self.data.get_column("date")
         if training_dates.is_empty():
             raise ValueError(f"{type(self).__name__} has no training observations")
         return training_dates
@@ -109,18 +107,19 @@ def resolve_latest_nssp_version() -> dt.datetime:
     return version
 
 
-def _normalize_nssp_data(
-    source_data: pl.DataFrame,
-    *,
-    max_allowed_training_date: dt.date,
-) -> pl.DataFrame:
-    """Normalize disease and total ED visits without a wide-format round trip."""
-    observed_diseases = (
-        source_data.filter(pl.col("disease") != "total")
-        .get_column("disease")
-        .unique()
-        .sort()
-        .to_list()
+def _normalize_nssp_data(source_data: pl.DataFrame | pl.LazyFrame) -> pl.DataFrame:
+    """Apply review flags and reshape NSSP rows already inside the training window."""
+    retained = (
+        source_data.lazy()
+        .filter(~pl.col("exclude"))
+        .select("date", "state_abb", "disease", "value")
+        .collect()
+    )
+    if retained.is_empty():
+        raise ValueError("No NSSP observations remain after applying review exclusions")
+
+    observed_diseases = sorted(
+        set(retained["disease"].unique().drop_nulls()) - {"total"}
     )
     if len(observed_diseases) != 1:
         raise ValueError(
@@ -128,11 +127,11 @@ def _normalize_nssp_data(
         )
 
     index_columns = ["date", "state_abb"]
-    observed = source_data.filter(pl.col("disease") != "total").select(
-        *index_columns,
-        pl.col("value").alias("observed_ed_visits"),
+    retained_rows = retained.lazy()
+    observed = retained_rows.filter(pl.col("disease") != "total").select(
+        *index_columns, pl.col("value").alias("observed_ed_visits")
     )
-    totals = source_data.filter(pl.col("disease") == "total").select(
+    totals = retained_rows.filter(pl.col("disease") == "total").select(
         *index_columns,
         pl.col("value").alias("total_ed_visits"),
     )
@@ -145,29 +144,15 @@ def _normalize_nssp_data(
     )
 
     return (
-        pl.concat(
-            [
-                visits.select(
-                    *index_columns,
-                    pl.lit("observed_ed_visits").alias(".variable"),
-                    pl.col("observed_ed_visits").alias(".value"),
-                ),
-                visits.select(
-                    *index_columns,
-                    pl.lit("other_ed_visits").alias(".variable"),
-                    (pl.col("total_ed_visits") - pl.col("observed_ed_visits")).alias(
-                        ".value"
-                    ),
-                ),
-            ]
+        visits.select(
+            *index_columns,
+            "observed_ed_visits",
+            other_ed_visits=pl.col("total_ed_visits") - pl.col("observed_ed_visits"),
         )
-        .with_columns(
-            data_type=pl.when(pl.col("date") <= max_allowed_training_date)
-            .then(pl.lit("train"))
-            .otherwise(pl.lit("eval")),
-            resolution=pl.lit("daily"),
-        )
+        .unpivot(index=index_columns, variable_name=".variable", value_name=".value")
+        .with_columns(resolution=pl.lit("daily"))
         .sort("date", "state_abb", ".variable")
+        .collect()
     )
 
 
@@ -186,16 +171,15 @@ def _load_dataops_nssp(
         dataset="comprehensive",
         as_of=version,
         start_date=min_allowed_training_date,
-        lazy=False,
+        end_date=max_allowed_training_date,
+        lazy=True,
+        get_exclusions=True,
     )
     freshness = nssp_freshness(
         selected_version_date=version.date(),
         forecast_date=forecast_date,
     )
-    data = _normalize_nssp_data(
-        source_data,
-        max_allowed_training_date=max_allowed_training_date,
-    )
+    data = _normalize_nssp_data(source_data)
     return NSSPData(data=data, freshness=freshness, resolution="daily")
 
 
@@ -227,28 +211,19 @@ def _load_dataops_nhsn(
         prelim=prelim,
         as_of=version,
         start_date=min_allowed_training_date,
-        lazy=False,
+        end_date=max_allowed_training_date,
+        lazy=True,
     )
     freshness = nhsn_freshness(
         selected_version_date=version.date(),
         forecast_date=forecast_date,
     )
-    data = (
-        source_data.filter(pl.col("date") >= min_allowed_training_date)
-        .with_columns(
-            data_type=pl.when(pl.col("date") <= max_allowed_training_date)
-            .then(pl.lit("train"))
-            .otherwise(pl.lit("eval")),
-            resolution=pl.lit("epiweekly"),
-        )
-        .select(
-            "date",
-            "state_abb",
-            "value",
-            "data_type",
-            "resolution",
-        )
-    )
+    data = source_data.select(
+        "date",
+        "state_abb",
+        "value",
+        resolution=pl.lit("epiweekly"),
+    ).collect()
     return NHSNData(
         data=data,
         freshness=freshness,

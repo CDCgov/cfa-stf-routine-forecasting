@@ -8,7 +8,9 @@ from tests.integration.model_test_utils import (
     patch_mock_nssp_with_missing_values,
     run_fable,
 )
+from tests.integration.reviewed_nssp import ReviewedNSSP, assert_forecast_dates
 
+from cfa.stf.routine.fable.forecast_fable import FablePipeline
 from cfa.stf.routine.run_storage import find_fits
 
 
@@ -57,3 +59,19 @@ def test_fable_forecast(
         location,
         ["daily_fable_e_other", "epiweekly_fable_e_other"],
     )
+
+
+@pytest.mark.model_integration
+@pytest.mark.parametrize("resolution,step", [("daily", 1), ("epiweekly", 7)])
+def test_fable_reviewed_nssp(tmp_path, request, monkeypatch, resolution, step):
+    reviewed = ReviewedNSSP(monkeypatch, request)
+    pipeline = FablePipeline(
+        **reviewed.pipeline_args(tmp_path),
+        ed_visit_input_resolution=resolution,
+        n_samples=40,
+    )
+    run, training = reviewed.prepare_and_check_inputs(
+        pipeline, minimum_reporting_age_days=4
+    )
+    pipeline.run_model(run)
+    assert_forecast_dates(run.model_dir, "other_ed_visits", max(training), step)

@@ -40,7 +40,6 @@ def _nowcastautogp_run(tmp_path):
         forecast_date=forecast_date,
         n_lookback_days=2,
         first_training_date=dt.date(2024, 1, 1),
-        max_allowed_training_date=dt.date(2024, 1, 2),
         model_name="test_model",
         sources=("nssp",),
     )

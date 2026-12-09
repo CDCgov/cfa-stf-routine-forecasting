@@ -92,9 +92,7 @@ def make_test_forecast_run(
     loc: str = "CA",
     forecast_date: dt.date = DEFAULT_FORECAST_DATE,
     n_lookback_days: int | None = 90,
-    min_allowed_training_date: dt.date | None = None,
     first_training_date: dt.date | None = None,
-    max_allowed_training_date: dt.date | None = None,
     last_training_date: dt.date | None = None,
     minimum_reporting_age_days: int = 1,
     model_name: str = "test_model",
@@ -108,32 +106,16 @@ def make_test_forecast_run(
         n_lookback_days=n_lookback_days,
         minimum_reporting_age_days=minimum_reporting_age_days,
     )
-    expected_max_allowed_training_date = forecast_window.max_allowed_training_date
-    if max_allowed_training_date is None:
-        max_allowed_training_date = expected_max_allowed_training_date
-    elif max_allowed_training_date != expected_max_allowed_training_date:
-        raise ValueError(
-            "max_allowed_training_date must agree with forecast_date and "
-            "minimum_reporting_age_days"
-        )
-
-    expected_min_allowed_training_date = forecast_window.min_allowed_training_date
-    if (
-        min_allowed_training_date is not None
-        and min_allowed_training_date != expected_min_allowed_training_date
-    ):
-        raise ValueError(
-            "min_allowed_training_date must agree with forecast_date and n_lookback_days"
-        )
-    min_allowed_training_date = expected_min_allowed_training_date
-    first_training_date = (
-        first_training_date or min_allowed_training_date or max_allowed_training_date
-    )
+    min_allowed_training_date = forecast_window.min_allowed_training_date
+    max_allowed_training_date = forecast_window.max_allowed_training_date
+    first_training_date = first_training_date or min_allowed_training_date
     last_training_date = last_training_date or max_allowed_training_date
-    if (
-        min_allowed_training_date is not None
-        and first_training_date < min_allowed_training_date
-    ) or not first_training_date <= last_training_date <= max_allowed_training_date:
+    if not (
+        min_allowed_training_date
+        <= first_training_date
+        <= last_training_date
+        <= max_allowed_training_date
+    ):
         raise ValueError("observed training dates must fall within the allowed window")
 
     surveillance = make_test_surveillance_inputs(

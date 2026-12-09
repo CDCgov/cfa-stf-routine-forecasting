@@ -241,11 +241,14 @@ def test_load_dataops_nhsn_returns_normalized_source(monkeypatch):
         "resolve_latest_nhsn_release",
         lambda: (True, dt.datetime(2026, 1, 8, 8)),
     )
-    monkeypatch.setattr(
-        data_access,
-        "get_nhsn_hrd",
-        lambda **kwargs: calls.update(kwargs) or source_data.lazy(),
-    )
+
+    def get_nhsn_hrd(**kwargs):
+        calls.update(kwargs)
+        return source_data.lazy().filter(
+            pl.col("date").is_between(kwargs["start_date"], kwargs["end_date"])
+        )
+
+    monkeypatch.setattr(data_access, "get_nhsn_hrd", get_nhsn_hrd)
 
     result = data_access._load_dataops_nhsn(
         disease="covid",
@@ -278,6 +281,7 @@ def test_load_dataops_nhsn_returns_normalized_source(monkeypatch):
         "prelim": True,
         "as_of": dt.datetime(2026, 1, 8, 8),
         "start_date": dt.date(2026, 1, 1),
+        "end_date": dt.date(2026, 1, 7),
         "lazy": True,
     }
 
@@ -286,11 +290,11 @@ def test_load_dataops_nhsn_all_history_uses_minimum_lower_bound(monkeypatch):
     calls = {}
     source_data = pl.DataFrame(
         {
-            "date": [dt.date(2020, 1, 4), dt.date(2026, 1, 10)],
-            "state_abb": ["CA"] * 2,
-            "disease": ["covid"] * 2,
-            "target_type": ["wk inc hosp"] * 2,
-            "value": [3, 6],
+            "date": [dt.date(2020, 1, 4)],
+            "state_abb": ["CA"],
+            "disease": ["covid"],
+            "target_type": ["wk inc hosp"],
+            "value": [3],
         }
     )
     monkeypatch.setattr(
@@ -313,7 +317,6 @@ def test_load_dataops_nhsn_all_history_uses_minimum_lower_bound(monkeypatch):
     )
 
     assert result.first_training_date == dt.date(2020, 1, 4)
-    assert result.data.get_column("date").to_list() == [dt.date(2020, 1, 4)]
     assert calls["start_date"] == dt.date.min
 
 

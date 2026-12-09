@@ -211,27 +211,19 @@ def _load_dataops_nhsn(
         prelim=prelim,
         as_of=version,
         start_date=min_allowed_training_date,
+        end_date=max_allowed_training_date,
         lazy=True,
     )
     freshness = nhsn_freshness(
         selected_version_date=version.date(),
         forecast_date=forecast_date,
     )
-    data = (
-        source_data.lazy()
-        .filter(
-            pl.col("date").is_between(
-                min_allowed_training_date, max_allowed_training_date
-            )
-        )
-        .select(
-            "date",
-            "state_abb",
-            "value",
-            resolution=pl.lit("epiweekly"),
-        )
-        .collect()
-    )
+    data = source_data.select(
+        "date",
+        "state_abb",
+        "value",
+        resolution=pl.lit("epiweekly"),
+    ).collect()
     return NHSNData(
         data=data,
         freshness=freshness,

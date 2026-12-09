@@ -80,15 +80,19 @@ class ReviewedNSSP:
             .filter(pl.col("date").is_between(start_date, end_date))
         )
 
-    def get_nhsn(self, *, lazy, **kwargs):
+    def get_nhsn(self, *, start_date, end_date, lazy, **kwargs):
         assert lazy
-        return pl.DataFrame(
-            {
-                "date": [VINTAGE - age * DAY for age in range(106, 0, -7)],
-                "state_abb": self.loc,
-                "value": list(range(100, 116)),
-            }
-        ).lazy()
+        return (
+            pl.DataFrame(
+                {
+                    "date": [VINTAGE - age * DAY for age in range(106, 0, -7)],
+                    "state_abb": self.loc,
+                    "value": list(range(100, 116)),
+                }
+            )
+            .lazy()
+            .filter(pl.col("date").is_between(start_date, end_date))
+        )
 
     def expected_counts(self, resolution, minimum_reporting_age_days):
         """Compute sums from the calendar, independently of Polars aggregation."""

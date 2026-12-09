@@ -125,17 +125,21 @@ def test_forecast_with_nssp_vintage_one_day_before_forecast_date(
         assert kwargs["as_of"] == version
         assert kwargs["get_exclusions"] is True
         assert kwargs["lazy"] is True
-        return pl.DataFrame(
-            {
-                "date": date,
-                "state_abb": "CA",
-                "disease": disease,
-                "value": value,
-                "exclude": False,
-            }
-            for date in dates
-            for disease, value in [("covid", 10), ("total", 100)]
-        ).lazy()
+        return (
+            pl.DataFrame(
+                {
+                    "date": date,
+                    "state_abb": "CA",
+                    "disease": disease,
+                    "value": value,
+                    "exclude": False,
+                }
+                for date in dates
+                for disease, value in [("covid", 10), ("total", 100)]
+            )
+            .lazy()
+            .filter(pl.col("date").is_between(kwargs["start_date"], kwargs["end_date"]))
+        )
 
     monkeypatch.setattr(data_access, "get_nssp", get_nssp)
     monkeypatch.setattr(

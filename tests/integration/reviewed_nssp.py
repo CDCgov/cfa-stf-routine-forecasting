@@ -49,7 +49,7 @@ class ReviewedNSSP:
             n_lookback_days=LOOKBACK,
         )
 
-    def get_nssp(self, *, get_exclusions, lazy, **kwargs):
+    def get_nssp(self, *, start_date, end_date, get_exclusions, lazy, **kwargs):
         """Simulate the flagged table returned by get_nssp(get_exclusions=True)."""
         assert get_exclusions and lazy
         rows = []
@@ -70,11 +70,15 @@ class ReviewedNSSP:
                         flagged,
                     )
                 )
-        return pl.DataFrame(
-            rows,
-            schema=["date", "state_abb", "disease", "value", "exclude"],
-            orient="row",
-        ).lazy()
+        return (
+            pl.DataFrame(
+                rows,
+                schema=["date", "state_abb", "disease", "value", "exclude"],
+                orient="row",
+            )
+            .lazy()
+            .filter(pl.col("date").is_between(start_date, end_date))
+        )
 
     def get_nhsn(self, *, lazy, **kwargs):
         assert lazy

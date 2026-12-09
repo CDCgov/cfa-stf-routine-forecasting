@@ -107,22 +107,16 @@ def resolve_latest_nssp_version() -> dt.datetime:
     return version
 
 
-def _normalize_nssp_data(
-    source_data: pl.DataFrame | pl.LazyFrame,
-    *,
-    max_allowed_training_date: dt.date,
-) -> pl.DataFrame:
-    """Normalize retained disease and total ED visits."""
+def _normalize_nssp_data(source_data: pl.DataFrame | pl.LazyFrame) -> pl.DataFrame:
+    """Apply review flags and reshape NSSP rows already inside the training window."""
     retained = (
         source_data.lazy()
-        .filter(pl.col("date") <= max_allowed_training_date, ~pl.col("exclude"))
+        .filter(~pl.col("exclude"))
         .select("date", "state_abb", "disease", "value")
         .collect()
     )
     if retained.is_empty():
-        raise ValueError(
-            "No NSSP observations remain within the training window after applying review exclusions"
-        )
+        raise ValueError("No NSSP observations remain after applying review exclusions")
 
     observed_diseases = sorted(
         set(retained["disease"].unique().drop_nulls()) - {"total"}
@@ -185,10 +179,7 @@ def _load_dataops_nssp(
         selected_version_date=version.date(),
         forecast_date=forecast_date,
     )
-    data = _normalize_nssp_data(
-        source_data,
-        max_allowed_training_date=max_allowed_training_date,
-    )
+    data = _normalize_nssp_data(source_data)
     return NSSPData(data=data, freshness=freshness, resolution="daily")
 
 

@@ -93,11 +93,14 @@ def test_load_dataops_nssp_returns_normalized_source(monkeypatch):
         "resolve_latest_nssp_version",
         lambda: dt.datetime(2026, 1, 8, 12),
     )
-    monkeypatch.setattr(
-        data_access,
-        "get_nssp",
-        lambda **kwargs: calls.update(kwargs) or source_data.lazy(),
-    )
+
+    def get_nssp(**kwargs):
+        calls.update(kwargs)
+        return source_data.lazy().filter(
+            pl.col("date").is_between(kwargs["start_date"], kwargs["end_date"])
+        )
+
+    monkeypatch.setattr(data_access, "get_nssp", get_nssp)
 
     result = data_access._load_dataops_nssp(
         loc_abb="CA",
@@ -146,10 +149,7 @@ def test_normalize_nssp_data_requires_one_non_total_disease():
     )
 
     with pytest.raises(ValueError, match="exactly one non-total NSSP disease"):
-        data_access._normalize_nssp_data(
-            source_data,
-            max_allowed_training_date=dt.date(2026, 1, 7),
-        )
+        data_access._normalize_nssp_data(source_data)
 
 
 def test_normalize_nssp_uses_location_specific_review_flags():
@@ -163,7 +163,7 @@ def test_normalize_nssp_uses_location_specific_review_flags():
             "exclude": [True, True, False, False],
         }
     )
-    data = data_access._normalize_nssp_data(source, max_allowed_training_date=date)
+    data = data_access._normalize_nssp_data(source)
     assert data.lazy().select("state_abb", ".variable", ".value").collect().rows() == [
         ("GA", "observed_ed_visits", 10),
         ("GA", "other_ed_visits", 100),
@@ -182,7 +182,7 @@ def test_normalize_nssp_reports_when_all_observations_are_flagged():
         }
     )
     with pytest.raises(ValueError, match="No NSSP observations remain"):
-        data_access._normalize_nssp_data(source, max_allowed_training_date=date)
+        data_access._normalize_nssp_data(source)
 
 
 def test_load_dataops_nssp_all_history_passes_minimum_start_date(monkeypatch):

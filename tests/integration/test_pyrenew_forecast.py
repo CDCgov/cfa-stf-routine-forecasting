@@ -60,7 +60,9 @@ def test_pyrenew_reviewed_nssp(tmp_path, monkeypatch, request, joint):
         rng_key=12345,
     )
     run, training = reviewed.prepare_and_check_inputs(
-        pipeline, minimum_reporting_age_days=1
+        pipeline,
+        minimum_reporting_age_days=1,
+        model_artifacts=("data/model_params.json", "priors.py"),
     )
     data = PyrenewHEWData.from_json(
         run.data_dir / "data_for_model_fit.json",

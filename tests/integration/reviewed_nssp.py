@@ -30,7 +30,7 @@ class ReviewedNSSP:
         self.excluded = {LOOKBACK - 1, LOOKBACK - 2, 54, 55, 7, 3, 1, 0}
         if mature_tail:
             self.excluded.add(2)
-        self.flagged_increment = 0
+        self.flagged_count_increments = {}
         version = dt.datetime.combine(VINTAGE, dt.time())
         monkeypatch.setattr(data_access, "resolve_latest_nssp_version", lambda: version)
         monkeypatch.setattr(data_access, "get_nssp", self.get_nssp)
@@ -61,12 +61,14 @@ class ReviewedNSSP:
                 (self.disease, observed),
                 ("total", observed + other),
             ]:
+                if flagged:
+                    value += self.flagged_count_increments.get(disease, 0)
                 rows.append(
                     (
                         date,
                         self.loc,
                         disease,
-                        value + self.flagged_increment * flagged,
+                        value,
                         flagged,
                     )
                 )
@@ -114,23 +116,28 @@ class ReviewedNSSP:
             counts[date] = sum(observed), sum(other)
         return counts
 
-    def prepare_and_check_inputs(self, pipeline, *, minimum_reporting_age_days):
+    def prepare_and_check_inputs(
+        self, pipeline, *, minimum_reporting_age_days, model_artifacts=()
+    ):
         """Check both serializations before invoking the model executable."""
+        output_dir = pipeline.output_dir
+        pipeline.output_dir = output_dir / "baseline"
+        baseline = pipeline.build_forecast_run()
+        pipeline.prepare_input_artifacts(baseline)
+
+        self.flagged_count_increments = {self.disease: 10_000, "total": 30_000}
+        pipeline.output_dir = output_dir / "perturbed"
         run = pipeline.build_forecast_run()
         pipeline.prepare_input_artifacts(run)
-        paths = list(run.data_dir.glob("*.json"))
-        paths.append(run.data_dir / "combined_data.tsv")
-        paths.extend(run.model_dir.glob("*_input.json"))
-        original = {
-            path.relative_to(run.model_dir): path.read_bytes() for path in paths
-        }
-        self.flagged_increment = 10000
-        run = pipeline.build_forecast_run()
-        pipeline.prepare_input_artifacts(run)
-        for path, contents in original.items():
-            assert (run.model_dir / path).read_bytes() == contents, (
-                f"Flagged counts changed {path}"
-            )
+        assert baseline.model_dir != run.model_dir
+        for path in (
+            "data/combined_data.tsv",
+            "data/data_for_model_fit.json",
+            *model_artifacts,
+        ):
+            baseline_bytes = (baseline.model_dir / path).read_bytes()
+            perturbed_bytes = (run.model_dir / path).read_bytes()
+            assert baseline_bytes == perturbed_bytes, f"Flagged counts changed {path}"
 
         counts = self.expected_counts(run.nssp.resolution, minimum_reporting_age_days)
         combined = pl.scan_csv(

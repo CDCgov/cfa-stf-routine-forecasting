@@ -175,7 +175,7 @@ class MechNSSPDailyConfig(dg.ConfigurableResource):
     """Configuration for the mechanistic daily NSSP model's two assets.
 
     The filter state asset fits and publishes saved filter states; the forecast
-    asset resumes the newest one. Both read the same state root from here.
+    asset resumes the newest one. Both read the same filter state root from here.
     """
 
     # Saved filter states exist for covid only.
@@ -196,14 +196,13 @@ class MechNSSPDailyConfig(dg.ConfigurableResource):
             "filter state's last day; null loads the full history."
         ),
     )
-    filter_state_root: str | None = Field(
-        default=None,
+    filter_state_root: str = Field(
+        default="filter-states" if is_prod() else "test-filter-states",
         description=(
-            "Directory holding the saved filter states. Null uses the shared output "
-            "directory, so they sit beside the forecasts that resume them."
+            "Directory holding the saved filter states: the mounted production or "
+            "test filter state container."
         ),
     )
-    filter_state_prefix: str = "mech-states"
     result_set: str = Field(
         default="hot-start-2026-12",
         description=(

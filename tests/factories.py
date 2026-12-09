@@ -169,23 +169,21 @@ def write_test_mech_filter_state(
     filter_state_date: dt.date = dt.date(2024, 12, 10),
     start_date: dt.date = dt.date(2024, 5, 4),
     n_ahead: int = 42,
-    report_date: dt.date | None = None,
-    prefix: str = "mech-states",
+    version_date: dt.date | None = None,
 ) -> Path:
     """Lay out a saved mechanistic NSSP state as `publish_filter_state` does.
 
     Only the manifest metadata the pipeline reads is written; the parquet tables
     are empty placeholders, so the state can be resolved but not resumed.
     """
-    relative = (
-        Path(prefix)
+    filter_state_dir = (
+        filter_state_root
         / "mech_nssp_daily"
         / disease
         / result_set
         / filter_state_date.isoformat()
         / loc
     )
-    filter_state_dir = filter_state_root / relative
     filter_state_dir.mkdir(parents=True)
     tables = ["particle_weights.parquet", "particles.parquet"]
     for name in tables:
@@ -196,7 +194,7 @@ kind = "split_mixture"
 schema_version = 1
 
 [metadata]
-data_report_date = {(report_date or filter_state_date + dt.timedelta(days=2)).isoformat()}
+version_date = {(version_date or filter_state_date + dt.timedelta(days=2)).isoformat()}
 filter_state_date = {filter_state_date.isoformat()}
 
 [metadata.inputs]

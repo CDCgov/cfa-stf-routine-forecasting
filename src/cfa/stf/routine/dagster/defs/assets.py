@@ -222,13 +222,11 @@ def mech_nssp_daily_filter_state(
     context: dg.OpExecutionContext,
     mech_nssp_daily_config: MechNSSPDailyConfig,
     model_base_config: ModelBaseConfig,
-    output_config: OutputConfig,
 ):
     _run_mech_nssp_daily_filter_state(
         context,
         mech_nssp_daily_config,
         model_base_config,
-        output_config,
     )
 
 

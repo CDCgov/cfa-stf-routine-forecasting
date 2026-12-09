@@ -12,6 +12,8 @@ def main() -> None:
         mounts=[
             "stf-routine-forecasting-prod-output",
             "stf-routine-forecasting-test-output",
+            "stf-routine-forecasting-prod-filter-states",
+            "stf-routine-forecasting-test-filter-states",
         ],
         max_autoscale_nodes=400,
         low_priority_nodes=0,

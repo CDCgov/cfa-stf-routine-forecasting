@@ -205,12 +205,9 @@ def test_mech_nssp_daily_config_defaults():
     assert config.n_threads == 4
     assert config.seed is None
     assert config.timeout_seconds == 3600
-    # States sit in the shared output directory unless redirected.
-    assert config.filter_state_root is None
-    assert (config.filter_state_prefix, config.result_set) == (
-        "mech-states",
-        "hot-start-2026-12",
-    )
+    # Outside production, filter states are read from the test container.
+    assert config.filter_state_root == "test-filter-states"
+    assert config.result_set == "hot-start-2026-12"
     assert config.revision_margin_days == 0
     assert config.filter_state_fit_timeout_seconds == 10800
 
@@ -241,13 +238,12 @@ def test_mech_nssp_daily_runner_keeps_its_own_recent_day_exclusion(monkeypatch):
         asset_config.MechNSSPDailyConfig(result_set="a-result-set", seed=5),
     )
 
-    # With no filter_state_root set, states are read from the shared output directory.
+    # Filter states come from their own root; forecasts go to the output directory.
     resolve_filter_state.assert_called_once_with(
-        "default-output",
+        "test-filter-states",
         loc="CA",
         disease="covid",
         result_set="a-result-set",
-        prefix="mech-states",
         forecast_date=dt.date(2026, 9, 9),
     )
     forecast.assert_called_once_with(
@@ -255,9 +251,8 @@ def test_mech_nssp_daily_runner_keeps_its_own_recent_day_exclusion(monkeypatch):
         loc="CA",
         output_dir=Path("default-output/2026-09-09_forecasts/run"),
         n_lookback_days=None,
-        filter_state_root="default-output",
+        filter_state_root="test-filter-states",
         result_set="a-result-set",
-        filter_state_prefix="mech-states",
         # The location override reaches the model's own field (2); the shared
         # default of 1 does not.
         exclude_last_n_days=2,
@@ -336,16 +331,14 @@ def test_mech_nssp_daily_filter_state_runner_fits_into_the_configured_filter_sta
             filter_state_fit_timeout_seconds=None,
         ),
         _model_base_config({}),
-        asset_config.OutputConfig(output_basedir="default-output"),
     )
 
     fit_filter_state.assert_called_once_with(
         disease="covid",
         loc="CA",
-        report_date=dt.date(2026, 9, 9),
+        version_date=dt.date(2026, 9, 9),
         filter_state_root="a-state-root",
         result_set="a-result-set",
-        filter_state_prefix="mech-states",
         revision_margin_days=3,
         n_threads=4,
         timeout_seconds=None,

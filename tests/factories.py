@@ -158,3 +158,53 @@ def make_test_forecast_run(
         surveillance=surveillance,
         requested_window=forecast_window,
     )
+
+
+def write_test_mech_filter_state(
+    filter_state_root: Path,
+    *,
+    loc: str = "CA",
+    disease: str = "covid",
+    result_set: str = "test-set",
+    filter_state_date: dt.date = dt.date(2024, 12, 10),
+    start_date: dt.date = dt.date(2024, 5, 4),
+    n_ahead: int = 42,
+    version_date: dt.date | None = None,
+) -> Path:
+    """Lay out a saved mechanistic NSSP state as `publish_filter_state` does.
+
+    Only the manifest metadata the pipeline reads is written; the parquet tables
+    are empty placeholders, so the state can be resolved but not resumed.
+    """
+    filter_state_dir = (
+        filter_state_root
+        / "mech_nssp_daily"
+        / disease
+        / result_set
+        / filter_state_date.isoformat()
+        / loc
+    )
+    filter_state_dir.mkdir(parents=True)
+    tables = ["particle_weights.parquet", "particles.parquet"]
+    for name in tables:
+        (filter_state_dir / name).touch()
+    (filter_state_dir / "manifest.toml").write_text(
+        f"""
+kind = "split_mixture"
+schema_version = 1
+
+[metadata]
+version_date = {(version_date or filter_state_date + dt.timedelta(days=2)).isoformat()}
+filter_state_date = {filter_state_date.isoformat()}
+
+[metadata.inputs]
+disease = "{disease}"
+location = "{loc.lower()}"
+n_ahead = {n_ahead}
+start_date = {start_date.isoformat()}
+
+[metadata.provenance]
+julia_version = "1.13.4"
+"""
+    )
+    return filter_state_dir

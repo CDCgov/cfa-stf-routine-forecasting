@@ -72,15 +72,21 @@ image = f"{registry}/{local_workdir.name}:{tag}"
 
 # Output volume mount strings
 
-# Azure Batch writes outputs directly to blob storage.
+# Azure Batch writes outputs directly to blob storage. Saved filter states for the
+# mechanistic NSSP model persist across runs, so they have their own containers.
 azure_blob_mounts = [
     f"stf-routine-forecasting-prod-output:{container_workdir}/output",
     f"stf-routine-forecasting-test-output:{container_workdir}/test-output",
+    f"stf-routine-forecasting-prod-filter-states:{container_workdir}/filter-states",
+    f"stf-routine-forecasting-test-filter-states:{container_workdir}/test-filter-states",
 ]
 
-# Local runs are non-production, so they use one output directory.
+# Local runs are non-production, so they use the test directories.
 local_output_mount = (
     f"{local_workdir / 'test-output'}:{container_workdir / 'test-output'}"
+)
+local_filter_state_mount = (
+    f"{local_workdir / 'test-filter-states'}:{container_workdir / 'test-filter-states'}"
 )
 
 # Execution Configuration
@@ -109,7 +115,7 @@ docker_execution_config = ExecutionConfig(
                     # Store outputs on the host so they persist after the
                     # container exits.
                 ]
-                + [local_output_mount]
+                + [local_output_mount, local_filter_state_mount]
             },
         },
     ),

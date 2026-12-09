@@ -4,6 +4,7 @@ Tests are organized to match the `cfa.stf.routine` package layout:
 
 - `data/`: tests for `cfa.stf.routine.data`
 - `nowcastautogp/`: tests for `cfa.stf.routine.nowcastautogp`
+- `AlgebraicEpiModels/mech_nssp_daily_covid/`: tests for `cfa.stf.routine.AlgebraicEpiModels.mech_nssp_daily_covid`
 - `fable/`: tests for `cfa.stf.routine.fable`
 - `pyrenew_hew/`: tests for `cfa.stf.routine.pyrenew_hew`
 - `utils/`: tests for `cfa.stf.routine.utils`
@@ -14,11 +15,13 @@ The data source can also be selected explicitly with `--e2e-data-mode real|mock`
 
 Each model has a standalone `just` recipe that runs one disease/location pair.
 The PyRenew recipe runs the H, E, and HE versions once each; the NowcastAutoGP recipe runs weekly NHSN counts, weekly NSSP percentages, daily NSSP disease counts, and daily NSSP other counts.
+The mechanistic daily NSSP recipe first fits a small saved filter state, then resumes it; it runs for covid only.
 
 ```bash
 just test-fable mock CA covid
 just test-pyrenew mock CA covid
 just test-nowcastautogp mock CA covid
+just test-mech-nssp-daily mock CA covid
 ```
 
 Replace `mock` with `real` to use CFA DataOps data.

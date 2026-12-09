@@ -4,6 +4,9 @@ from pathlib import Path
 
 import pytest
 
+from cfa.stf.routine.AlgebraicEpiModels.mech_nssp_daily_covid import (
+    forecast_mech_nssp_daily,
+)
 from cfa.stf.routine.fable import forecast_fable
 from cfa.stf.routine.nowcastautogp import forecast_nowcastautogp
 from cfa.stf.routine.pyrenew_hew import forecast_pyrenew
@@ -61,6 +64,41 @@ from cfa.stf.routine.pyrenew_hew import forecast_pyrenew
                 "timeout_seconds": 1800,
             },
             id="nowcastautogp",
+        ),
+        pytest.param(
+            forecast_mech_nssp_daily,
+            "MechNSSPDailyPipeline",
+            {
+                "disease": "covid",
+                "forecast_date": dt.date(2026, 1, 7),
+                "loc": "CA",
+                "output_dir": Path("mech-output"),
+                "n_lookback_days": 94,
+                "filter_state_root": Path("state-store"),
+                "result_set": "a-result-set",
+                "exclude_last_n_days": 1,
+                "n_threads": 3,
+                "seed": 99,
+                "timeout_seconds": 900,
+                "reporting_delay_pmf": [0.25, 0.75],
+                "fail_on_stale_data": True,
+            },
+            {
+                "disease": "covid",
+                "loc": "CA",
+                "output_dir": Path("mech-output"),
+                "n_lookback_days": 94,
+                "exclude_last_n_days": 1,
+                "filter_state_root": Path("state-store"),
+                "result_set": "a-result-set",
+                "forecast_date": dt.date(2026, 1, 7),
+                "fail_on_stale_data": True,
+                "n_threads": 3,
+                "seed": 99,
+                "reporting_delay_pmf": [0.25, 0.75],
+                "timeout_seconds": 900,
+            },
+            id="mech-nssp-daily",
         ),
         pytest.param(
             forecast_fable,

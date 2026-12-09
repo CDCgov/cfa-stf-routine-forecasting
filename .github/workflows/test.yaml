@@ -41,6 +41,9 @@ jobs:
 
       - name: Set up routine forecasting Julia
         uses: ./.github/actions/setup-routine-forecasting-julia
+        with:
+          # The fast suite runs Julia for NowcastAutoGP only.
+          projects: nowcastautogp
 
       - name: Set up routine forecasting R
         uses: ./.github/actions/setup-routine-forecasting-r

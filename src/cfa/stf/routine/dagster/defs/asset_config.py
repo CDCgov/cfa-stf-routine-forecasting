@@ -6,7 +6,7 @@ from zoneinfo import ZoneInfo
 
 import dagster as dg
 from cfa.stf.forecasttools import LOCATION_LIST
-from cfa_dagster import GraphDimension
+from cfa_dagster import GraphDimension, GraphDimensionExclusion
 from cfa_dagster import is_production as is_prod
 from pydantic import Field
 
@@ -171,6 +171,85 @@ class NowcastAutoGPEPctEpiweeklyConfig(dg.ConfigurableResource):
     )
 
 
+class MechNSSPDailyConfig(dg.ConfigurableResource):
+    """Configuration for the mechanistic daily NSSP model's two assets.
+
+    The filter state asset fits and publishes saved filter states; the forecast
+    asset resumes the newest one. Both read the same filter state root from here.
+    """
+
+    # Saved filter states exist for covid only.
+    diseases: GraphDimensionExclusion[Disease] = GraphDimensionExclusion(  # type: ignore[reportInvalidTypeForm]
+        [disease for disease in DISEASES if disease != "covid"]
+    )
+    exclude_last_n_days: int = Field(
+        default=0,
+        description=(
+            "Recent days to leave out of this model's input. The model weights the "
+            "provisional tail itself, so it does not take the shared default."
+        ),
+    )
+    n_lookback_days: int | None = Field(
+        default=None,
+        description=(
+            "Training lookback. It must reach back to the day after the saved "
+            "filter state's last day; null loads the full history."
+        ),
+    )
+    filter_state_root: str = Field(
+        default="filter-states" if is_prod() else "test-filter-states",
+        description=(
+            "Directory holding the saved filter states: the mounted production or "
+            "test filter state container."
+        ),
+    )
+    result_set: str = Field(
+        default="hot-start-2026-12",
+        description=(
+            "Set of saved filter states to publish to and resume from. Published "
+            "filter states are never replaced, so refitting the same days needs a new name."
+        ),
+    )
+    revision_margin_days: int = Field(
+        default=0,
+        ge=0,
+        description=(
+            "Filter state fit only: end the filter state this many days before the last fully "
+            "reported day, on days less exposed to revision."
+        ),
+    )
+    filter_state_fit_timeout_seconds: float | None = Field(
+        default=10800,
+        gt=0,
+        allow_inf_nan=False,
+        description=(
+            "Filter state fit only: maximum Julia subprocess runtime in seconds for each "
+            "location. Null disables the timeout."
+        ),
+    )
+    n_threads: int = Field(
+        default=4,
+        ge=1,
+        description=(
+            "Julia threads. The saved filter states were fitted with 4; the threaded "
+            "filter is only reproducible at a fixed thread count."
+        ),
+    )
+    seed: int | None = Field(
+        default=None,
+        description="Base seed. Null uses the seed stored in the saved filter state.",
+    )
+    timeout_seconds: float | None = Field(
+        default=3600,
+        gt=0,
+        allow_inf_nan=False,
+        description=(
+            "Forecast only: maximum Julia subprocess runtime in seconds for each "
+            "location. Null disables the timeout."
+        ),
+    )
+
+
 class WModelExclusions(dg.ConfigurableResource):
     # only covid is valid for W
     diseases: GraphDimension[Disease] = GraphDimension(["covid"])  # type: ignore[reportInvalidTypeForm]
@@ -185,6 +264,7 @@ def resources():
             "pyrenew_config": PyrenewConfig(),
             "nowcastautogp_e_pct_epiweekly_config": NowcastAutoGPEPctEpiweeklyConfig(),
             "fable_e_other_config": FableEOtherConfig(),
+            "mech_nssp_daily_config": MechNSSPDailyConfig(),
             "w_model_exclusions": WModelExclusions(),
         }
     )

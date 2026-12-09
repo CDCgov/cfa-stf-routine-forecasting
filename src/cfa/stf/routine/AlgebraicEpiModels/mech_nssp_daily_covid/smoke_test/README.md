@@ -1,0 +1,27 @@
+# CA COVID smoke test on Azure Batch
+
+Run these commands from the repository root on a CFA VAP VM with Azure access to create a Batch pool, submit Dagster runs, and read the test containers.
+The container image for the checked-out branch must already be built and pushed to Azure Container Registry.
+
+```bash
+smoke_dir=src/cfa/stf/routine/AlgebraicEpiModels/mech_nssp_daily_covid/smoke_test
+result_set="ca-smoke-$(date -u +%Y%m%dT%H%M%SZ)"
+
+uv run --locked python "$smoke_dir/setup_test_pool.py" &&
+    uv run --locked python "$smoke_dir/run_prebake.py" "$result_set" &&
+    uv run --locked python "$smoke_dir/run_warm_start.py" "$result_set"
+```
+
+The setup script uses the routine forecasting mount configuration on `stf-mech-nssp-smoke-ca`, with autoscaling capped at one node.
+It skips creation if the pool already exists.
+Pass the same `--pool-name` to all three scripts to use a different pool.
+The pool scales down when idle, so a run may wait for a node and an image pull.
+
+Wait for the pre-bake to succeed before running the warm start.
+Both scripts select CA, COVID-19, and the latest Dagster daily partition.
+Pass the same result set to both scripts.
+Use a fresh result set to force a new fit.
+
+- The pre-bake writes `manifest.toml` and Parquet files under `mech_nssp_daily/covid/<result_set>/<filter_state_date>/CA/` in `stf-routine-forecasting-test-filter-states`.
+- The warm start writes `filter_state.json`, `resume_diagnostics.toml`, and `samples.parquet` under `<forecast_date>_forecasts/<execution>/CA/covid/mech_nssp_daily/` in `stf-routine-forecasting-test-output`.
+  Check `filter_state.json` for the saved state it resumed.

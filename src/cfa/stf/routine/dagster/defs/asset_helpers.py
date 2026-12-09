@@ -7,8 +7,19 @@ import dagster as dg
 from pyrenew_multisignal.hew.utils import flags_from_hew_letters
 
 from cfa.stf.routine._paths import PRODUCTION_PRIORS
+from cfa.stf.routine.AlgebraicEpiModels.mech_nssp_daily_covid.filter_state import (
+    MissingFilterStateError,
+    resolve_filter_state,
+)
+from cfa.stf.routine.AlgebraicEpiModels.mech_nssp_daily_covid.fit_mech_nssp_daily_filter_state import (
+    main as fit_mech_nssp_daily_filter_state,
+)
+from cfa.stf.routine.AlgebraicEpiModels.mech_nssp_daily_covid.forecast_mech_nssp_daily import (
+    main as forecast_mech_nssp_daily,
+)
 from cfa.stf.routine.dagster.defs.asset_config import (
     FableEOtherConfig,
+    MechNSSPDailyConfig,
     ModelBaseConfig,
     NowcastAutoGPEPctEpiweeklyConfig,
     OutputConfig,
@@ -187,6 +198,92 @@ def _run_nowcastautogp_e_pct_epiweekly(
         n_threads=nowcastautogp_e_pct_epiweekly_config.n_threads,
         timeout_seconds=nowcastautogp_e_pct_epiweekly_config.timeout_seconds,
         nowcast_source_name="none",
+        forecast_date=forecast_date,
+        fail_on_stale_data=loc_config.fail_on_stale_data,
+        logger=context.log,
+    )
+
+
+def _run_mech_nssp_daily_filter_state(
+    context: dg.OpExecutionContext,
+    mech_nssp_daily_config: MechNSSPDailyConfig,
+    model_base_config: ModelBaseConfig,
+) -> None:
+    """Fit and publish one location's saved filter state for the mechanistic NSSP model."""
+    disease = model_base_config.diseases.current_value
+    location = model_base_config.locations.current_value
+    version_date = dt.datetime.strptime(context.partition_key, "%Y-%m-%d").date()
+    loc_config = model_base_config.get_by_location(location)
+    context.log.info(f"mech_nssp_daily_config: '{mech_nssp_daily_config}'")
+
+    fit_mech_nssp_daily_filter_state(
+        disease=disease,
+        loc=location,
+        version_date=version_date,
+        filter_state_root=mech_nssp_daily_config.filter_state_root,
+        result_set=mech_nssp_daily_config.result_set,
+        revision_margin_days=mech_nssp_daily_config.revision_margin_days,
+        n_threads=mech_nssp_daily_config.n_threads,
+        timeout_seconds=mech_nssp_daily_config.filter_state_fit_timeout_seconds,
+        fail_on_stale_data=loc_config.fail_on_stale_data,
+        logger=context.log,
+    )
+
+
+def _run_mech_nssp_daily(
+    context: dg.OpExecutionContext,
+    mech_nssp_daily_config: MechNSSPDailyConfig,
+    model_base_config: ModelBaseConfig,
+    output_config: OutputConfig,
+) -> None:
+    """Resume the mechanistic daily NSSP model from a saved filter state."""
+    _throw_if_backfill(context, daily_partitions_def)
+
+    disease = model_base_config.diseases.current_value
+    location = model_base_config.locations.current_value
+    forecast_date = dt.datetime.strptime(context.partition_key, "%Y-%m-%d").date()
+    loc_config = model_base_config.get_by_location(location)
+    mech_nssp_daily_config = model_base_config.apply_location_overrides(
+        location, mech_nssp_daily_config
+    )
+    context.log.debug(f"loc_config: '{loc_config}'")
+    context.log.info(f"mech_nssp_daily_config: '{mech_nssp_daily_config}'")
+
+    # Not every location need have a fitted filter state. A location without one is
+    # skipped; a result set with no filter states at all raises.
+    filter_state_root = mech_nssp_daily_config.filter_state_root
+    try:
+        resolve_filter_state(
+            filter_state_root,
+            loc=location,
+            disease=disease,
+            result_set=mech_nssp_daily_config.result_set,
+            forecast_date=forecast_date,
+        )
+    except MissingFilterStateError as error:
+        context.log.warning(f"Skipping {location} {disease}: {error}")
+        return
+
+    daily_forecast_output_dir = Path(
+        output_config.output_basedir,
+        f"{context.partition_key}_forecasts",
+    )
+    daily_forecast_output_dir = dagster_execution_directory(
+        context, daily_forecast_output_dir
+    )
+    context.log.info(f"Will write to: {daily_forecast_output_dir}")
+
+    forecast_mech_nssp_daily(
+        disease=disease,
+        loc=location,
+        output_dir=daily_forecast_output_dir,
+        n_lookback_days=mech_nssp_daily_config.n_lookback_days,
+        filter_state_root=filter_state_root,
+        result_set=mech_nssp_daily_config.result_set,
+        exclude_last_n_days=mech_nssp_daily_config.exclude_last_n_days,
+        n_threads=mech_nssp_daily_config.n_threads,
+        seed=mech_nssp_daily_config.seed,
+        timeout_seconds=mech_nssp_daily_config.timeout_seconds,
         forecast_date=forecast_date,
         fail_on_stale_data=loc_config.fail_on_stale_data,
         logger=context.log,

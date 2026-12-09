@@ -57,7 +57,7 @@ class FablePipeline(ForecastPipeline):
 
     @property
     def minimum_reporting_age_days(self) -> int:
-        return 3
+        return 4
 
     def run_model(self, run: ForecastRun) -> None:
         self.logger.info("Performing fable E-other forecasting")

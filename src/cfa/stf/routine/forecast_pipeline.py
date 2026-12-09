@@ -63,8 +63,8 @@ class ForecastPipeline(ABC):
 
     @property
     def minimum_reporting_age_days(self) -> int:
-        """Required observation age in days, relative to the day before the forecast."""
-        return 0
+        """Minimum days between an eligible observation and the forecast date."""
+        return 1
 
     def validate_configuration(self) -> None:
         """Validate model-specific configuration before loading data."""

@@ -90,24 +90,27 @@ class ReviewedNSSP:
             }
         ).lazy()
 
-    def expected_counts(self, resolution, maturity):
+    def expected_counts(self, resolution, minimum_reporting_age_days):
         """Compute sums from the calendar, independently of Polars aggregation."""
         counts = {}
+        cutoff = VINTAGE - dt.timedelta(days=minimum_reporting_age_days)
         for age in reversed(range(LOOKBACK)):
             date = VINTAGE - (age + 1) * DAY
+            if date > cutoff:
+                continue
             if resolution == "epiweekly":
                 if date.weekday() != 5 or age + 6 >= LOOKBACK:
                     continue
                 ages = range(age, age + 7)
             else:
                 ages = [age]
-            if self.excluded.intersection(ages) or age < maturity:
+            if self.excluded.intersection(ages):
                 continue
             observed, other = zip(*(daily_counts(a) for a in ages))
             counts[date] = sum(observed), sum(other)
         return counts
 
-    def prepare_and_check_inputs(self, pipeline, *, maturity):
+    def prepare_and_check_inputs(self, pipeline, *, minimum_reporting_age_days):
         """Check both serializations before invoking the model executable."""
         run = pipeline.build_forecast_run()
         pipeline.prepare_input_artifacts(run)
@@ -125,7 +128,7 @@ class ReviewedNSSP:
                 f"Flagged counts changed {path}"
             )
 
-        counts = self.expected_counts(run.nssp.resolution, maturity)
+        counts = self.expected_counts(run.nssp.resolution, minimum_reporting_age_days)
         combined = pl.scan_csv(
             run.data_dir / "combined_data.tsv", separator="\t", try_parse_dates=True
         )

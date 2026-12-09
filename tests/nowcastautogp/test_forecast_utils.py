@@ -177,7 +177,7 @@ def test_forecast_with_nssp_vintage_one_day_before_forecast_date(
 
 @pytest.mark.parametrize(
     ("nowcast_source_name", "expected"),
-    [("none", 3), ("reporting-delay", 0), ("hubverse", 0)],
+    [("none", 4), ("reporting-delay", 1), ("hubverse", 1)],
 )
 def test_pipeline_declares_reporting_maturity(tmp_path, nowcast_source_name, expected):
     pipeline = _pipeline(tmp_path, nowcast_source_name=nowcast_source_name)

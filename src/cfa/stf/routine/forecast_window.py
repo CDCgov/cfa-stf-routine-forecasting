@@ -14,7 +14,7 @@ class ForecastWindow:
 
     forecast_date: dt.date
     n_lookback_days: int | None = None
-    minimum_reporting_age_days: int = 0
+    minimum_reporting_age_days: int = 1
 
     def __post_init__(self) -> None:
         if self.n_lookback_days is not None and self.n_lookback_days <= 0:
@@ -23,10 +23,10 @@ class ForecastWindow:
             raise ValueError("minimum_reporting_age_days must be nonnegative.")
         if (
             self.n_lookback_days is not None
-            and self.minimum_reporting_age_days >= self.n_lookback_days
+            and self.minimum_reporting_age_days > self.n_lookback_days
         ):
             raise ValueError(
-                "minimum_reporting_age_days must be less than n_lookback_days."
+                "minimum_reporting_age_days must be at most n_lookback_days."
             )
 
     @property
@@ -42,10 +42,7 @@ class ForecastWindow:
     @property
     def max_allowed_training_date(self) -> dt.date:
         """Latest date that may be retained for training."""
-        # Age zero is the day immediately before the forecast date.
-        return self.forecast_date - dt.timedelta(
-            days=self.minimum_reporting_age_days + 1
-        )
+        return self.forecast_date - dt.timedelta(days=self.minimum_reporting_age_days)
 
     @property
     def forecast_through(self) -> dt.date:

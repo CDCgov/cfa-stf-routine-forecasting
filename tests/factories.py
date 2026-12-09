@@ -96,16 +96,19 @@ def make_test_forecast_run(
     first_training_date: dt.date | None = None,
     max_allowed_training_date: dt.date | None = None,
     last_training_date: dt.date | None = None,
-    minimum_reporting_age_days: int = 0,
+    minimum_reporting_age_days: int = 1,
     model_name: str = "test_model",
     loc_pop: int = 1,
     nhsn_prelim: bool = False,
     sources: Collection[ForecastSourceName] = ("nssp", "nhsn"),
 ) -> ForecastRun:
     """Build internally consistent state for one test forecast run."""
-    expected_max_allowed_training_date = forecast_date - dt.timedelta(
-        days=minimum_reporting_age_days + 1
+    forecast_window = ForecastWindow(
+        forecast_date=forecast_date,
+        n_lookback_days=n_lookback_days,
+        minimum_reporting_age_days=minimum_reporting_age_days,
     )
+    expected_max_allowed_training_date = forecast_window.max_allowed_training_date
     if max_allowed_training_date is None:
         max_allowed_training_date = expected_max_allowed_training_date
     elif max_allowed_training_date != expected_max_allowed_training_date:
@@ -114,11 +117,6 @@ def make_test_forecast_run(
             "minimum_reporting_age_days"
         )
 
-    forecast_window = ForecastWindow(
-        forecast_date=forecast_date,
-        n_lookback_days=n_lookback_days,
-        minimum_reporting_age_days=minimum_reporting_age_days,
-    )
     expected_min_allowed_training_date = forecast_window.min_allowed_training_date
     if (
         min_allowed_training_date is not None

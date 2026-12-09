@@ -70,6 +70,8 @@ def test_fable_reviewed_nssp(tmp_path, request, monkeypatch, resolution, step):
         ed_visit_input_resolution=resolution,
         n_samples=40,
     )
-    run, training = reviewed.prepare_and_check_inputs(pipeline, maturity=3)
+    run, training = reviewed.prepare_and_check_inputs(
+        pipeline, minimum_reporting_age_days=4
+    )
     pipeline.run_model(run)
     assert_forecast_dates(run.model_dir, "other_ed_visits", max(training), step)

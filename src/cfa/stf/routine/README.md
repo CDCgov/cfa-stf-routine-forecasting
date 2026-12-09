@@ -110,7 +110,7 @@ When the snapshot or its matching review date is missing, the upstream loader wa
 Flagged disease and total counts are removed before weekly aggregation, model serialization, and plotting.
 Epiweekly NSSP totals require seven retained daily observations.
 Canonical reviews currently cover NSSP.
-Models that require mature observations set `minimum_reporting_age_days` internally.
+Models set `minimum_reporting_age_days` internally as the minimum number of calendar days between an eligible observation and the forecast date.
 The run's `forecast_window` records this requirement.
 Output paths are determined by execution, location, disease, and model, independently of the training window.
 The resulting layout is:
@@ -183,7 +183,7 @@ Keeping those methods common preserves data freshness checks and compatible outp
 For daily models, forecasting often means generating `run.n_forecast_days` days from that observed last training date through `run.forecast_through`.
 See the Fable and PyRenew implementations.
 Fable and NowcastAutoGP without a nowcast source use data through four calendar days before the forecast date.
-PyRenew and NowcastAutoGP with a nowcast source can use observations through the previous day.
+PyRenew and NowcastAutoGP with a nowcast source default to one day, which sets the inclusive upper training bound to the day before the forecast date.
 
 ## 4. Add orchestration explicitly
 

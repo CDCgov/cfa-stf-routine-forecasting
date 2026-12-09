@@ -120,7 +120,7 @@ def test_nowcastautogp_reviewed_nssp(
         n_threads=2,
     )
     run, training = reviewed.prepare_and_check_inputs(
-        pipeline, maturity=3 if source == "none" else 0
+        pipeline, minimum_reporting_age_days=4 if source == "none" else 1
     )
     payload = json.loads((run.model_dir / f"{run.model_name}_input.json").read_text())
     assert payload["dates"] == [date.isoformat() for date in training]

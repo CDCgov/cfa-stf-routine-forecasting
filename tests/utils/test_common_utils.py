@@ -25,10 +25,12 @@ class TestValidationUtils:
             "expected_max_allowed",
         ),
         [
-            (90, 0, dt.date(2024, 9, 22), dt.date(2024, 12, 20)),
-            (90, 5, dt.date(2024, 9, 22), dt.date(2024, 12, 15)),
-            (1_200, 5, dt.date(2022, 3, 1), dt.date(2024, 12, 15)),
-            (None, 5, dt.date(2022, 3, 1), dt.date(2024, 12, 15)),
+            (90, 0, dt.date(2024, 9, 22), dt.date(2024, 12, 21)),
+            (90, 1, dt.date(2024, 9, 22), dt.date(2024, 12, 20)),
+            (90, 4, dt.date(2024, 9, 22), dt.date(2024, 12, 17)),
+            (4, 4, dt.date(2024, 12, 17), dt.date(2024, 12, 17)),
+            (1_200, 6, dt.date(2022, 3, 1), dt.date(2024, 12, 15)),
+            (None, 6, dt.date(2022, 3, 1), dt.date(2024, 12, 15)),
         ],
     )
     def test_forecast_window_boundaries(
@@ -60,9 +62,9 @@ class TestValidationUtils:
     @pytest.mark.parametrize(
         ("n_lookback_days", "minimum_reporting_age_days", "message"),
         [
-            (0, 0, "n_lookback_days must be positive"),
+            (0, 1, "n_lookback_days must be positive"),
             (7, -1, "minimum_reporting_age_days must be nonnegative"),
-            (7, 7, "minimum_reporting_age_days must be less than n_lookback_days"),
+            (7, 8, "minimum_reporting_age_days must be at most n_lookback_days"),
         ],
     )
     def test_forecast_window_rejects_invalid_configuration(
@@ -79,7 +81,7 @@ class TestValidationUtils:
         window = ForecastWindow(
             forecast_date=dt.date(2026, 9, 8),
             n_lookback_days=150,
-            minimum_reporting_age_days=3,
+            minimum_reporting_age_days=4,
         )
 
         assert window.forecast_through == dt.date(2026, 10, 3)
@@ -88,7 +90,7 @@ class TestValidationUtils:
         window = ForecastWindow(
             forecast_date=dt.date(2026, 9, 8),
             n_lookback_days=None,
-            minimum_reporting_age_days=30,
+            minimum_reporting_age_days=31,
         )
 
         assert window.min_allowed_training_date == dt.date(2022, 3, 1)

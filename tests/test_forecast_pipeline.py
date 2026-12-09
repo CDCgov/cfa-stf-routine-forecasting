@@ -20,7 +20,7 @@ class TestPipeline(ForecastPipeline):
         *,
         events=None,
         ed_visit_input_resolution="daily",
-        minimum_reporting_age_days=0,
+        minimum_reporting_age_days=1,
         **kwargs,
     ):
         super().__init__(**kwargs)
@@ -60,7 +60,7 @@ def _pipeline(
     events=None,
     fail_on_stale_data=False,
     ed_visit_input_resolution="daily",
-    minimum_reporting_age_days=0,
+    minimum_reporting_age_days=1,
     n_lookback_days=90,
 ):
     return TestPipeline(
@@ -201,9 +201,9 @@ def test_reporting_maturity_limits_training_without_moving_forecast_horizon(
 
     assert baseline_run.first_training_date == constrained_run.first_training_date
     assert baseline_run.last_training_date == dt.date(2024, 12, 19)
-    assert constrained_run.last_training_date == dt.date(2024, 12, 15)
+    assert constrained_run.last_training_date == dt.date(2024, 12, 16)
     assert baseline_run.forecast_through == constrained_run.forecast_through
-    assert constrained_run.right_truncation_offset == 4
+    assert constrained_run.right_truncation_offset == 3
 
 
 @pytest.mark.parametrize("failure_stage", [None, "postprocess"])

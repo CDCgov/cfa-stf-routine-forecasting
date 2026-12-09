@@ -59,7 +59,9 @@ def test_pyrenew_reviewed_nssp(tmp_path, monkeypatch, request, joint):
         n_samples=40,
         rng_key=12345,
     )
-    run, training = reviewed.prepare_and_check_inputs(pipeline, maturity=0)
+    run, training = reviewed.prepare_and_check_inputs(
+        pipeline, minimum_reporting_age_days=1
+    )
     data = PyrenewHEWData.from_json(
         run.data_dir / "data_for_model_fit.json",
         fit_ed_visits=True,

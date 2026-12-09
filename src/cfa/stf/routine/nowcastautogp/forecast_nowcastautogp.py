@@ -183,7 +183,9 @@ class NowcastAutoGPPipeline(ForecastPipeline):
 
     @property
     def minimum_reporting_age_days(self) -> int:
-        return 3 if self.nowcast_source_name == "none" else 0
+        if self.nowcast_source_name == "none":
+            return 4
+        return super().minimum_reporting_age_days
 
     def validate_configuration(self) -> None:
         if self.timeout_seconds is not None and (

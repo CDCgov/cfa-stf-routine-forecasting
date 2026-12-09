@@ -216,6 +216,7 @@ Nothing is held back from the model: `exclude_last_n_days` defaults to 0 for thi
 ### Dagster
 
 Both assets run for COVID-19 only and share the `mech_nssp_daily_config` resource, so they agree on `result_set` and `filter_state_root`.
+The [CA smoke test](smoke_test/README.md) runs both assets on Azure Batch with the test containers.
 
   | Asset                          | Group                      | Runs                                                                |
   | ------------------------------ | -------------------------- | ------------------------------------------------------------------- |

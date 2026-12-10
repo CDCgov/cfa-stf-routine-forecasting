@@ -27,6 +27,7 @@ dependencies = [
     "pydantic",
     "pygit2>=1.17.0",
     "pyrenew",
+    "scipy",
     "pypdf>=6.10.1",
     "py-yaml12",
 ]
@@ -108,7 +109,7 @@ skip_covered = true
 [tool.uv.sources]
 cfa-dagster = { git = "https://github.com/cdcgov/cfa-dagster", rev = "v1.7.3" }
 cfa-cloudops = { git = "https://github.com/CDCgov/cfa-cloudops.git" }
-pyrenew = { git = "https://github.com/CDCgov/PyRenew", rev = "e33942f4b7cf7a935afa6534f39b5e5c796a3774" } # pragma: allowlist secret
+pyrenew = { git = "https://github.com/CDCgov/PyRenew", rev = "10b6969c71204b29ea25834f186fd16afde3c780" } # pragma: allowlist secret
 polarbayes = { git = "https://github.com/cdcgov/polarbayes", rev = "main" }
 cfa-stf-data = { git = "https://github.com/CDCgov/cfa-stf-data", rev = "main" }
 cfa-stf-forecasttools = { git = "https://github.com/CDCgov/cfa-stf-forecasttools", rev = "main" }

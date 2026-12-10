@@ -787,6 +787,7 @@ dependencies = [
     { name = "pygit2" },
     { name = "pypdf" },
     { name = "pyrenew" },
+    { name = "scipy" },
 ]
 
 [package.dev-dependencies]
@@ -830,7 +831,8 @@ requires-dist = [
     { name = "pydantic" },
     { name = "pygit2", specifier = ">=1.17.0" },
     { name = "pypdf", specifier = ">=6.10.1" },
-    { name = "pyrenew", git = "https://github.com/CDCgov/PyRenew?rev=e33942f4b7cf7a935afa6534f39b5e5c796a3774" },
+    { name = "pyrenew", git = "https://github.com/CDCgov/PyRenew?rev=10b6969c71204b29ea25834f186fd16afde3c780" },
+    { name = "scipy" },
 ]
 
 [package.metadata.requires-dev]
@@ -3742,7 +3744,7 @@ wheels = [
 [[package]]
 name = "pyrenew"
 version = "0.1.7"
-source = { git = "https://github.com/CDCgov/PyRenew?rev=e33942f4b7cf7a935afa6534f39b5e5c796a3774#e33942f4b7cf7a935afa6534f39b5e5c796a3774" }
+source = { git = "https://github.com/CDCgov/PyRenew?rev=10b6969c71204b29ea25834f186fd16afde3c780#10b6969c71204b29ea25834f186fd16afde3c780" }
 dependencies = [
     { name = "jax" },
     { name = "numpy" },

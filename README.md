@@ -9,7 +9,8 @@ The STF Routine Forecasting project contains code for producing short-term forec
 - [NowcastAutoGP](src/cfa/stf/routine/nowcastautogp)
 - [fable](src/cfa/stf/routine/fable)
 
-PyRenew forecasting and its dependent Fable fusion assets are temporarily unavailable while the replacement `pyrenew_builder` package is developed.
+PyRenew forecasting and its dependent Fable fusion assets are temporarily unavailable in the pipeline.
+The [replacement builder package](src/cfa/stf/routine/pyrenew_builder/README.md) supports standalone model fitting and date-labeled predictions.
 The reusable fusion and postprocessing utilities remain available.
 
 NowcastAutoGP test coverage is included in the `pipelines` coverage badge above rather than reported separately.

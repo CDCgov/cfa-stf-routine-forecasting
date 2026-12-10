@@ -15,13 +15,14 @@ Existing implementations are useful references:
 - [`fable/forecast_fable.py`](fable/forecast_fable.py) is the smallest example.
 - [`nowcastautogp/forecast_nowcastautogp.py`](nowcastautogp/forecast_nowcastautogp.py) shows a model with its own configuration, input conversion, and external runtime.
 
-PyRenew and its dependent fusion assets are temporarily unregistered while `pyrenew_builder` is developed.
-The PyRenew dependency is pinned to commit `e33942f4b7cf7a935afa6534f39b5e5c796a3774`; the replacement package and output adapter will be implemented separately.
+PyRenew and its dependent fusion assets are temporarily unregistered.
+The [builder package](pyrenew_builder/README.md) provides standalone H, E, and HE model construction, fitting, and dated predictions using PyRenew commit `10b6969c71204b29ea25834f186fd16afde3c780`.
 
-The adapter should retain upstream quantity names while documenting their meaning: `predicted` is the expected count conditional on one posterior draw, and `observed` is a posterior predictive count sampled with observation noise.
-Use `observed` for forecast count samples.
+PyRenew's `modeldata` tables use `quantity="expected"` for the expected count conditional on one posterior draw and `quantity="posterior_predictive"` for a count sampled with observation noise.
+These correspond to the former `predicted` and `observed` quantities.
+Use posterior predictive counts for forecast samples.
 The output names `observed_ed_visits` and `observed_hospital_admissions` refer to those simulated counts, not historical data.
-Output adaptation, its compatibility tests, and reconnection to Fable fusion belong to the implementation stage.
+Conversion to routine's forecast sample schema, pipeline integration, and reconnection to Fable fusion remain subsequent steps.
 
 ## 1. Create the model package
 

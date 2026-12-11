@@ -95,3 +95,72 @@ def test_reporting_cutoff_before_ed_endpoint(model, surveillance):
     )
     assert not after_cutoff["used_in_likelihood"].any()
     assert np.isfinite(after_cutoff["value"].drop_nulls().to_numpy()).all()
+
+
+@pytest.mark.parametrize("cutoff", [date(2024, 12, 10), date(2024, 12, 16)])
+def test_explicit_reporting_cutoff(model, surveillance, cutoff):
+    if "ed" not in model.observations:
+        with pytest.raises(ValueError, match="unconfigured observations.*ed"):
+            prepare_data(
+                model,
+                surveillance,
+                location="CA",
+                reporting_cutoff_dates={"ed": cutoff},
+            )
+        return
+    default = prepare_data(model, surveillance, location="CA")
+    data = prepare_data(
+        model, surveillance, location="CA", reporting_cutoff_dates={"ed": cutoff}
+    )
+    assert (
+        data.model_kwargs["ed"]["right_truncation_offset"]
+        == (cutoff - data.training_end).days
+    )
+    assert data.training_start == default.training_start
+    assert data.training_end == default.training_end
+    assert surveillance.nssp.freshness.selected_version_date == date(2024, 12, 13)
+    ed = data.aligned_observations.filter(pl.col("observation") == "ed")
+    after_cutoff = ed.filter(pl.col("period_end") > cutoff)
+    assert not after_cutoff["used_in_likelihood"].any()
+    if cutoff == date(2024, 12, 10):
+        # PMF[0] > 0 means the cutoff day itself still enters the likelihood.
+        assert ed.filter(pl.col("period_end") == cutoff)["used_in_likelihood"].item()
+        assert after_cutoff["value"].drop_nulls().to_list() == [9, 8]
+    else:
+        assert ed.filter(pl.col("used_in_likelihood")).height == 10
+    if "hospital" in model.observations:
+        hospital = pl.col("observation") == "hospital"
+        assert data.aligned_observations.filter(hospital).equals(
+            default.aligned_observations.filter(hospital)
+        )
+    prediction = data.for_prediction(end_date=date(2024, 12, 28))
+    assert prediction.model_kwargs["ed"]["right_truncation_offset"] is None
+    assert (
+        date(2024, 12, 12)
+        in prediction.output_rows.filter(pl.col("observation") == "ed")["period_end"]
+    )
+
+
+def test_unknown_reporting_cutoff(model, surveillance):
+    with pytest.raises(ValueError, match="unconfigured observations.*nssp"):
+        prepare_data(
+            model,
+            surveillance,
+            location="CA",
+            reporting_cutoff_dates={"nssp": date(2024, 12, 10)},
+        )
+
+
+def test_hospital_cutoff_requires_reporting_adjustment(model, surveillance):
+    message = (
+        "requires reporting adjustment"
+        if "hospital" in model.observations
+        else "unconfigured observations"
+    )
+    with pytest.raises(ValueError, match=message):
+        prepare_data(
+            model,
+            surveillance,
+            location="CA",
+            reporting_cutoff_dates={"hospital": date(2024, 12, 7)},
+        )

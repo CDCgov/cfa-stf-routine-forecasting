@@ -71,7 +71,26 @@ When configuring parallel chains, provide enough JAX devices before importing JA
 `prepare_data` creates `ObservationData` and calls `prepare_model_data`.
 It does not calculate array offsets or pad observation vectors.
 Hospital dates are Saturday period ends.
-NSSP's reporting cutoff is its selected version date minus one day, preserving the former reporting-age convention.
+By default, NSSP's reporting cutoff is its selected version date minus one day, preserving the former reporting-age convention.
+Supply an explicit per-signal reporting reference date with `reporting_cutoff_dates`, keyed by model observation name:
+
+```python
+from datetime import timedelta
+
+data = prepare_data(
+    model,
+    surveillance,
+    location=location,
+    reporting_cutoff_dates={"ed": forecast_date - timedelta(days=1)},
+)
+```
+
+Overrides do not change the selected data vintage or mutate the supplied surveillance inputs.
+Only processes with reporting-delay adjustment accept a reporting cutoff; the selected H/HE hospital process has no such adjustment, so a `"hospital"` cutoff raises an error.
+On the cutoff date, the ED reporting proportion is `reporting_delay_pmf[0]`; the date can still contribute to fitting.
+Later ED observations are excluded from the likelihood but remain visible in `aligned_observations` and still determine the training bounds.
+To remove a suspect observation on or before the reporting cutoff, apply a review exclusion or filter its input row before preparation.
+Reporting cutoffs are distinct from the last observation date to retain.
 Signed reporting offsets are handled upstream without adding zeros to the reporting PMF.
 
 The training window spans the earliest supplied period start through the latest period end of the selected signals.

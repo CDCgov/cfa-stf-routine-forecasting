@@ -30,6 +30,7 @@ from cfa.stf.routine.AlgebraicEpiModels.mech_nssp_daily_covid.prep_mech_nssp_dai
 from cfa.stf.routine.data.data_access import ForecastSourceName
 from cfa.stf.routine.forecast_pipeline import ForecastPipeline
 from cfa.stf.routine.forecast_run import ForecastRun
+from cfa.stf.routine.forecast_window import ForecastWindow
 from cfa.stf.routine.run_storage import write_json
 from cfa.stf.routine.utils.language_utils import run_julia_script
 
@@ -110,7 +111,7 @@ class MechNSSPDailyPipeline(ForecastPipeline):
             loc=self.loc,
             disease=self.disease,
             result_set=self.result_set,
-            forecast_date=self.requested_window.forecast_date,
+            forecast_date=self.forecast_date,
         )
 
     def validate_configuration(self) -> None:
@@ -122,7 +123,11 @@ class MechNSSPDailyPipeline(ForecastPipeline):
             raise ValueError("n_threads must be at least 1")
 
         state = self.resolve_filter_state()
-        window = self.requested_window
+        window = ForecastWindow(
+            forecast_date=self.forecast_date,
+            n_lookback_days=self.n_lookback_days,
+            minimum_reporting_age_days=self.minimum_reporting_age_days,
+        )
         first_new_day = state.filter_state_date + dt.timedelta(days=1)
         if window.forecast_date <= first_new_day:
             raise ValueError(
@@ -222,7 +227,6 @@ def main(
     n_lookback_days: int | None,
     filter_state_root: Path | str,
     result_set: str,
-    exclude_last_n_days: int = 0,
     n_threads: int | str = 4,
     seed: int | None = None,
     reporting_delay_pmf: list[float] | None = None,
@@ -240,7 +244,6 @@ def main(
         loc=loc,
         output_dir=output_dir,
         n_lookback_days=n_lookback_days,
-        exclude_last_n_days=exclude_last_n_days,
         filter_state_root=filter_state_root,
         result_set=result_set,
         logger=logger,

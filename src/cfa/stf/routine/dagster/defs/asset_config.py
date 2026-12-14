@@ -169,13 +169,6 @@ class MechNSSPDailyConfig(dg.ConfigurableResource):
     diseases: GraphDimensionExclusion[Disease] = GraphDimensionExclusion(  # type: ignore[reportInvalidTypeForm]
         [disease for disease in DISEASES if disease != "covid"]
     )
-    exclude_last_n_days: int = Field(
-        default=0,
-        description=(
-            "Recent days to leave out of this model's input. The model weights the "
-            "provisional tail itself, so it does not take the shared default."
-        ),
-    )
     n_lookback_days: int | None = Field(
         default=None,
         description=(

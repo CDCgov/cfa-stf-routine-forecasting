@@ -204,7 +204,6 @@ def _run_mech_nssp_daily_filter_state(
     disease = model_base_config.diseases.current_value
     location = model_base_config.locations.current_value
     version_date = dt.datetime.strptime(context.partition_key, "%Y-%m-%d").date()
-    loc_config = model_base_config.get_by_location(location)
     context.log.info(f"mech_nssp_daily_config: '{mech_nssp_daily_config}'")
 
     fit_mech_nssp_daily_filter_state(
@@ -216,7 +215,7 @@ def _run_mech_nssp_daily_filter_state(
         revision_margin_days=mech_nssp_daily_config.revision_margin_days,
         n_threads=mech_nssp_daily_config.n_threads,
         timeout_seconds=mech_nssp_daily_config.filter_state_fit_timeout_seconds,
-        fail_on_stale_data=loc_config.fail_on_stale_data,
+        fail_on_stale_data=model_base_config.fail_on_stale_data,
         logger=context.log,
     )
 
@@ -233,11 +232,9 @@ def _run_mech_nssp_daily(
     disease = model_base_config.diseases.current_value
     location = model_base_config.locations.current_value
     forecast_date = dt.datetime.strptime(context.partition_key, "%Y-%m-%d").date()
-    loc_config = model_base_config.get_by_location(location)
     mech_nssp_daily_config = model_base_config.apply_location_overrides(
         location, mech_nssp_daily_config
     )
-    context.log.debug(f"loc_config: '{loc_config}'")
     context.log.info(f"mech_nssp_daily_config: '{mech_nssp_daily_config}'")
 
     # Not every location need have a fitted filter state. A location without one is
@@ -271,12 +268,11 @@ def _run_mech_nssp_daily(
         n_lookback_days=mech_nssp_daily_config.n_lookback_days,
         filter_state_root=filter_state_root,
         result_set=mech_nssp_daily_config.result_set,
-        exclude_last_n_days=mech_nssp_daily_config.exclude_last_n_days,
         n_threads=mech_nssp_daily_config.n_threads,
         seed=mech_nssp_daily_config.seed,
         timeout_seconds=mech_nssp_daily_config.timeout_seconds,
         forecast_date=forecast_date,
-        fail_on_stale_data=loc_config.fail_on_stale_data,
+        fail_on_stale_data=model_base_config.fail_on_stale_data,
         logger=context.log,
     )
 

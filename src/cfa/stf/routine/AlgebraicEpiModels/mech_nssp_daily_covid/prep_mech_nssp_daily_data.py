@@ -27,7 +27,6 @@ def _extract_daily_counts(
     data = (
         source.data.filter(
             (pl.col(".variable") == COUNT_VARIABLE)
-            & (pl.col("data_type") == "train")
             & pl.col(".value").is_not_null()
             & pl.col(".value").cast(pl.Float64).is_finite()
         )

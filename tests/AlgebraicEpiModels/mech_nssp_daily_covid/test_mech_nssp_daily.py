@@ -118,7 +118,6 @@ def julia_fit(monkeypatch, tmp_path):
         pl.lit("CA").alias("state_abb"),
         pl.lit("observed_ed_visits").alias(".variable"),
         pl.lit(50.0).alias(".value"),
-        pl.lit("train").alias("data_type"),
         pl.lit("daily").alias("resolution"),
     )
 

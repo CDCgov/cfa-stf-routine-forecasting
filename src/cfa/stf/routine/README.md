@@ -203,7 +203,7 @@ Models, fusion, and postprocessing share `resources.output_config.config.output_
 The output root defaults to `output` in production and `test-output` otherwise.
 Set `n_lookback_days` in each model's resource config: `fable_e_other_config`, `pyrenew_config`, `nowcastautogp_e_pct_epiweekly_config`, or `mech_nssp_daily_config`.
 Fable and PyRenew default to 150 days; NowcastAutoGP defaults to all supported history (`null`) in production and 150 days otherwise.
-The mechanistic daily NSSP model defaults to all supported history, because its data must reach back to its saved filter state, and it has its own `exclude_last_n_days`, defaulting to 0.
+The mechanistic daily NSSP model defaults to all supported history, because its data must reach back to its saved filter state.
 An explicitly set `n_lookback_days` in `model_base_config.config_overrides` takes precedence for that location across models; omitting it preserves each model's setting, while `null` selects all supported history.
 Set `fail_on_stale_data` in `model_base_config` to apply one stale-input policy across locations.
 Remove `exclude_last_n_days` from saved Dagster launch configurations and retire `--exclude-last-n-days` and `--exclude-date-ranges` from standalone invocations.

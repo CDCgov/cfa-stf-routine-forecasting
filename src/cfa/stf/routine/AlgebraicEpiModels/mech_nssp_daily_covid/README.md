@@ -211,7 +211,8 @@ Each reported day carries its count as reported and its reporting fraction $f$.
 The fraction comes from the NNH right-truncation distribution for the location, looked up at the NSSP version date: it is the cumulative distribution at the day's age in days before that date, and 1 once the distribution is complete.
 The filter state fit finds its reporting fractions the same way.
 
-Nothing is held back from the model: `exclude_last_n_days` defaults to 0 for this model, because it weights the provisional tail by its reporting fractions.
+Recent provisional days are not held back, because the model weights them by their reporting fractions.
+Days flagged by the NSSP review exclusions are dropped when the data are loaded, as for every model, and the model treats them as gaps.
 
 ### Dagster
 
@@ -227,7 +228,7 @@ The filter state asset has no automation condition and no sensor, and the foreca
 A forecast resumes whichever filter state is newest, so a week without a refit still runs.
 
 - **Filter state fit settings:** `revision_margin_days` and `filter_state_fit_timeout_seconds`.
-- **Forecast settings:** `seed`, `timeout_seconds`, `n_lookback_days` and `exclude_last_n_days`.
+- **Forecast settings:** `seed`, `timeout_seconds` and `n_lookback_days`.
 - **Shared:** `result_set`, `filter_state_root` and `n_threads`.
 
 When forecasting, a location with no published filter state is skipped with a warning.

@@ -33,7 +33,6 @@ from cfa.stf.routine.utils.data_utils import aggregate_nssp_to_epiweekly
 
 FORECAST_DIR_NAME = f"{FORECAST_DATE.isoformat()}_forecasts"
 N_LOOKBACK_DAYS = 42
-EXCLUDE_LAST_N_DAYS = 1
 MECH_RESULT_SET = "integration-test"
 MECH_FILTER_STATE_HISTORY_DAYS = 100
 MECH_INITIALISATION_AGE_DAYS = 21
@@ -107,6 +106,9 @@ def patch_dataops_with_mock_data(monkeypatch) -> None:
         "load_surveillance_inputs",
         load_surveillance_inputs,
     )
+    monkeypatch.setattr(
+        mech_filter_state_module, "load_surveillance_inputs", load_surveillance_inputs
+    )
     patch_model_pmfs(monkeypatch)
 
 
@@ -140,9 +142,6 @@ def patch_model_pmfs(monkeypatch) -> None:
         mech_filter_state_module,
         "get_nnh_right_truncation_pmf",
         lambda **kwargs: RIGHT_TRUNCATION_PMF.copy(),
-    )
-    monkeypatch.setattr(
-        mech_filter_state_module, "load_surveillance_inputs", load_surveillance_inputs
     )
 
 

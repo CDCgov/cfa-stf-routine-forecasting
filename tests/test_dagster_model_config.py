@@ -194,8 +194,6 @@ def test_mech_nssp_daily_config_defaults():
 
     # The saved states exist for covid only.
     assert set(config.diseases.values) == {"flu", "rsv"}
-    # Unlike the shared default of 1: the model weights the provisional tail itself.
-    assert config.exclude_last_n_days == 0
     assert config.n_lookback_days is None
     assert config.n_threads == 4
     assert config.seed is None
@@ -224,7 +222,7 @@ def _run_mech_nssp_daily_helper(monkeypatch, model_config, **base_overrides):
     return context, forecast
 
 
-def test_mech_nssp_daily_runner_keeps_its_own_recent_day_exclusion(monkeypatch):
+def test_mech_nssp_daily_runner_reads_filter_states_from_their_own_root(monkeypatch):
     resolve_filter_state = Mock()
     monkeypatch.setattr(asset_helpers, "resolve_filter_state", resolve_filter_state)
 
@@ -248,21 +246,12 @@ def test_mech_nssp_daily_runner_keeps_its_own_recent_day_exclusion(monkeypatch):
         n_lookback_days=None,
         filter_state_root="test-filter-states",
         result_set="a-result-set",
-        # The location override reaches the model's own field (2); the shared
-        # default of 1 does not.
-        exclude_last_n_days=2,
         n_threads=4,
         seed=5,
         timeout_seconds=3600,
         forecast_date=dt.date(2026, 9, 9),
         fail_on_stale_data=True,
         logger=context.log,
-    )
-    assert (
-        asset_config.ModelBaseConfig(exclude_last_n_days=1)
-        .apply_location_overrides("US", asset_config.MechNSSPDailyConfig())
-        .exclude_last_n_days
-        == 0
     )
 
 

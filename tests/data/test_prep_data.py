@@ -4,7 +4,6 @@ from dataclasses import replace
 
 import polars as pl
 import pytest
-from cfa.stf.forecasttools import read_tabular
 from polars.testing import assert_frame_equal
 from tests.factories import make_test_forecast_run
 
@@ -80,8 +79,14 @@ def test_serialize_data_handles_present_sources(
             "hospital_admissions",
         }
 
-    combined_data = read_tabular(forecast_run.data_dir / "combined_data.tsv")
-    assert set(combined_data.get_column(".variable")) == expected_variables
+    combined_data = pl.scan_csv(
+        forecast_run.data_dir / "combined_data.tsv", separator="\t"
+    )
+    assert "data_type" not in combined_data.collect_schema()
+    assert (
+        set(combined_data.select(pl.col(".variable").unique()).collect().to_series())
+        == expected_variables
+    )
 
 
 def test_serialize_data_uses_run_ed_visits_for_both_artifacts(tmp_path):
@@ -89,9 +94,8 @@ def test_serialize_data_uses_run_ed_visits_for_both_artifacts(tmp_path):
         output_dir=tmp_path,
         sources=("nssp",),
     )
-    dates = pl.date_range(dt.date(2025, 1, 5), dt.date(2025, 1, 18), eager=True)
+    dates = pl.date_range(dt.date(2025, 1, 5), dt.date(2025, 1, 11), eager=True)
     variables = ("observed_ed_visits", "other_ed_visits")
-    max_allowed_training_date = dt.date(2025, 1, 11)
     observed_ed_visits = range(1, len(dates) + 1)
     other_ed_visits = 9
     nssp_data = pl.DataFrame(
@@ -103,11 +107,6 @@ def test_serialize_data_uses_run_ed_visits_for_both_artifacts(tmp_path):
                 value
                 for observed in observed_ed_visits
                 for value in (observed, other_ed_visits)
-            ],
-            "data_type": [
-                "train" if date <= max_allowed_training_date else "eval"
-                for date in dates
-                for _variable in variables
             ],
             "resolution": ["daily" for _date in dates for _ in variables],
         }
@@ -135,27 +134,24 @@ def test_serialize_data_uses_run_ed_visits_for_both_artifacts(tmp_path):
         "other_ed_visits": [63],
     }
 
-    combined_data = read_tabular(forecast_run.data_dir / "combined_data.tsv")
-    weekly_ed_data = combined_data.filter(
-        pl.col(".variable").is_in(
-            [
-                "observed_ed_visits",
-                "other_ed_visits",
-                "prop_disease_ed_visits",
-            ]
+    weekly_ed_data = (
+        pl.scan_csv(
+            forecast_run.data_dir / "combined_data.tsv",
+            separator="\t",
+            try_parse_dates=True,
         )
-    ).select("date", "data_type", ".variable", ".value")
+        .select("date", ".variable", ".value")
+        .collect()
+    )
     expected = pl.DataFrame(
         {
-            "date": [dt.date(2025, 1, 11)] * 3 + [dt.date(2025, 1, 18)] * 3,
-            "data_type": ["train"] * 3 + ["eval"] * 3,
+            "date": [dt.date(2025, 1, 11)] * 3,
             ".variable": [
                 "observed_ed_visits",
                 "other_ed_visits",
                 "prop_disease_ed_visits",
-            ]
-            * 2,
-            ".value": [28.0, 63.0, 28 / 91, 77.0, 63.0, 77 / 140],
+            ],
+            ".value": [28.0, 63.0, 28 / 91],
         }
     )
     assert_frame_equal(weekly_ed_data, expected)

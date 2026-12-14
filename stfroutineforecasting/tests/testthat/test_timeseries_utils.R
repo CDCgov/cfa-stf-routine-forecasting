@@ -11,7 +11,7 @@ common_required_columns <- c(
 
 base_date <- as.Date("2024-01-01")
 
-test_that("load_training_data returns training rows without data_type", {
+test_that("load_training_data reshapes the retained ED observations", {
   withr::with_tempdir({
     model_dir <- fs::path(
       "2026-09-02-12-00-00_run",
@@ -24,7 +24,6 @@ test_that("load_training_data returns training rows without data_type", {
       date = rep(base_date + 0:2, each = 2),
       geo_value = "CA",
       disease = "covid",
-      data_type = rep(c("train", "train", "eval"), each = 2),
       .variable = rep(c("observed_ed_visits", "other_ed_visits"), 3),
       .value = c(10, 90, 11, 99, 12, 108),
       resolution = "daily"
@@ -36,8 +35,9 @@ test_that("load_training_data returns training rows without data_type", {
 
     result <- load_training_data(model_dir)
 
-    expect_equal(result$data$date, base_date + 0:1)
-    expect_false("data_type" %in% colnames(result$data))
+    expect_equal(result$data$date, base_date + 0:2)
+    expect_equal(result$data$observed_ed_visits, c(10, 11, 12))
+    expect_equal(result$data$other_ed_visits, c(90, 99, 108))
     expect_equal(result$geo_value, "CA")
     expect_equal(result$disease, "covid")
     expect_equal(result$resolution, "daily")

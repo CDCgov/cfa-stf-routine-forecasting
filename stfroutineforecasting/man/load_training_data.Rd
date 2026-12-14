@@ -25,4 +25,5 @@ A list with:
 Loads and preprocesses training data for timeseries
 forecasting models in the format expected by
 the forecasting functions.
+The input file contains only retained observations.
 }

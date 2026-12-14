@@ -67,7 +67,7 @@ def test_write_json_serializes_forecast_metadata(tmp_path):
         "window": {
             "forecast_date": "2026-09-02",
             "n_lookback_days": 150,
-            "exclude_last_n_days": 0,
+            "minimum_reporting_age_days": 1,
         },
         "source": str(tmp_path / "source"),
     }

@@ -13,7 +13,6 @@ from plotnine import (
     geom_step,
     ggplot,
     labs,
-    scale_color_manual,
     scale_fill_brewer,
     scale_x_date,
     scale_y_continuous,
@@ -81,7 +80,11 @@ def make_forecast_figure(
     """Build a plotnine plot for one location/disease/resolution/variable series."""
     if y_transform not in ("identity", "log10"):
         raise ValueError("y_transform must be 'identity' or 'log10'")
-    location, disease, _, variable = ci.select(SERIES_COLUMNS).unique().row(0)
+    ci_rows = ci.lazy()
+    observations = dat.lazy()
+    location, disease, _, variable = (
+        ci_rows.select(SERIES_COLUMNS).unique().collect().row(0)
+    )
     proportion = variable.startswith("prop")
     core = (
         "Emergency Department Visits"
@@ -94,62 +97,61 @@ def make_forecast_figure(
     y_limits = None
     subtitle = None
     if y_transform == "log10":
-        ci = (
-            ci.lazy()
-            .with_columns(
-                pl.when(
-                    pl.col(".value", ".upper").is_finite()
-                    & (pl.col(".value", ".upper") > 0)
-                )
-                .then(pl.col(".value", ".upper"))
-                .otherwise(None),
-                # log10(0) is -inf, which plotnine clips at the panel edge.
-                pl.when(pl.col(".lower").is_finite() & (pl.col(".lower") >= 0))
-                .then(pl.col(".lower"))
-                .otherwise(None),
+        ci_rows = ci_rows.with_columns(
+            pl.when(
+                pl.col(".value", ".upper").is_finite()
+                & (pl.col(".value", ".upper") > 0)
             )
-            .collect()
+            .then(pl.col(".value", ".upper"))
+            .otherwise(None),
+            # log10(0) is -inf, which plotnine clips at the panel edge.
+            pl.when(pl.col(".lower").is_finite() & (pl.col(".lower") >= 0))
+            .then(pl.col(".lower"))
+            .otherwise(None),
         )
-        dat = (
-            dat.lazy()
-            .with_columns(
-                pl.when(pl.col(".value").is_finite() & (pl.col(".value") > 0))
-                .then(pl.col(".value"))
-                .otherwise(None)
-                .alias(".value")
-            )
-            .collect()
+        observations = observations.with_columns(
+            pl.when(pl.col(".value").is_finite() & (pl.col(".value") > 0))
+            .then(pl.col(".value"))
+            .otherwise(None)
+            .alias(".value")
         )
-        has_positive_ci = ci.select(
+        positive_ci = ci_rows.select(
             pl.any_horizontal(pl.col(".value", ".lower", ".upper") > 0).any()
-        ).item()
-        has_positive_data = dat.select((pl.col(".value") > 0).any()).item()
-        if not has_positive_ci and not has_positive_data:
+        )
+        positive_data = observations.select((pl.col(".value") > 0).any())
+        if not any(
+            result.item() for result in pl.collect_all([positive_ci, positive_data])
+        ):
             y_limits = (1, 10)
             subtitle = "No positive values to display on a log10 scale."
 
     plot = ggplot()
+    date = pl.col("date")
     for width in reversed(CI_WIDTHS):
-        band = ci.filter(pl.col(".width") == width).sort("date")
         # Expand each interval to its neighboring date midpoints so ribbons
         # retain centered steps, including half days for irregular date gaps.
-        band = band.with_columns(pl.col("date").cast(pl.Datetime("us")))
-        date = pl.col("date")
-        band = band.with_columns(
-            pl.concat_list(
-                (date - date.diff() / 2).fill_null(date),
-                (date + (date.shift(-1) - date) / 2).fill_null(date),
-            ).alias("date"),
-            pl.lit(f"{width:.0%}").alias("interval_width"),
-        ).explode("date")
+        band = (
+            ci_rows.filter(pl.col(".width") == width)
+            .sort("date")
+            .with_columns(date.cast(pl.Datetime("us")))
+            .with_columns(
+                date=pl.concat_list(
+                    (date - date.diff() / 2).fill_null(date),
+                    (date + (date.shift(-1) - date) / 2).fill_null(date),
+                ),
+                interval_width=pl.lit(f"{width:.0%}"),
+            )
+            .explode("date", empty_as_null=False)
+            .collect()
+        )
         plot += geom_ribbon(
             band,
             aes(x="date", ymin=".lower", ymax=".upper", fill="interval_width"),
             color="none",
             na_rm=True,
         )
-    median = ci.filter(pl.col(".width") == CI_WIDTHS[0]).sort("date")
-    median_count = median[".value"].is_not_null().sum()
+    median = ci_rows.filter(pl.col(".width") == CI_WIDTHS[0]).sort("date").collect()
+    median_count = median.height - median[".value"].null_count()
     if median_count >= 2:
         plot += geom_step(
             median,
@@ -164,7 +166,12 @@ def make_forecast_figure(
         )
     return (
         plot
-        + geom_point(dat, aes(x="date", y=".value", color="data_type"), na_rm=True)
+        + geom_point(
+            observations.collect(),
+            aes(x="date", y=".value"),
+            color="deeppink",
+            na_rm=True,
+        )
         + scale_x_date(name="Date")
         + scale_y_continuous(
             name=f"Proportion of {core}" if proportion else core,
@@ -176,12 +183,6 @@ def make_forecast_figure(
             name="Credible Interval Width",
             limits=[f"{width:.0%}" for width in reversed(CI_WIDTHS)],
             breaks=[f"{width:.0%}" for width in CI_WIDTHS],
-        )
-        + scale_color_manual(
-            name="Data Type",
-            values={"eval": "#c0ff3e", "train": "deeppink"},
-            breaks=["train", "eval"],
-            labels=["Train", "Eval"],
         )
         + labs(title=f"{prefix} {core} in {location}", subtitle=subtitle)
         + theme_minimal()

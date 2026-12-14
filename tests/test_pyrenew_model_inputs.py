@@ -21,7 +21,7 @@ from tests.factories import make_test_forecast_run
 
 
 @pytest.mark.parametrize("fit_hospital_admissions", [False, True])
-@pytest.mark.parametrize("omitted_days, expected_fraction", [(0, 0.25), (1, 0.75)])
+@pytest.mark.parametrize("omitted_days", [0, 1])
 @patch(
     "cfa.stf.routine.pyrenew_hew.model_inputs.approx_lognorm", return_value=(1.2, 0.3)
 )
@@ -35,7 +35,6 @@ def test_pyrenew_reporting_age_with_nssp_vintage_one_day_before_forecast_date(
     tmp_path,
     fit_hospital_admissions,
     omitted_days,
-    expected_fraction,
 ):
     pipeline = PyRenewPipeline(
         disease="covid",
@@ -65,6 +64,21 @@ def test_pyrenew_reporting_age_with_nssp_vintage_one_day_before_forecast_date(
         freshness=replace(
             run.nssp.freshness, selected_version_date=dt.date(2026, 10, 31)
         ),
+    )
+    # Keep an interior report at age 3. Counting rows from the end would
+    # give it an age of 1 when the latest report is present.
+    interior_date = dt.date(2026, 10, 27)
+    nssp_data = nssp.data.lazy()
+    nssp = replace(
+        nssp,
+        data=pl.concat(
+            [
+                nssp_data,
+                nssp_data.head(2).with_columns(date=interior_date),
+            ]
+        )
+        .sort("date", ".variable")
+        .collect(),
     )
     nhsn = run.nhsn
     if fit_hospital_admissions:
@@ -107,7 +121,11 @@ def test_pyrenew_reporting_age_with_nssp_vintage_one_day_before_forecast_date(
         return samples["observed_ed_visits"]["fn"].mean
 
     fraction = observation_mean(data.right_truncation_offset) / observation_mean(None)
-    assert fraction.tolist() == pytest.approx([1.0, expected_fraction])
+    retained = [dt.date(2026, 10, 1), interior_date, run.nssp.last_training_date]
+    cdf = [0.25, 0.75, 1.0]
+    vintage = run.nssp.freshness.selected_version_date
+    expected = [cdf[min((vintage - date).days - 1, len(cdf) - 1)] for date in retained]
+    assert fraction.tolist() == pytest.approx(expected)
 
 
 def _run(tmp_path):
@@ -117,7 +135,6 @@ def _run(tmp_path):
         loc="CA",
         forecast_date=dt.date(2026, 7, 28),
         first_training_date=dt.date(2026, 4, 29),
-        max_allowed_training_date=dt.date(2026, 7, 27),
         model_name="pyrenew_e",
         loc_pop=39_000_000,
     )

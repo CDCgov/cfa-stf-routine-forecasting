@@ -36,7 +36,6 @@ def _run(
         disease=disease,
         loc=loc,
         forecast_date=forecast_date,
-        max_allowed_training_date=forecast_date - dt.timedelta(days=1),
         model_name="nowcastautogp_nhsn_epiweekly",
         sources={"nhsn"},
     )

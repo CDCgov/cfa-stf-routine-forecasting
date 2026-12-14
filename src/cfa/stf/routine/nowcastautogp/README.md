@@ -36,8 +36,8 @@ Percentage inputs are calculated from the aggregated disease and other-visit cou
 
 Nowcast modes are:
 
-- `none`: fit from the observed series only, omitting at least the three most recent available calendar days;
-- `reporting-delay`: inflate the recent tail of a count series using a reporting-delay PMF;
+- `none`: fit from retained observations dated at least four calendar days before the forecast date;
+- `reporting-delay`: adjust retained recent counts using their calendar reporting ages and a reporting-delay PMF;
 - `hubverse`: read probabilistic NHSN trajectories from one materialized `model-output/CFA-nowcastNHSN/*.parquet` artifact.
 
 ## Files

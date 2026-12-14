@@ -245,13 +245,17 @@ def make_surveillance_inputs(
     location_data = _location_data(locations)
     location_by_abbr = {item.abbr: item for item in location_data}
     disease_index = diseases.index(disease)
-    nssp_data = _make_nssp(
-        locations=location_data,
-        diseases=diseases,
-    ).filter(
-        pl.col("state_abb") == location,
-        pl.col("disease").is_in([disease, "total"]),
-        pl.col("date") >= min_allowed_training_date,
+    nssp_data = (
+        _make_nssp(locations=location_data, diseases=diseases)
+        .lazy()
+        .filter(
+            pl.col("state_abb") == location,
+            pl.col("disease").is_in([disease, "total"]),
+            pl.col("date").is_between(
+                min_allowed_training_date, max_allowed_training_date
+            ),
+        )
+        .with_columns(exclude=pl.lit(False))
     )
     nhsn_data = _make_nhsn(
         location=location_by_abbr[location],
@@ -276,10 +280,7 @@ def make_surveillance_inputs(
 
     nssp = (
         NSSPData(
-            data=_normalize_nssp_data(
-                nssp_data,
-                max_allowed_training_date=max_allowed_training_date,
-            ),
+            data=_normalize_nssp_data(nssp_data),
             freshness=nssp_freshness,
             resolution="daily",
         )
@@ -289,20 +290,19 @@ def make_surveillance_inputs(
     nhsn = (
         NHSNData(
             data=(
-                nhsn_data.filter(pl.col("date") >= min_allowed_training_date)
-                .with_columns(
-                    data_type=pl.when(pl.col("date") <= max_allowed_training_date)
-                    .then(pl.lit("train"))
-                    .otherwise(pl.lit("eval")),
-                    resolution=pl.lit("epiweekly"),
+                nhsn_data.lazy()
+                .filter(
+                    pl.col("date").is_between(
+                        min_allowed_training_date, max_allowed_training_date
+                    )
                 )
                 .select(
                     "date",
                     "state_abb",
                     "value",
-                    "data_type",
-                    "resolution",
+                    resolution=pl.lit("epiweekly"),
                 )
+                .collect()
             ),
             freshness=nhsn_freshness,
             prelim=False,

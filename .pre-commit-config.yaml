@@ -11,7 +11,7 @@ repos:
       - id: trailing-whitespace
   # Python
   - repo: https://github.com/astral-sh/ruff-pre-commit
-    rev: v0.17.6
+    rev: v0.17.7
     hooks:
       # Sort imports
       - id: ruff-check
@@ -19,7 +19,7 @@ repos:
       - id: ruff-format
     # UV Pre-Commit Hook
   - repo: https://github.com/astral-sh/uv-pre-commit
-    rev: 0.13.13
+    rev: 0.13.15
     hooks:
       - id: uv-lock
   # Bash
@@ -58,7 +58,7 @@ repos:
         exclude: ^src/cfa/stf/routine/nowcastautogp/Manifest\.toml$
   # Quarto / Markdown
   - repo: https://github.com/jolars/panache-pre-commit
-    rev: v3.20.0
+    rev: v3.20.1
     hooks:
       - id: panache-format
       - id: panache-lint

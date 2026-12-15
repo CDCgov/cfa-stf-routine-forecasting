@@ -345,28 +345,41 @@ def build_mech_nssp_daily_filter_state(
     """
     if shutil.which("julia") is None:
         pytest.skip("julia is not available")
+    fit_start = FORECAST_DATE - dt.timedelta(days=MECH_FILTER_STATE_HISTORY_DAYS)
     config_path = workspace / "mech_filter_state_config.toml"
     config_path.write_text(
         _mech_filter_state_config(
-            fit_start=FORECAST_DATE - dt.timedelta(days=MECH_FILTER_STATE_HISTORY_DAYS),
+            fit_start=fit_start,
             initialisation_origin=FORECAST_DATE
             - dt.timedelta(days=MECH_INITIALISATION_AGE_DAYS),
         )
     )
-    state = mech_filter_state_module.main(
-        disease=disease,
-        loc=location,
-        version_date=FORECAST_DATE,
-        filter_state_root=workspace,
-        result_set=MECH_RESULT_SET,
-        # Stop short of the settled days, so that the forecast has some to assimilate.
-        revision_margin_days=MECH_REVISION_MARGIN_DAYS,
-        n_threads=2,
-        config_path=config_path,
-        # The small configuration has no weekday effect to estimate.
-        weekday_effect_origin=None,
-        logger=logging.getLogger(__name__),
-    )
+    load_surveillance_inputs = mech_filter_state_module.load_surveillance_inputs
+
+    def without_fit_start(**kwargs):
+        # As if a review exclusion removed the fit's first day.
+        surveillance = load_surveillance_inputs(**kwargs)
+        data = surveillance.nssp.data.filter(pl.col("date") != fit_start)
+        return replace(surveillance, nssp=replace(surveillance.nssp, data=data))
+
+    with pytest.MonkeyPatch.context() as monkeypatch:
+        monkeypatch.setattr(
+            mech_filter_state_module, "load_surveillance_inputs", without_fit_start
+        )
+        state = mech_filter_state_module.main(
+            disease=disease,
+            loc=location,
+            version_date=FORECAST_DATE,
+            filter_state_root=workspace,
+            result_set=MECH_RESULT_SET,
+            # Stop short of the settled days, so that the forecast has some to assimilate.
+            revision_margin_days=MECH_REVISION_MARGIN_DAYS,
+            n_threads=2,
+            config_path=config_path,
+            # The small configuration has no weekday effect to estimate.
+            weekday_effect_origin=None,
+            logger=logging.getLogger(__name__),
+        )
     assert state is not None, f"No state was fitted for {location}"
     return workspace
 

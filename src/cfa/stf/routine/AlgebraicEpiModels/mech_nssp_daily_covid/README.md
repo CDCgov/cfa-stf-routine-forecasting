@@ -180,6 +180,7 @@ That one version's counts are used for three things:
 - **The weekday effect.** It is estimated from the days before 21 February 2024, the first NSSP version the model was developed on.
 
 The initial condition and the weekday effect use the latest counts for their days, not the counts known on those two dates.
+The fit starts on `fit_start` (`config.toml`), or on the first reported day after it if the NSSP review exclusions removed that day.
 
 The fit is asked for an NSSP version date, which in Dagster is the partition.
 If the latest NSSP version is older than that, the filter state is fitted to the latest version instead, since the days after it have no data yet.

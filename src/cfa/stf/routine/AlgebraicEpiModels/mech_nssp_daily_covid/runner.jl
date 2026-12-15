@@ -182,13 +182,17 @@ function fit_filter_state(
         provenance::AbstractDict = Dict{String, Any}(),
     )
     location = lowercase(location)
-    start_date = Date(config["fit_start"])
+    initial_vintage = asof_series(triangle; r_k = initialisation_origin)
+    # Review exclusions can remove days, so the fit starts on the first reported day on or after `fit_start`.
+    reported = filter(>=(Date(config["fit_start"])), initial_vintage.date)
+    isempty(reported) && error("no observations between fit_start and initialisation_origin")
+    start_date = minimum(reported)
     epi = hooks.parse_epi_config(config["epi"])
     prior_specs = merge(
         hooks.default_priors(),
         Dict{String, PriorSpec}(name => from_dict(PriorSpec, spec) for (name, spec) in get(config, "priors", Dict())),
     )
-    initial = daily_grid(asof_series(triangle; r_k = initialisation_origin), initialisation_origin; start_date)
+    initial = daily_grid(initial_vintage, initialisation_origin; start_date)
     inputs = Dict{String, Any}(
         "location" => location, "disease" => config["disease"], "population" => Float64(population),
         "start_date" => start_date, "initialisation_origin" => initialisation_origin,

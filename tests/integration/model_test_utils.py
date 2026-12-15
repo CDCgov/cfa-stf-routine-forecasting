@@ -33,7 +33,6 @@ from cfa.stf.routine.utils.data_utils import aggregate_nssp_to_epiweekly
 
 FORECAST_DIR_NAME = f"{FORECAST_DATE.isoformat()}_forecasts"
 N_LOOKBACK_DAYS = 42
-MECH_RESULT_SET = "integration-test"
 MECH_FILTER_STATE_HISTORY_DAYS = 100
 MECH_INITIALISATION_AGE_DAYS = 21
 MECH_REVISION_MARGIN_DAYS = 7
@@ -371,7 +370,6 @@ def build_mech_nssp_daily_filter_state(
             loc=location,
             version_date=FORECAST_DATE,
             filter_state_root=workspace,
-            result_set=MECH_RESULT_SET,
             # Stop short of the settled days, so that the forecast has some to assimilate.
             revision_margin_days=MECH_REVISION_MARGIN_DAYS,
             n_threads=2,
@@ -394,7 +392,6 @@ def run_mech_nssp_daily(
         output_dir=workspace / FORECAST_DIR_NAME,
         n_lookback_days=N_LOOKBACK_DAYS,
         filter_state_root=filter_state_root,
-        result_set=MECH_RESULT_SET,
         n_threads=2,
     )
 

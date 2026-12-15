@@ -159,13 +159,14 @@ On Azure Batch, `stf-routine-forecasting-prod-filter-states` is mounted at `filt
 `filter_state_root` defaults to `filter-states` in production and `test-filter-states` otherwise; the Docker executor binds the repository's local `test-filter-states/`.
 
 ```text
-<filter_state_root>/mech_nssp_daily/<disease>/<result_set>/
+<filter_state_root>/mech_nssp_daily/<disease>/
     <filter_state_date>/<LOCATION>/        manifest.toml and parquet tables
 ```
 
 A forecast resumes the location's newest filter state: the latest `filter_state_date` whose directory holds a `manifest.toml` and whose `version_date` (the NSSP version it was fitted to) is on or before the forecast date.
 The manifest is copied last, so a filter state that was only partly copied is not used, and fitting again completes it.
-A published filter state is never replaced: to withdraw one, delete its directory, and to refit days that already have a filter state, for example after changing `config.toml`, use a new `result_set`.
+A published filter state is never replaced: to withdraw one, or to refit days it already covers (for example after changing `config.toml`), delete its directory.
+Otherwise there is no need to clear old filter states, because the next pre-bake is newer and forecasts resume from it.
 Fit a location from one run at a time; two fits publishing the same location and state date at once are not guarded against.
 
 ### Pre-baking filter states
@@ -217,7 +218,7 @@ Days flagged by the NSSP review exclusions are dropped when the data are loaded,
 
 ### Dagster
 
-Both assets share the `mech_nssp_daily_config` resource, so they agree on `result_set` and `filter_state_root`.
+Both assets share the `mech_nssp_daily_config` resource, so they agree on `filter_state_root`.
 They run for COVID-19 only: a fixed exclusion drops the other diseases selected in `model_base_config` before the per-location tasks are created.
 The [CA smoke test](smoke_test/README.md) runs both assets on Azure Batch with the test containers.
 
@@ -231,10 +232,10 @@ A forecast resumes whichever filter state is newest, so a week without a refit s
 
 - **Filter state fit settings:** `revision_margin_days` and `filter_state_fit_timeout_seconds`.
 - **Forecast settings:** `seed`, `timeout_seconds` and `n_lookback_days`.
-- **Shared:** `result_set`, `filter_state_root` and `n_threads`.
+- **Shared:** `filter_state_root` and `n_threads`.
 
 When forecasting, a location with no published filter state is skipped with a warning.
-A result set with no filter states at all is an error: fit the filter states first.
+A filter state root with no filter states for the disease at all is an error: fit the filter states first.
 
 ### The climatology table
 

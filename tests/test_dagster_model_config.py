@@ -198,7 +198,6 @@ def test_mech_nssp_daily_config_defaults():
     assert config.timeout_seconds == 3600
     # Outside production, filter states are read from the test container.
     assert config.filter_state_root == "test-filter-states"
-    assert config.result_set == "hot-start-2026-12"
     assert config.revision_margin_days == 0
     assert config.filter_state_fit_timeout_seconds == 10800
 
@@ -236,7 +235,7 @@ def test_mech_nssp_daily_runner_reads_filter_states_from_their_own_root(monkeypa
 
     context, forecast = _run_mech_nssp_daily_helper(
         monkeypatch,
-        asset_config.MechNSSPDailyConfig(result_set="a-result-set", seed=5),
+        asset_config.MechNSSPDailyConfig(seed=5),
     )
 
     # Filter states come from their own root; forecasts go to the output directory.
@@ -244,7 +243,6 @@ def test_mech_nssp_daily_runner_reads_filter_states_from_their_own_root(monkeypa
         "test-filter-states",
         loc="CA",
         disease="covid",
-        result_set="a-result-set",
         forecast_date=dt.date(2026, 9, 9),
     )
     forecast.assert_called_once_with(
@@ -253,7 +251,6 @@ def test_mech_nssp_daily_runner_reads_filter_states_from_their_own_root(monkeypa
         output_dir=Path("default-output/2026-09-09_forecasts/run"),
         n_lookback_days=None,
         filter_state_root="test-filter-states",
-        result_set="a-result-set",
         n_threads=4,
         seed=5,
         timeout_seconds=3600,
@@ -318,7 +315,6 @@ def test_mech_nssp_daily_filter_state_runner_fits_into_the_configured_filter_sta
         context,
         asset_config.MechNSSPDailyConfig(
             filter_state_root="a-state-root",
-            result_set="a-result-set",
             revision_margin_days=3,
             filter_state_fit_timeout_seconds=None,
         ),
@@ -330,7 +326,6 @@ def test_mech_nssp_daily_filter_state_runner_fits_into_the_configured_filter_sta
         loc="CA",
         version_date=dt.date(2026, 9, 9),
         filter_state_root="a-state-root",
-        result_set="a-result-set",
         revision_margin_days=3,
         n_threads=4,
         timeout_seconds=None,

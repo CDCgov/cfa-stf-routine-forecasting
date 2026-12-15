@@ -12,7 +12,6 @@ from setup_test_pool import DEFAULT_POOL
 
 def launch(asset: str, description: str | None) -> int:
     parser = argparse.ArgumentParser(description=description)
-    parser.add_argument("result_set", help="Name of the smoke-test filter-state set")
     parser.add_argument("--pool-name", default=DEFAULT_POOL)
     args = parser.parse_args()
 
@@ -34,8 +33,7 @@ def launch(asset: str, description: str | None) -> int:
             diseases=GraphDimension(["covid"]),
         ),
         "mech_nssp_daily_config": MechNSSPDailyConfig(
-            filter_state_root="test-filter-states",
-            result_set=args.result_set,
+            filter_state_root="test-filter-states"
         ),
     }
     if asset == "mech_nssp_daily":

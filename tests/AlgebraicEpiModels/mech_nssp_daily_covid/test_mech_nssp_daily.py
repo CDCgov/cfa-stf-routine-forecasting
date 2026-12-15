@@ -24,7 +24,7 @@ from cfa.stf.routine.AlgebraicEpiModels.mech_nssp_daily_covid.filter_state impor
 )
 from cfa.stf.routine.data import data_access
 
-STORE = {"loc": "CA", "disease": "covid", "result_set": "test-set"}
+STORE = {"loc": "CA", "disease": "covid"}
 VERSION_DATE = dt.date(2024, 12, 18)
 
 
@@ -97,15 +97,15 @@ def test_interrupted_publication_is_unseen_and_redone(tmp_path):
     assert resolve_filter_state(root, **STORE).filter_state_dir == partial
 
 
-def test_unfitted_location_is_told_apart_from_an_empty_result_set(tmp_path):
+def test_unfitted_location_is_told_apart_from_an_empty_filter_state_root(tmp_path):
     write_test_mech_filter_state(tmp_path, loc="NY")
 
     # The Dagster asset skips a location that was never fitted ...
     with pytest.raises(MissingFilterStateError):
         resolve_filter_state(tmp_path, **STORE)
-    # ... but a result set with no states at all must stop the run.
+    # ... but a root with no states at all must stop the run.
     with pytest.raises(FileNotFoundError) as error:
-        resolve_filter_state(tmp_path, **{**STORE, "result_set": "unpublished"})
+        resolve_filter_state(tmp_path / "unpublished", **STORE)
     assert not isinstance(error.value, MissingFilterStateError)
 
 
@@ -155,7 +155,6 @@ def test_filter_state_is_fitted_to_the_version_found_when_the_feed_is_behind(
             loc="CA",
             version_date=VERSION_DATE + dt.timedelta(days=1),
             filter_state_root=tmp_path / "root",
-            result_set="test-set",
             fail_on_stale_data=fail_on_stale_data,
             logger=logging.getLogger("test-mech-nssp-daily"),
         )

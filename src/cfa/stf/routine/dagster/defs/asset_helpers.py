@@ -211,7 +211,6 @@ def _run_mech_nssp_daily_filter_state(
         loc=location,
         version_date=version_date,
         filter_state_root=mech_nssp_daily_config.filter_state_root,
-        result_set=mech_nssp_daily_config.result_set,
         revision_margin_days=mech_nssp_daily_config.revision_margin_days,
         n_threads=mech_nssp_daily_config.n_threads,
         timeout_seconds=mech_nssp_daily_config.filter_state_fit_timeout_seconds,
@@ -238,14 +237,13 @@ def _run_mech_nssp_daily(
     context.log.info(f"mech_nssp_daily_config: '{mech_nssp_daily_config}'")
 
     # Not every location need have a fitted filter state. A location without one is
-    # skipped; a result set with no filter states at all raises.
+    # skipped; a filter state root with none at all raises.
     filter_state_root = mech_nssp_daily_config.filter_state_root
     try:
         resolve_filter_state(
             filter_state_root,
             loc=location,
             disease=disease,
-            result_set=mech_nssp_daily_config.result_set,
             forecast_date=forecast_date,
         )
     except MissingFilterStateError as error:
@@ -267,7 +265,6 @@ def _run_mech_nssp_daily(
         output_dir=daily_forecast_output_dir,
         n_lookback_days=mech_nssp_daily_config.n_lookback_days,
         filter_state_root=filter_state_root,
-        result_set=mech_nssp_daily_config.result_set,
         n_threads=mech_nssp_daily_config.n_threads,
         seed=mech_nssp_daily_config.seed,
         timeout_seconds=mech_nssp_daily_config.timeout_seconds,

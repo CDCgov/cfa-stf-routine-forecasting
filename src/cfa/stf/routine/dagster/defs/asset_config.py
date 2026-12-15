@@ -198,13 +198,6 @@ class MechNSSPDailyConfig(dg.ConfigurableResource):
             "test filter state container."
         ),
     )
-    result_set: str = Field(
-        default="hot-start-2026-12",
-        description=(
-            "Set of saved filter states to publish to and resume from. Published "
-            "filter states are never replaced, so refitting the same days needs a new name."
-        ),
-    )
     revision_margin_days: int = Field(
         default=0,
         ge=0,

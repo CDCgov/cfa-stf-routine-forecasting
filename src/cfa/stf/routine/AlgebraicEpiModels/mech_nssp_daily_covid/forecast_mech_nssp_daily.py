@@ -81,7 +81,6 @@ class MechNSSPDailyPipeline(ForecastPipeline):
         self,
         *,
         filter_state_root: Path | str,
-        result_set: str,
         n_threads: int | str = 4,
         seed: int | None = None,
         timeout_seconds: float | None = 3600,
@@ -90,7 +89,6 @@ class MechNSSPDailyPipeline(ForecastPipeline):
     ) -> None:
         super().__init__(**kwargs)
         self.filter_state_root = str(filter_state_root)
-        self.result_set = result_set
         self.n_threads = n_threads
         self.seed = seed
         self.timeout_seconds = timeout_seconds
@@ -110,7 +108,6 @@ class MechNSSPDailyPipeline(ForecastPipeline):
             self.filter_state_root,
             loc=self.loc,
             disease=self.disease,
-            result_set=self.result_set,
             forecast_date=self.forecast_date,
         )
 
@@ -226,7 +223,6 @@ def main(
     output_dir: Path | str,
     n_lookback_days: int | None,
     filter_state_root: Path | str,
-    result_set: str,
     n_threads: int | str = 4,
     seed: int | None = None,
     reporting_delay_pmf: list[float] | None = None,
@@ -245,7 +241,6 @@ def main(
         output_dir=output_dir,
         n_lookback_days=n_lookback_days,
         filter_state_root=filter_state_root,
-        result_set=result_set,
         logger=logger,
         forecast_date=forecast_date,
         fail_on_stale_data=fail_on_stale_data,

@@ -4,11 +4,11 @@ A filter state is the directory `fit_filter_state.jl` writes: parquet tables plu
 `manifest.toml`. Filter states live under a filter state root (a dedicated blob
 container) as
 
-    mech_nssp_daily/{disease}/{result_set}/{filter_state_date}/{LOCATION}/
+    mech_nssp_daily/{disease}/{filter_state_date}/{LOCATION}/
 
 and a location's newest one is the one forecasts resume. The manifest is copied
 last, so a filter state exists once its manifest does. A published filter state is never
-replaced; to withdraw one, delete its directory.
+replaced; to withdraw one, or to refit the same days, delete its directory.
 """
 
 import datetime as dt
@@ -47,10 +47,9 @@ def filter_state_family_dir(
     filter_state_root: Path | str,
     *,
     disease: str,
-    result_set: str,
 ) -> Path:
-    """Directory holding one result set's filter states."""
-    return Path(filter_state_root) / FILTER_STATE_MODEL / disease / result_set
+    """Directory holding one disease's filter states."""
+    return Path(filter_state_root) / FILTER_STATE_MODEL / disease
 
 
 def read_filter_state(
@@ -84,7 +83,6 @@ def resolve_filter_state(
     *,
     loc: str,
     disease: str,
-    result_set: str,
     forecast_date: dt.date | None = None,
 ) -> SavedFilterState:
     """
@@ -93,19 +91,17 @@ def resolve_filter_state(
     That is the latest state date whose directory holds a manifest: the manifest
     is published last, so a directory with one is complete. With `forecast_date`,
     filter states fitted to an NSSP version dated after that date are passed over. A
-    location with no such filter state raises `MissingFilterStateError`; a result set with none at all raises
-    a plain `FileNotFoundError`, since that is a configuration problem and not
-    one location that was never fitted.
+    location with no such filter state raises `MissingFilterStateError`; a root with
+    no filter states for the disease at all raises a plain `FileNotFoundError`, since
+    that is a configuration problem and not one location that was never fitted.
     """
     filter_state_root = Path(filter_state_root)
     loc = loc.upper()
-    family = filter_state_family_dir(
-        filter_state_root, disease=disease, result_set=result_set
-    )
+    family = filter_state_family_dir(filter_state_root, disease=disease)
     if not family.is_dir():
         raise FileNotFoundError(
-            f"No saved filter states at {family}. Fit them first, or check filter_state_root="
-            f"{str(filter_state_root)!r} and result_set={result_set!r}."
+            f"No saved filter states at {family}. Fit them first, or check "
+            f"filter_state_root={str(filter_state_root)!r}."
         )
 
     for manifest in sorted(family.glob(f"*/{loc}/{MANIFEST}"), reverse=True):
@@ -128,12 +124,9 @@ def latest_fitted_version_date(
     *,
     loc: str,
     disease: str,
-    result_set: str,
 ) -> dt.date | None:
     """Newest NSSP version any published filter state for this location was fitted to."""
-    family = filter_state_family_dir(
-        filter_state_root, disease=disease, result_set=result_set
-    )
+    family = filter_state_family_dir(filter_state_root, disease=disease)
     version_dates = []
     for manifest in family.glob(f"*/{loc.upper()}/{MANIFEST}"):
         state = read_filter_state(manifest.parent, loc=loc, disease=disease)
@@ -148,7 +141,6 @@ def publish_filter_state(
     *,
     loc: str,
     disease: str,
-    result_set: str,
 ) -> SavedFilterState:
     """
     Copy a freshly fitted filter state into the filter state root.
@@ -161,16 +153,14 @@ def publish_filter_state(
     loc = loc.upper()
     fitted = read_filter_state(fitted_filter_state_dir, loc=loc, disease=disease)
     filter_state_dir = (
-        filter_state_family_dir(
-            filter_state_root, disease=disease, result_set=result_set
-        )
+        filter_state_family_dir(filter_state_root, disease=disease)
         / fitted.filter_state_date.isoformat()
         / loc
     )
     if (filter_state_dir / MANIFEST).exists():
         raise FileExistsError(
             f"A filter state for {loc} ending {fitted.filter_state_date} is already published at "
-            f"{filter_state_dir}. Published filter states are never replaced; use a new result_set "
+            f"{filter_state_dir}. Published filter states are never replaced; delete it "
             "to refit the same days."
         )
     filter_state_dir.mkdir(parents=True, exist_ok=True)

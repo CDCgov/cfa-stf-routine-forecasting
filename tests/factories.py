@@ -142,7 +142,6 @@ def write_test_mech_filter_state(
     *,
     loc: str = "CA",
     disease: str = "covid",
-    result_set: str = "test-set",
     filter_state_date: dt.date = dt.date(2024, 12, 10),
     start_date: dt.date = dt.date(2024, 5, 4),
     n_ahead: int = 42,
@@ -157,7 +156,6 @@ def write_test_mech_filter_state(
         filter_state_root
         / "mech_nssp_daily"
         / disease
-        / result_set
         / filter_state_date.isoformat()
         / loc
     )

@@ -137,7 +137,6 @@ def main(
     loc: str,
     version_date: dt.date,
     filter_state_root: Path | str,
-    result_set: str,
     revision_margin_days: int = 0,
     n_threads: int | str = 4,
     timeout_seconds: float | None = 10800,
@@ -184,11 +183,7 @@ def main(
     # The days the filter state assimilates end with the version that was loaded,
     # whatever version the fit was asked for.
     loaded_version = surveillance.nssp.freshness.selected_version_date
-    store = {
-        "loc": loc,
-        "disease": disease,
-        "result_set": result_set,
-    }
+    store = {"loc": loc, "disease": disease}
     fitted_through = latest_fitted_version_date(filter_state_root, **store)
     if fitted_through is not None and fitted_through >= loaded_version:
         logger.info(

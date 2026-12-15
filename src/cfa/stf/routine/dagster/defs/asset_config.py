@@ -219,8 +219,8 @@ class MechNSSPDailyConfig(dg.ConfigurableResource):
         default=4,
         ge=1,
         description=(
-            "Julia threads. The saved filter states were fitted with 4; the threaded "
-            "filter is only reproducible at a fixed thread count."
+            "Julia threads. Results are only reproducible bit for bit at the same "
+            "thread count."
         ),
     )
     seed: int | None = Field(

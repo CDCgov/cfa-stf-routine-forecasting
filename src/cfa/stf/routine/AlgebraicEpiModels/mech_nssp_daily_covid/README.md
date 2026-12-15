@@ -237,6 +237,36 @@ A forecast resumes whichever filter state is newest, so a week without a refit s
 When forecasting, a location with no published filter state is skipped with a warning.
 A filter state root with no filter states for the disease at all is an error: fit the filter states first.
 
+### Pre-baking in production
+
+Pre-bake from the [production Dagster server](https://dagster.apps.edav.ext.cdc.gov/) when the filter states need refreshing, for example after a change to `config.toml`.
+Until then, the Wednesday forecasts keep resuming the newest filter state.
+Each forecast re-filters every fully reported day since the filter state's last day (`newly_settled_days` in `resume_diagnostics.toml`), so its run time grows as the filter state ages: pre-bake before resumes approach the forecast's `timeout_seconds`.
+
+1. Print the 4-CPU Azure Batch execution config, the one the forecast sensor uses:
+
+   ```bash
+   CFA_DAGSTER_ENV=prod uv run python -c 'import yaml; from cfa.stf.routine.dagster.defs.execution import azure_batch_4cpu_execution_config as c; print(yaml.safe_dump({"execution": c.to_run_config()}, sort_keys=False))'
+   ```
+
+   A launch from the asset page otherwise runs in the Dagster server's own container, which does not mount the filter state containers.
+
+2. Open `mech_nssp_daily_filter_state` (group `MechNSSPDailyFilterState`), choose **Materialize**, and pick the partition: the NSSP version date to fit to, normally the latest.
+   With `fail_on_stale_data`, which is on in production, the fit stops if that day's NSSP version is not out yet.
+
+3. In the Launchpad, scaffold the missing config and replace its `execution` section with the printed one.
+   Leave `mech_nssp_daily_config` at its defaults, so that `filter_state_root` is `filter-states`, the mount of `stf-routine-forecasting-prod-filter-states`.
+   `model_base_config.locations` selects the locations; the diseases need no change, since only COVID-19 runs.
+
+4. Launch the run.
+   Each location is one Batch task, with up to three hours to fit (`filter_state_fit_timeout_seconds`).
+
+5. Check that each location has `mech_nssp_daily/covid/<filter_state_date>/<LOCATION>/manifest.toml` in `stf-routine-forecasting-prod-filter-states`.
+   Launch again for any location that failed: locations already fitted to that version do nothing.
+
+The next forecast resumes the new filter states with no further steps.
+To refit a version that is already published, first delete its filter state directories, as described under [Saved filter states](#saved-filter-states).
+
 ### The climatology table
 
 `indoor_activity_climatology.csv` holds a repeating annual curve of 52 values for each state, DC and the US, with an annual mean of 1.

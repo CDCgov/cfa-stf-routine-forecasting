@@ -2,6 +2,7 @@
 
 Run these commands from the repository root on a CFA VAP VM with Azure access to create a Batch pool, submit Dagster runs, and read the test containers.
 The container image for the checked-out branch must already be built and pushed to Azure Container Registry.
+To pre-bake filter states for production, see [Pre-baking in production](../README.md#pre-baking-in-production) instead.
 
 ```bash
 smoke_dir=src/cfa/stf/routine/AlgebraicEpiModels/mech_nssp_daily_covid/smoke_test

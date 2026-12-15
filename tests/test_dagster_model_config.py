@@ -192,8 +192,6 @@ def test_model_runners_use_per_model_lookbacks_and_location_overrides(
 def test_mech_nssp_daily_config_defaults():
     config = asset_config.MechNSSPDailyConfig()
 
-    # The saved states exist for covid only.
-    assert set(config.diseases.values) == {"flu", "rsv"}
     assert config.n_lookback_days is None
     assert config.n_threads == 4
     assert config.seed is None
@@ -203,6 +201,16 @@ def test_mech_nssp_daily_config_defaults():
     assert config.result_set == "hot-start-2026-12"
     assert config.revision_margin_days == 0
     assert config.filter_state_fit_timeout_seconds == 10800
+
+
+def test_mech_nssp_daily_assets_run_for_covid_only():
+    # model_base_config.diseases is the only disease selector in the Launchpad.
+    assert "diseases" not in asset_config.MechNSSPDailyConfig.model_fields
+    # Both assets bind a fixed exclusion of every other disease.
+    covid_only = asset_config.MECH_NSSP_DAILY_COVID_ONLY_RESOURCE_DEFS
+    assert set(asset_config.MechNSSPDailyCovidOnly().diseases.values) == {"flu", "rsv"}
+    for asset in (assets.mech_nssp_daily, assets.mech_nssp_daily_filter_state):
+        assert covid_only.items() <= asset.resource_defs.items()
 
 
 def _run_mech_nssp_daily_helper(monkeypatch, model_config, **base_overrides):

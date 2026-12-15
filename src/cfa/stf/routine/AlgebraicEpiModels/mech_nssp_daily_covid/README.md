@@ -217,7 +217,8 @@ Days flagged by the NSSP review exclusions are dropped when the data are loaded,
 
 ### Dagster
 
-Both assets run for COVID-19 only and share the `mech_nssp_daily_config` resource, so they agree on `result_set` and `filter_state_root`.
+Both assets share the `mech_nssp_daily_config` resource, so they agree on `result_set` and `filter_state_root`.
+They run for COVID-19 only: a fixed exclusion drops the other diseases selected in `model_base_config` before the per-location tasks are created.
 The [CA smoke test](smoke_test/README.md) runs both assets on Azure Batch with the test containers.
 
   | Asset                          | Group                      | Runs                                                                |

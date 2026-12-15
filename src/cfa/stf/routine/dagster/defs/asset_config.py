@@ -158,6 +158,25 @@ class NowcastAutoGPEPctEpiweeklyConfig(dg.ConfigurableResource):
     )
 
 
+class MechNSSPDailyCovidOnly(dg.ConfigurableResource):
+    """The mechanistic daily NSSP model runs for covid only.
+
+    The assets bind this as a hardcoded resource, so it has no Launchpad config
+    and `model_base_config.diseases` stays the only disease selector.
+    """
+
+    diseases: GraphDimensionExclusion[Disease] = GraphDimensionExclusion(  # type: ignore[reportInvalidTypeForm]
+        [disease for disease in DISEASES if disease != "covid"]
+    )
+
+
+MECH_NSSP_DAILY_COVID_ONLY_RESOURCE_DEFS = {
+    "mech_nssp_daily_covid_only": dg.ResourceDefinition.hardcoded_resource(
+        MechNSSPDailyCovidOnly()
+    )
+}
+
+
 class MechNSSPDailyConfig(dg.ConfigurableResource):
     """Configuration for the mechanistic daily NSSP model's two assets.
 
@@ -165,10 +184,6 @@ class MechNSSPDailyConfig(dg.ConfigurableResource):
     asset resumes the newest one. Both read the same filter state root from here.
     """
 
-    # Saved filter states exist for covid only.
-    diseases: GraphDimensionExclusion[Disease] = GraphDimensionExclusion(  # type: ignore[reportInvalidTypeForm]
-        [disease for disease in DISEASES if disease != "covid"]
-    )
     n_lookback_days: int | None = Field(
         default=None,
         description=(

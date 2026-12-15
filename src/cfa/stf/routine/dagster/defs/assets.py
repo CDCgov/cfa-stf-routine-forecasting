@@ -7,8 +7,10 @@ import dagster as dg
 from cfa_dagster import dynamic_graph_asset
 
 from cfa.stf.routine.dagster.defs.asset_config import (
+    MECH_NSSP_DAILY_COVID_ONLY_RESOURCE_DEFS,
     FableEOtherConfig,
     MechNSSPDailyConfig,
+    MechNSSPDailyCovidOnly,
     ModelBaseConfig,
     NowcastAutoGPEPctEpiweeklyConfig,
     OutputConfig,
@@ -217,11 +219,14 @@ def nowcastautogp_e_pct_epiweekly(
     **common_asset_args,
     group_name="MechNSSPDailyFilterState",
     ins={"comprehensive_nssp_gold": dg.In(dg.Nothing)},
+    resource_defs=MECH_NSSP_DAILY_COVID_ONLY_RESOURCE_DEFS,
 )
 def mech_nssp_daily_filter_state(
     context: dg.OpExecutionContext,
     mech_nssp_daily_config: MechNSSPDailyConfig,
     model_base_config: ModelBaseConfig,
+    # Read by the fan-out, which drops the other diseases before creating tasks.
+    mech_nssp_daily_covid_only: MechNSSPDailyCovidOnly,
 ):
     _run_mech_nssp_daily_filter_state(
         context,
@@ -237,12 +242,15 @@ def mech_nssp_daily_filter_state(
     group_name="MechNSSPDaily",
     ins={"comprehensive_nssp_gold": dg.In(dg.Nothing)},
     tags=E_ONLY_MODEL_SELECTION_TAGS,
+    resource_defs=MECH_NSSP_DAILY_COVID_ONLY_RESOURCE_DEFS,
 )
 def mech_nssp_daily(
     context: dg.OpExecutionContext,
     mech_nssp_daily_config: MechNSSPDailyConfig,
     model_base_config: ModelBaseConfig,
     output_config: OutputConfig,
+    # Read by the fan-out, which drops the other diseases before creating tasks.
+    mech_nssp_daily_covid_only: MechNSSPDailyCovidOnly,
 ):
     _run_mech_nssp_daily(
         context,

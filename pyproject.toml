@@ -30,6 +30,7 @@ dependencies = [
     "scipy",
     "pypdf>=6.10.1",
     "py-yaml12",
+    "xarray",
 ]
 
 [project.scripts]
@@ -63,6 +64,7 @@ dev = [
   "ipykernel",
   "ipywidgets",
   "jupyter>=1.0.0",
+  "jupyterlab>=4",
   "cfa-dagster[dev]",
   "pre-commit>=4.6.0",
 ]
@@ -109,7 +111,7 @@ skip_covered = true
 [tool.uv.sources]
 cfa-dagster = { git = "https://github.com/cdcgov/cfa-dagster", rev = "v1.7.3" }
 cfa-cloudops = { git = "https://github.com/CDCgov/cfa-cloudops.git" }
-pyrenew = { git = "https://github.com/CDCgov/PyRenew", rev = "10b6969c71204b29ea25834f186fd16afde3c780" } # pragma: allowlist secret
+pyrenew = { git = "https://github.com/CDCgov/PyRenew", rev = "aa7dfb96a0a804615cedadae18ce07833a849315" } # pragma: allowlist secret
 polarbayes = { git = "https://github.com/cdcgov/polarbayes", rev = "main" }
 cfa-stf-data = { git = "https://github.com/CDCgov/cfa-stf-data", rev = "main" }
 cfa-stf-forecasttools = { git = "https://github.com/CDCgov/cfa-stf-forecasttools", rev = "main" }

@@ -16,10 +16,12 @@ Existing implementations are useful references:
 - [`nowcastautogp/forecast_nowcastautogp.py`](nowcastautogp/forecast_nowcastautogp.py) shows a model with its own configuration, input conversion, and external runtime.
 
 PyRenew and its dependent fusion assets are temporarily unregistered.
-The [builder package](pyrenew_builder/README.md) provides standalone H, E, and HE model construction, fitting, and dated predictions using PyRenew commit `10b6969c71204b29ea25834f186fd16afde3c780`.
+The [builder package](pyrenew_builder/README.md) provides standalone H, E, and HE model construction, fitting, and dated predictions using PyRenew commit `aa7dfb96a0a804615cedadae18ce07833a849315`.
 
-PyRenew's `modeldata` tables use `quantity="expected"` for the expected count conditional on one posterior draw and `quantity="posterior_predictive"` for a count sampled with observation noise.
-These correspond to the former `predicted` and `observed` quantities.
+PyRenew's `modeldata` DataTree variables use `quantity="expected"` for the expected count conditional on one posterior draw and `quantity="posterior_predictive"` for a count sampled with observation noise.
+These variable attributes correspond to the former `predicted` and `observed` quantities.
+The DataTree retains separate `posterior`, `predictions`, `observed_data`, and `sample_stats` groups.
+The `observed_data` group holds the original surveillance observations.
 Use posterior predictive counts for forecast samples.
 The output names `observed_ed_visits` and `observed_hospital_admissions` refer to those simulated counts, not historical data.
 Conversion to routine's forecast sample schema, pipeline integration, and reconnection to Fable fusion remain subsequent steps.

@@ -24,7 +24,8 @@ All arguments are optional; the defaults are `auto`, `CA`, and `covid`.
 
 The combined test remains available through `just e2e auto`, `just e2e real`, or `just e2e mock`.
 
-PyRenew implementation tests and its CI job are temporarily removed.
+Legacy PyRenew implementation tests and its pipeline CI job were removed.
+Standalone builder tests live in `tests/pyrenew_builder`; small H/E/HE NUTS fits and DataTree checks run with `uv run pytest tests/pyrenew_builder/test_inference.py`.
 The reduced end-to-end test runs daily and epiweekly Fable, NowcastAutoGP, and postprocessing.
 Independent fusion and postprocessing tests remain.
 Fable/NowcastAutoGP Parquet interoperability tests continue to exercise compatible Hubverse output types; actual builder output will be added when its adapter is implemented.

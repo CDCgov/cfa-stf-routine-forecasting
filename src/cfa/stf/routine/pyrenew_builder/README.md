@@ -1,6 +1,6 @@
 # PyRenew builder models
 
-This package defines and runs the three selected models from the experiment scaffold's `pyrenew-builder` arm using PyRenew commit `10b6969c71204b29ea25834f186fd16afde3c780` (`mem_data_submodule`).
+This package defines and runs the three selected models from the experiment scaffold's `pyrenew-builder` arm using PyRenew commit `aa7dfb96a0a804615cedadae18ce07833a849315` (`mem_939_data_submodule`).
 
   | Constructor      | Scaffold model                                   | Rt                                         | Ascertainment                                      |
   | ---------------- | ------------------------------------------------ | ------------------------------------------ | -------------------------------------------------- |
@@ -51,7 +51,6 @@ data = prepare_data(model, run.surveillance, location=run.loc)
 result = fit_and_predict(
     model,
     data,
-    population_size=run.loc_pop,
     end_date=run.forecast_through,
     num_warmup=1000,
     num_samples=1000,
@@ -59,8 +58,10 @@ result = fit_and_predict(
     mcmc_args={"num_chains": 4, "chain_method": "sequential"},
 )
 result.model.print_summary()
-result.model.mcmc.get_extra_fields()  # includes divergence indicators
-result.samples.write_parquet("builder_predictions.parquet")
+results = result.results  # xarray.DataTree with ArviZ groups
+results["sample_stats"]  # available diagnostics, including divergence indicators
+infections = results["predictions"]["latent_infections"]
+interval = infections.quantile([0.05, 0.5, 0.95], dim=("chain", "draw"))
 ```
 
 For H or E, use the matching constructor and `variant="h"` or `variant="e"`.
@@ -68,7 +69,8 @@ For H or E, use the matching constructor and `variant="h"` or `variant="e"`.
 Apply the disease and training-window filters before preparation.
 When configuring parallel chains, provide enough JAX devices before importing JAX.
 
-`prepare_data` creates `ObservationData` and calls `prepare_model_data`.
+`prepare_data` creates `ObservationData` and calls `prepare_model_data` with `surveillance.loc_pop`.
+The resulting `ModelData` retains population size and includes it in fitting and predictive `model_kwargs`; do not pass it separately to inference.
 It does not calculate array offsets or pad observation vectors.
 Hospital dates are Saturday period ends.
 By default, NSSP's reporting cutoff is its selected version date minus one day, preserving the former reporting-age convention.
@@ -98,18 +100,74 @@ Null values retain their dates but contribute no likelihood.
 Absent daily rows become missing cells in the fitting calendar.
 Inspect `data.aligned_observations` to see which cells enter the likelihood.
 
-`ModelData.for_prediction` and `PredictionData.to_frame` supply period dates and population labels.
-`result.samples` includes fitted-period targets and forecasts, with `quantity="expected"` for conditional means and `"posterior_predictive"` for sampled counts.
-Filter `period_end > result.data.training_end` for forecasts.
-Weekly forecasts include only complete Sunday–Saturday periods.
-Initialization history is excluded.
-Reporting adjustment is disabled for predictions.
+## Inspect a fit before forecasting
 
-These tables are not yet routine's `samples.parquet` schema.
+For interactive work, use the PyRenew methods directly, as in [`test_builder_models.ipynb`](../../../../../test_builder_models.ipynb):
+
+```python
+from datetime import timedelta
+
+from jax import random
+
+fit_key, prediction_key = random.split(random.key(42))
+model.run(
+    num_warmup=500,
+    num_samples=500,
+    rng_key=fit_key,
+    **data.model_kwargs,
+)
+output = data.for_output()
+fitted_results = output.to_datatree(posterior=model.mcmc)
+fitted_results["posterior"]["latent_infections"]
+fitted_results["sample_stats"]
+
+# This can be repeated with a different horizon without refitting.
+prediction = data.for_output(end_date=run.forecast_through)
+predictive_samples = model.posterior_predictive(
+    rng_key=prediction_key,
+    numpyro_predictive_args={"return_sites": prediction.return_sites},
+    **prediction.model_kwargs,
+)
+results = prediction.to_datatree(
+    posterior=model.mcmc,
+    predictions=predictive_samples,
+)
+forecast_start = data.training_end + timedelta(days=1)
+forecast = results["predictions"]["latent_infections"].sel(
+    date=slice(str(forecast_start), str(run.forecast_through))
+)
+interval = forecast.quantile([0.05, 0.5, 0.95], dim=("chain", "draw"))
+```
+
+`ModelData.for_output()` returns `ModelOutputData`: prepared output coordinates, predictive arguments, and managed `return_sites`.
+It does not sample.
+`to_datatree()` labels stored samples; it does not run the model again.
+With no prediction arrays supplied, the DataTree contains `posterior`, `observed_data`, and `sample_stats`.
+Supplying predictive arrays adds `predictions`.
+The convenience `fit_and_predict()` returns the same four groups as `result.results`.
+`FitResult.samples` and the separate `population_size` inference argument have been replaced by these prepared-data and DataTree interfaces.
+
+Sampling dimensions remain `chain` and `draw`.
+Daily infections and ED outputs use `date`; weekly hospital counts use `hospital_period_end`, with an auxiliary `hospital_period_start` coordinate.
+Subpopulation outputs retain named labels.
+Use these coordinates for selection and plotting instead of reconstructing dates or indexing raw sample arrays.
+Initialization history is omitted by default.
+Weekly count forecasts include only complete Sunday–Saturday periods.
+Posterior dates end at the fitting endpoint even when predictions extend later.
+
+For these models, count output sites are `<process.name>_predicted` (conditional means) and `<process.name>_obs` (counts sampled with observation noise).
+Their `quantity` attributes are `expected` and `posterior_predictive`, respectively.
+The predictions group includes fitted-period targets as well as future dates; reporting adjustment is disabled for predictions.
+Fitted posterior means retain the fitting reporting adjustment.
+`observed_data` contains the original supplied counts, including missing and reporting-excluded values, with `<site>__used_in_likelihood` coordinates indicating which values contributed to fitting.
+It is distinct from simulated counts.
+
+The DataTree is an analysis result, not routine's `samples.parquet` schema.
 Routine pipeline, Dagster, postprocessing, and Fable fusion integration remain subsequent work.
 
 ## Validation
 
 Run unit tests with `uv run pytest tests/pyrenew_builder -m 'not model_integration'`.
 Run all three small NUTS fits with `uv run pytest tests/pyrenew_builder/test_inference.py`.
-The tiny fits check execution and dated output, not convergence or forecast skill.
+The tiny fits use two sequential chains and check labeled posterior/prediction dates, observations and fitting masks, diagnostics, and extension without refitting.
+They check execution and output integrity, not convergence or forecast skill.

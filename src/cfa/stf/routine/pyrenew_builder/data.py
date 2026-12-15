@@ -84,5 +84,8 @@ def prepare_data(
             ),
         )
     return prepare_model_data(
-        model, observations, subpopulations=SubpopulationData([(location, 1.0)])
+        model,
+        observations,
+        population_size=surveillance.loc_pop,
+        subpopulations=SubpopulationData([(location, 1.0)]),
     )

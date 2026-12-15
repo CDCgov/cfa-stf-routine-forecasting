@@ -12,6 +12,13 @@ from cfa.stf.routine.pyrenew_builder import prepare_data
 
 def test_prepared_dates_and_reporting_age(model, surveillance):
     data = prepare_data(model, surveillance, location="CA")
+    assert data.population_size == surveillance.loc_pop
+    assert data.model_kwargs["population_size"] == surveillance.loc_pop
+    assert data.for_output().model_kwargs["population_size"] == surveillance.loc_pop
+    assert (
+        data.for_output(end_date=date(2024, 12, 28)).population_size
+        == surveillance.loc_pop
+    )
     has_hospital = "hospital" in model.observations
     assert data.training_start == date(2024, 12, 1 if has_hospital else 2)
     assert data.training_end == date(2024, 12, 14 if has_hospital else 12)
@@ -39,7 +46,7 @@ def test_prepared_dates_and_reporting_age(model, surveillance):
         assert not ed.filter(pl.col("period_end") == date(2024, 12, 4))[
             "used_in_likelihood"
         ].item()
-        prediction = data.for_prediction(end_date=date(2024, 12, 28))
+        prediction = data.for_output(end_date=date(2024, 12, 28))
         assert prediction.model_kwargs["ed"]["right_truncation_offset"] is None
         assert prediction.model_kwargs["ed"]["obs"] is None
 
@@ -133,7 +140,7 @@ def test_explicit_reporting_cutoff(model, surveillance, cutoff):
         assert data.aligned_observations.filter(hospital).equals(
             default.aligned_observations.filter(hospital)
         )
-    prediction = data.for_prediction(end_date=date(2024, 12, 28))
+    prediction = data.for_output(end_date=date(2024, 12, 28))
     assert prediction.model_kwargs["ed"]["right_truncation_offset"] is None
     assert (
         date(2024, 12, 12)
@@ -164,3 +171,9 @@ def test_hospital_cutoff_requires_reporting_adjustment(model, surveillance):
             location="CA",
             reporting_cutoff_dates={"hospital": date(2024, 12, 7)},
         )
+
+
+@pytest.mark.parametrize("population", [0, -1, float("nan"), float("inf")])
+def test_invalid_population(model, surveillance, population):
+    with pytest.raises(ValueError, match="population_size"):
+        prepare_data(model, replace(surveillance, loc_pop=population), location="CA")

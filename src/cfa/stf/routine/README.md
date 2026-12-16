@@ -16,7 +16,7 @@ Existing implementations are useful references:
 - [`nowcastautogp/forecast_nowcastautogp.py`](nowcastautogp/forecast_nowcastautogp.py) shows a model with its own configuration, input conversion, and external runtime.
 
 PyRenew and its dependent fusion assets are temporarily unregistered.
-The [builder package](pyrenew_builder/README.md) provides standalone H, E, and HE model construction, fitting, and dated predictions using PyRenew commit `aa7dfb96a0a804615cedadae18ce07833a849315`.
+The [builder package](pyrenew_builder/README.md) provides standalone H, E, and HE model construction, fitting, and dated predictions using PyRenew commit `6805bdfb6cb236ed51f0e4f02566d3763e9381ba`.
 
 PyRenew's `modeldata` DataTree variables use `quantity="expected"` for the expected count conditional on one posterior draw and `quantity="posterior_predictive"` for a count sampled with observation noise.
 These variable attributes correspond to the former `predicted` and `observed` quantities.

@@ -6,7 +6,7 @@ from typing import Any
 
 from jax import random
 from pyrenew.model import MultiSignalModel
-from pyrenew.modeldata import ModelData, ModelOutputData
+from pyrenew.modeldata import ModelData, PredictionData
 from xarray import DataTree
 
 
@@ -20,7 +20,7 @@ class FitResult:
 
     model: MultiSignalModel
     data: ModelData
-    prediction: ModelOutputData
+    prediction: PredictionData
     results: DataTree
 
 
@@ -45,11 +45,11 @@ def fit_and_predict(
     ``results`` labels stored samples without running the model again.
 
     For interactive inspection before forecasting, call ``model.run`` with
-    ``data.model_kwargs`` and label the fit with ``data.for_output().to_datatree``.
-    Then prepare a forecast with ``data.for_output(end_date=...)`` and pass its
-    ``model_kwargs`` and ``return_sites`` to ``model.posterior_predictive``.
+    ``data.model_kwargs`` and label the fit with ``model.to_datatree(data)``.
+    Then call ``model.predict(data, rng_key=..., end_date=...)`` to generate
+    labeled predictions from the retained fit.
     """
-    prediction = data.for_output(end_date=end_date)
+    prediction = data.prepare_prediction(end_date=end_date)
     fit_key, prediction_key = random.split(random.key(seed))
     model.run(
         num_warmup=num_warmup,
@@ -59,10 +59,9 @@ def fit_and_predict(
         mcmc_args=mcmc_args,
         **data.model_kwargs,
     )
-    draws = model.posterior_predictive(
+    results = model.predict(
+        data,
         rng_key=prediction_key,
-        numpyro_predictive_args={"return_sites": prediction.return_sites},
-        **prediction.model_kwargs,
+        end_date=end_date,
     )
-    results = prediction.to_datatree(posterior=model.mcmc, predictions=draws)
     return FitResult(model, data, prediction, results)

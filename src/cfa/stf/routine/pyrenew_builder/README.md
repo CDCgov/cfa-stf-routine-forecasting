@@ -1,6 +1,6 @@
 # PyRenew builder models
 
-This package defines and runs the three selected models from the experiment scaffold's `pyrenew-builder` arm using PyRenew commit `aa7dfb96a0a804615cedadae18ce07833a849315` (`mem_939_data_submodule`).
+This package defines and runs the three selected models from the experiment scaffold's `pyrenew-builder` arm using PyRenew commit `6805bdfb6cb236ed51f0e4f02566d3763e9381ba` (`mem_939_data_submodule`).
 
   | Constructor      | Scaffold model                                   | Rt                                         | Ascertainment                                      |
   | ---------------- | ------------------------------------------------ | ------------------------------------------ | -------------------------------------------------- |
@@ -116,21 +116,15 @@ model.run(
     rng_key=fit_key,
     **data.model_kwargs,
 )
-output = data.for_output()
-fitted_results = output.to_datatree(posterior=model.mcmc)
+fitted_results = model.to_datatree(data)
 fitted_results["posterior"]["latent_infections"]
 fitted_results["sample_stats"]
 
 # This can be repeated with a different horizon without refitting.
-prediction = data.for_output(end_date=run.forecast_through)
-predictive_samples = model.posterior_predictive(
+results = model.predict(
+    data,
     rng_key=prediction_key,
-    numpyro_predictive_args={"return_sites": prediction.return_sites},
-    **prediction.model_kwargs,
-)
-results = prediction.to_datatree(
-    posterior=model.mcmc,
-    predictions=predictive_samples,
+    end_date=run.forecast_through,
 )
 forecast_start = data.training_end + timedelta(days=1)
 forecast = results["predictions"]["latent_infections"].sel(
@@ -139,13 +133,13 @@ forecast = results["predictions"]["latent_infections"].sel(
 interval = forecast.quantile([0.05, 0.5, 0.95], dim=("chain", "draw"))
 ```
 
-`ModelData.for_output()` returns `ModelOutputData`: prepared output coordinates, predictive arguments, and managed `return_sites`.
-It does not sample.
-`to_datatree()` labels stored samples; it does not run the model again.
-With no prediction arrays supplied, the DataTree contains `posterior`, `observed_data`, and `sample_stats`.
-Supplying predictive arrays adds `predictions`.
+`model.to_datatree(data)` labels stored samples without running the model again, returning `posterior`, `observed_data`, and `sample_stats`.
+`model.predict(data, rng_key=..., end_date=...)` generates predictions from the retained fit and returns those groups plus `predictions`.
+Both methods accept `posterior_sites` to select fitted sites for export; `predict` also accepts `prediction_sites`.
+Site selection affects exported results, not sampling.
+Use `data.prepare_prediction(end_date=...)` to inspect targets without sampling: its `PredictionData` contains output coordinates, predictive arguments, and managed `return_sites`.
 The convenience `fit_and_predict()` returns the same four groups as `result.results`.
-`FitResult.samples` and the separate `population_size` inference argument have been replaced by these prepared-data and DataTree interfaces.
+Its `result.prediction` retains the prepared `PredictionData` for inspection.
 
 Sampling dimensions remain `chain` and `draw`.
 Daily infections and ED outputs use `date`; weekly hospital counts use `hospital_period_end`, with an auxiliary `hospital_period_start` coordinate.

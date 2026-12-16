@@ -111,7 +111,8 @@ skip_covered = true
 [tool.uv.sources]
 cfa-dagster = { git = "https://github.com/cdcgov/cfa-dagster", rev = "v1.7.3" }
 cfa-cloudops = { git = "https://github.com/CDCgov/cfa-cloudops.git" }
-pyrenew = { git = "https://github.com/CDCgov/PyRenew", rev = "aa7dfb96a0a804615cedadae18ce07833a849315" } # pragma: allowlist secret
+# Latest mem_939_data_submodule commit at the time of this update.
+pyrenew = { git = "https://github.com/CDCgov/PyRenew", rev = "6805bdfb6cb236ed51f0e4f02566d3763e9381ba" } # pragma: allowlist secret
 polarbayes = { git = "https://github.com/cdcgov/polarbayes", rev = "main" }
 cfa-stf-data = { git = "https://github.com/CDCgov/cfa-stf-data", rev = "main" }
 cfa-stf-forecasttools = { git = "https://github.com/CDCgov/cfa-stf-forecasttools", rev = "main" }

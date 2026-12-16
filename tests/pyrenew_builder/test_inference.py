@@ -6,6 +6,7 @@ import numpy as np
 import pytest
 import xarray as xr
 from jax import random
+from pyrenew.modeldata import PredictionData
 
 from cfa.stf.routine.pyrenew_builder import fit_and_predict, prepare_data
 
@@ -33,6 +34,8 @@ def test_fit_and_date_labeled_forecasts(model, surveillance, monkeypatch):
         },
     )
     results = result.results
+    assert isinstance(result.prediction, PredictionData)
+    assert result.prediction.end_date == end
     assert isinstance(results, xr.DataTree)
     assert set(results.children) == {
         "posterior",
@@ -111,23 +114,22 @@ def test_fit_and_date_labeled_forecasts(model, surveillance, monkeypatch):
         pytest.fail("Labeling stored samples must not fit or predict")
 
     # The notebook can inspect the fitted samples without another model run.
-    predict = model.posterior_predictive
+    posterior_predictive = model.posterior_predictive
     monkeypatch.setattr(model, "run", unexpected_execution)
     monkeypatch.setattr(model, "posterior_predictive", unexpected_execution)
-    fitted = data.for_output().to_datatree(posterior=model.mcmc)
+    fitted = model.to_datatree(data)
     assert "predictions" not in fitted.children
     xr.testing.assert_identical(
         fitted["posterior"].to_dataset(), results["posterior"].to_dataset()
     )
 
     # A later output request extends predictions without changing the fitted dates.
-    extended = data.for_output(end_date=end + timedelta(days=7))
-    draws = predict(
+    monkeypatch.setattr(model, "posterior_predictive", posterior_predictive)
+    extended_results = model.predict(
+        data,
         rng_key=random.key(43),
-        numpyro_predictive_args={"return_sites": extended.return_sites},
-        **extended.model_kwargs,
+        end_date=end + timedelta(days=7),
     )
-    extended_results = extended.to_datatree(posterior=model.mcmc, predictions=draws)
     assert extended_results["predictions"]["latent_infections"].date.values[
         -1
     ] == np.datetime64(end + timedelta(days=7))

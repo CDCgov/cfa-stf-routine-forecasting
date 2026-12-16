@@ -84,7 +84,7 @@ Counts are negative binomial about $\mu_t$, with a dispersion that widens on som
 \frac{1}{\phi_t} = \frac{1}{\phi} + s_{d(t)}^2
 ```
 
-The weekday multipliers $w_d$ (mean 1) and extra variances $s_d^2$ are estimated once, from the earliest vintage.
+The weekday multipliers $w_d$ (mean 1) and extra variances $s_d^2$ are estimated once, from counts before the fit starts.
 $y_t$ is the count as reported, so a provisional day keeps the variance of the count that was actually seen.
 
 ### Initial condition
@@ -140,7 +140,7 @@ All of this lives in the `ConfigurableEpi` package; `runner.jl` only prepares da
   | `fit_filter_state.jl`                 | Command line: reporting triangle (CSV) to filter state directory.                                                                      |
   | `config.toml`                         | The production settings `fit_filter_state.jl` reads. A saved filter state carries the same settings.                                   |
   | `Project.toml`, `Manifest.toml`       | Pinned Julia environment. `ConfigurableEpi` and `AlgebraicEpiMech` are pinned to release `v0.3.3` by URL, subdirectory and tag.        |
-  | `test/`                               | A smoke test on a synthetic reporting triangle: the model builds and filters, and a filter state is fitted, saved and resumed.         |
+  | `smoke_test/`                         | Scripts that run both assets for CA on Azure Batch with the test containers; see its [README](smoke_test/README.md).                   |
   | `indoor_activity_climatology.csv`     | The seasonal curves `fit_filter_state.jl` reads; see [The climatology table](#the-climatology-table).                                  |
   | `fit_mech_nssp_daily_filter_state.py` | The filter state fit: builds the vintaged counts from the latest NSSP data, runs `fit_filter_state.jl` and publishes the filter state. |
   | `forecast_mech_nssp_daily.py`         | The forecast adapter: `MechNSSPDailyPipeline` and its `main()`.                                                                        |
@@ -165,30 +165,19 @@ On Azure Batch, `stf-routine-forecasting-prod-filter-states` is mounted at `filt
 
 A forecast resumes the location's newest filter state: the latest `filter_state_date` whose directory holds a `manifest.toml` and whose `version_date` (the NSSP version it was fitted to) is on or before the forecast date.
 The manifest is copied last, so a filter state that was only partly copied is not used, and fitting again completes it.
-A published filter state is never replaced: to withdraw one, or to refit days it already covers (for example after changing `config.toml`), delete its directory.
-Otherwise there is no need to clear old filter states, because the next pre-bake is newer and forecasts resume from it.
+A published filter state is never replaced: to withdraw one, or to fit again to the same NSSP version, delete its directory.
+Old filter states can otherwise stay, because forecasts resume the newest.
 Fit a location from one run at a time; two fits publishing the same location and state date at once are not guarded against.
 
 ### Pre-baking filter states
 
-Pre-baking is the occasional fit that a week's forecast resumes from.
-`fit_mech_nssp_daily_filter_state.py` pre-bakes one location's filter state from the latest NSSP version, loaded the same way the forecast pipelines load it.
-That one version's counts are used for three things:
+A pre-bake refits one location's model from `fit_start` (`config.toml`) to the latest NSSP version, and saves the filter state as of the last fully reported day.
+The weekly forecast does not move the saved filter state forward: it filters again every day since, so it gets slower as the filter state ages.
 
-- **The days the filter assimilates.** These are the fully reported days, so the filter state ends on the last of them, a few days before the version's date.
-  Each day's reporting fraction is found as described under [The JSON vintage](#the-json-vintage).
-- **The initial condition.** It is built from the days before `initialisation_origin` (`config.toml`, 2 October 2024).
-- **The weekday effect.** It is estimated from the days before 21 February 2024, the first NSSP version the model was developed on.
+Pre-bake when `config.toml` or the model changes, when the NSSP review changes a day that a filter state has already assimilated, or when forecasts come close to `timeout_seconds`.
 
-The initial condition and the weekday effect use the latest counts for their days, not the counts known on those two dates.
-The fit starts on `fit_start` (`config.toml`), or on the first reported day after it if the NSSP review exclusions removed that day.
-
-The fit is asked for an NSSP version date, which in Dagster is the partition.
-If the latest NSSP version is older than that, the filter state is fitted to the latest version instead, since the days after it have no data yet.
-With `fail_on_stale_data` the fit stops instead.
-If a filter state fitted to that version or a later one is already published, the fit does nothing.
-
-The population comes from the shared location table, and the seasonal curve from the climatology table in this directory.
+In production the Dagster partition must be the latest NSSP version's date, or the stale-data check stops the fit.
+A location that already has a filter state fitted to that version is skipped.
 
 ### Forecasting
 
@@ -222,10 +211,10 @@ Both assets share the `mech_nssp_daily_config` resource, so they agree on `filte
 They run for COVID-19 only: a fixed exclusion drops the other diseases selected in `model_base_config` before the per-location tasks are created.
 The [CA smoke test](smoke_test/README.md) runs both assets on Azure Batch with the test containers.
 
-  | Asset                          | Group                      | Runs                                                                |
-  | ------------------------------ | -------------------------- | ------------------------------------------------------------------- |
-  | `mech_nssp_daily_filter_state` | `MechNSSPDailyFilterState` | When launched by hand; the partition is the NSSP version to fit to. |
-  | `mech_nssp_daily`              | `MechNSSPDaily`            | With the other E-only models on Wednesdays.                         |
+  | Asset                          | Group                      | Runs                                               |
+  | ------------------------------ | -------------------------- | -------------------------------------------------- |
+  | `mech_nssp_daily_filter_state` | `MechNSSPDailyFilterState` | When launched by hand, on the latest NSSP version. |
+  | `mech_nssp_daily`              | `MechNSSPDaily`            | With the other E-only models on Wednesdays.        |
 
 The filter state asset has no automation condition and no sensor, and the forecast asset does not depend on it.
 A forecast resumes whichever filter state is newest, so a week without a refit still runs.
@@ -239,9 +228,8 @@ A filter state root with no filter states for the disease at all is an error: fi
 
 ### Pre-baking in production
 
-Pre-bake from the [production Dagster server](https://dagster.apps.edav.ext.cdc.gov/) when the filter states need refreshing, for example after a change to `config.toml`.
+Pre-bake from the [production Dagster server](https://dagster.apps.edav.ext.cdc.gov/) in the cases listed under [Pre-baking filter states](#pre-baking-filter-states).
 Until then, the Wednesday forecasts keep resuming the newest filter state.
-Each forecast re-filters every fully reported day since the filter state's last day (`newly_settled_days` in `resume_diagnostics.toml`), so its run time grows as the filter state ages: pre-bake before resumes approach the forecast's `timeout_seconds`.
 
 1. Print the 4-CPU Azure Batch execution config, the one the forecast sensor uses:
 
@@ -251,8 +239,8 @@ Each forecast re-filters every fully reported day since the filter state's last 
 
    A launch from the asset page otherwise runs in the Dagster server's own container, which does not mount the filter state containers.
 
-2. Open `mech_nssp_daily_filter_state` (group `MechNSSPDailyFilterState`), choose **Materialize**, and pick the partition: the NSSP version date to fit to, normally the latest.
-   With `fail_on_stale_data`, which is on in production, the fit stops if that day's NSSP version is not out yet.
+2. Open `mech_nssp_daily_filter_state` (group `MechNSSPDailyFilterState`), choose **Materialize**, and pick the partition dated the same as the latest NSSP version.
+   With `fail_on_stale_data`, which is on in production, the fit stops if the partition is any other date.
 
 3. In the Launchpad, scaffold the missing config and replace its `execution` section with the printed one.
    Leave `mech_nssp_daily_config` at its defaults, so that `filter_state_root` is `filter-states`, the mount of `stf-routine-forecasting-prod-filter-states`.

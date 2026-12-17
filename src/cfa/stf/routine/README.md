@@ -13,20 +13,10 @@ New models should extend [`ForecastPipeline`](forecast_pipeline.py), which owns 
 Existing implementations are useful references:
 
 - [`fable/forecast_fable.py`](fable/forecast_fable.py) is the smallest example.
-- [`nowcastautogp/forecast_nowcastautogp.py`](nowcastautogp/forecast_nowcastautogp.py) shows a model with its own configuration, input conversion, and external runtime.
 - [`pyrenew_builder/forecast_pyrenew.py`](pyrenew_builder/forecast_pyrenew.py) uses one subclass for H, E, and HE, preparing dated observations directly from shared surveillance inputs.
-
-PyRenew H/E/HE and their four Fable fusion assets are registered in Dagster.
-The [builder package](pyrenew_builder/README.md) provides H, E, and HE model construction, fitting, dated predictions, and a shared publication pipeline using PyRenew commit `6805bdfb6cb236ed51f0e4f02566d3763e9381ba`.
-
-PyRenew's `modeldata` DataTree variables use `quantity="expected"` for the expected count conditional on one posterior draw and `quantity="posterior_predictive"` for a count sampled with observation noise.
-These variable attributes correspond to the former `predicted` and `observed` quantities.
-The DataTree retains separate `posterior`, `predictions`, `observed_data`, and `sample_stats` groups.
-The `observed_data` group holds the original surveillance observations.
-Use posterior predictive counts for forecast samples.
-The output names `observed_ed_visits` and `observed_hospital_admissions` refer to those simulated counts, not historical data.
-The builder formatter converts these counts to routine samples, and `PyRenewPipeline` publishes them through this lifecycle.
-The [Dagster configuration guide](dagster/README.md) describes their resources, automation, and fusion requirements.
+  It omits `data_for_model_fit.json` and predicts through `run.forecast_through`.
+  The PyRenew formatter writes posterior predictive counts to `samples.parquet`, using routine's variable names `observed_ed_visits` and `observed_hospital_admissions`.
+- [`nowcastautogp/forecast_nowcastautogp.py`](nowcastautogp/forecast_nowcastautogp.py) shows a model with its own configuration, input conversion, and external runtime.
 
 ## 1. Create the model package
 
@@ -112,10 +102,6 @@ Every subclass must implement:
   Supporting a new source also requires changes to [`data/data_access.py`](data/data_access.py) and [`data/prep_data.py`](data/prep_data.py).
 - `run_model(run)`: run the model and create a standardized `run.model_dir / "samples.parquet"`.
 
-Common input serialization writes retained observations to `data/combined_data.tsv` and release provenance to `data/surveillance.json`.
-The `include_model_fit_json` property defaults to `True` to preserve existing artifacts.
-Models that consume `run.surveillance` directly can override it to `False`, as the builder pipeline does, to omit `data_for_model_fit.json`.
-
 `ForecastWindow` is the source of truth for the report-anchored training bounds and final forecast date.
 Set `n_lookback_days` to `None` to retain all supported training history, beginning March 1, 2022.
 A positive integer limits training data to that many days before the report date, subject to the same earliest supported date.
@@ -141,8 +127,7 @@ The resulting layout is:
     hubverse_table.parquet
 ```
 
-The base pipeline creates `data/`, `combined_data.tsv`, and surveillance provenance from retained observations.
-Legacy pipelines also receive `data_for_model_fit.json`; builder pipelines opt out.
+The base pipeline creates `data/`, `combined_data.tsv`, and `data_for_model_fit.json` from the retained observations.
 Every row of `combined_data.tsv` is a training observation.
 Its columns are `date`, `geo_value`, `disease`, `.variable`, `.value`, and `resolution`.
 The model creates `samples.parquet`; common post-processing creates `ci.parquet`, figures, and `hubverse_table.parquet`.
@@ -152,7 +137,7 @@ Hubverse output contains samples, matching the production R pipeline.
 Horizons are measured in days for both daily and epiweekly targets, and historical samples are retained.
 Forecasttools supplies tabular I/O and the existing fusion helpers; shared post-processing does not invoke R.
 
-Models and postprocessing in the same Dagster run share an execution directory.
+Models and fusion assets in the same Dagster run share an execution directory.
 `run_timestamp` is the execution start time in `America/New_York`, formatted as `YYYY-MM-DD-HH-MM-SS`; `execution_id` is the Dagster run ID or a UUID for standalone invocations.
 The execution root contains `run_config.yaml` and `execution.json`.
 Each fit records its training-window settings in `metadata.json` and receives an empty `_COMPLETE` marker after all outputs are successfully published.
@@ -198,9 +183,9 @@ Keeping those methods common preserves data freshness checks and compatible outp
 `run.forecast_window.min_allowed_training_date` and `run.forecast_window.max_allowed_training_date` are the inclusive bounds for training observations.
 `run.first_training_date` and `run.last_training_date` are instead derived from the observations actually retained.
 For daily models, forecasting often means generating `run.n_forecast_days` days from that observed last training date through `run.forecast_through`.
-See the Fable implementation.
+See the Fable and PyRenew implementations.
 Fable and NowcastAutoGP without a nowcast source use data through four calendar days before the forecast date.
-NowcastAutoGP with a nowcast source defaults to one day, which sets the inclusive upper training bound to the day before the forecast date.
+PyRenew and NowcastAutoGP with a nowcast source default to one day, which sets the inclusive upper training bound to the day before the forecast date.
 
 ## 4. Add orchestration explicitly
 
@@ -215,27 +200,17 @@ To run the new model in production, update [`dagster/defs/`](./dagster/defs/) to
 Declare the correct upstream data asset dependencies for the pipeline's `sources`.
 Keep this orchestration change separate from the model class so the single-location pipeline remains directly testable.
 
-Models and postprocessing share `resources.output_config.config.output_basedir`; location overrides apply to training settings.
-The output root defaults to `output` in production and `test-output/pyrenew-builder` otherwise.
-This shared setting covers automated runs as well as manual runs; explicit run-config overrides take precedence.
-It stays within the existing `test-output` storage mounts.
-For standalone calls, pass `output_dir=Path("test-output/pyrenew-builder/<forecast-date>_forecasts")` to each model and the same directory as `base_forecast_dir` to batch postprocessing.
-Discovery scans executions within that date directory and does not filter by currently enabled Dagster assets or code revision.
-Runs sharing the configured root share results; use a fresh root to isolate incompatible implementations.
-Test workspaces remain separate under temporary directories or `test_output`.
+Models, fusion, and postprocessing share `resources.output_config.config.output_basedir`; location overrides apply to training settings.
+The output root defaults to `output` in production and `test-output` otherwise.
 Set `n_lookback_days` in each model's resource config: `fable_e_other_config`, `pyrenew_config`, or `nowcastautogp_e_pct_epiweekly_config`.
 Fable and PyRenew default to 150 days; NowcastAutoGP defaults to all supported history (`null`) in production and 150 days otherwise.
 An explicitly set `n_lookback_days` in `model_base_config.config_overrides` takes precedence for that location across models; omitting it preserves each model's setting, while `null` selects all supported history.
 Set `fail_on_stale_data` in `model_base_config` to apply one stale-input policy across locations.
 Remove `exclude_last_n_days` from saved Dagster launch configurations and retire `--exclude-last-n-days` and `--exclude-date-ranges` from standalone invocations.
-Four fusion assets pair E/HE with daily or epiweekly Fable outputs.
-The retained `fusion.py` utilities combine disease ED visit draws with Fable other-visit draws to compute `disease / (disease + other)` proportions.
-Named `FusionSpec` entries remain in `FUSION_SPECS` for provenance validation of historical outputs.
-The Dagster fusion runner discovers completed input pairs from the shared root and calls `materialize_fusion`.
-Fusion requires identical integer draw-ID sets and complete forecast coverage for every trajectory.
-Draw mismatches fail explicitly; fusion does not prune or resample.
-The configured draw counts must agree after thinning.
-Warmup iterations do not contribute to those counts.
+Fusion assets discover every location/disease pair with both required completed inputs across execution directories, writing results under the current execution.
+They retain their upstream dependencies and use the completed fits on disk to select pairs.
+To add a fusion of another model pair, define a named `FusionSpec` in `fusion.py` and include it in `FUSION_SPECS` so provenance validation recognizes it.
+Pass that spec to `_run_fusion_model(context, output_config, spec)` from a Dagster asset declaring both upstream dependencies, and add the asset to the postprocessing dependencies.
 Postprocessing saves combined tables in `00_summary/hub_tables/<forecast_date>-<disease>-hubverse-table.parquet` and merged figures in `00_summary/figures/<disease>/`.
 It records the latest outcomes in `00_summary/sources.tsv`, with columns `location`, `disease`, `model`, `path`, `status`, and `reason`.
 Rows with `status=complete` supply the summary tables and figures.
@@ -261,7 +236,7 @@ uv run ruff format --check src tests
 ```
 
 Then add a model-specific recipe to the [`Justfile`](../../../../Justfile) and run its integration test with small sample and iteration counts.
-Run the full end-to-end pipeline when the model participates in fusion or batch post-processing:
+Run the reduced end-to-end pipeline when the model participates in fusion or batch post-processing:
 
 ```shell
 just e2e mock

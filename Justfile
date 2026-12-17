@@ -13,7 +13,7 @@ dagster:
 test:
     uv run pytest -m "not pipeline_e2e and not model_integration"
 
-# Run the full pipeline end-to-end test and retain its output in the repo.
+# Run the reduced pipeline end-to-end test and retain its output in the repo.
 e2e data_mode="auto":
     #!/usr/bin/env bash
     set -euo pipefail

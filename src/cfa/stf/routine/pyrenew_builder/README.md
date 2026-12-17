@@ -269,7 +269,7 @@ The shared serializer retains its existing legacy-JSON default for other model p
 On failure, no completion marker is published; an existing marker is removed before retrying a fit in the same execution directory.
 Full posterior/diagnostic artifact retention and convergence acceptance remain separate decisions; no chains are pruned.
 Dagster registers `pyrenew_h`, `pyrenew_e`, and `pyrenew_he`, plus four Fable fusion assets.
-The [Dagster configuration guide](../dagster/README.md) documents the shared `pyrenew_config` resource, environment defaults, chain execution, and required draw compatibility.
+Dagster sampler settings are defined in [`PyrenewConfig`](../dagster/defs/asset_config.py) and passed to the builder by the [model runner](../dagster/defs/asset_helpers.py).
 Dagster uses 200 warmup iterations per chain in development and 1,000 in production; these override the standalone helper defaults.
 
 ## Validation

@@ -102,7 +102,7 @@ Inspect `data.aligned_observations` to see which cells enter the likelihood.
 
 ## Inspect a fit before forecasting
 
-For interactive work, use the PyRenew methods directly, as in [`test_builder_models.ipynb`](../../../../../test_builder_models.ipynb):
+For interactive work, use the PyRenew methods directly to inspect the fitted samples before generating forecasts:
 
 ```python
 from datetime import timedelta
@@ -268,7 +268,9 @@ Builder execution neither reads nor creates `data_for_model_fit.json`.
 The shared serializer retains its existing legacy-JSON default for other model paths, while common observations and provenance are written independently.
 On failure, no completion marker is published; an existing marker is removed before retrying a fit in the same execution directory.
 Full posterior/diagnostic artifact retention and convergence acceptance remain separate decisions; no chains are pruned.
-Dagster registration and Fable fusion coordination remain subsequent work.
+Dagster registers `pyrenew_h`, `pyrenew_e`, and `pyrenew_he`, plus four Fable fusion assets.
+The [Dagster configuration guide](../dagster/README.md) documents the shared `pyrenew_config` resource, environment defaults, chain execution, and required draw compatibility.
+Dagster uses 200 warmup iterations per chain in development and 1,000 in production; these override the standalone helper defaults.
 
 ## Validation
 

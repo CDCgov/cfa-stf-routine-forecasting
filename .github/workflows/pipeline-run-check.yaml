@@ -26,7 +26,7 @@ concurrency:
 
 jobs:
   pipeline-e2e:
-    name: Reduced pipeline end-to-end test
+    name: Pipeline end-to-end test
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -40,11 +40,14 @@ jobs:
       - name: Set up routine forecasting Julia
         uses: ./.github/actions/setup-routine-forecasting-julia
 
-      - name: Run reduced pipeline end-to-end test
+      - name: Run pipeline end-to-end test
         run: >-
           uv run pytest -s
           -m pipeline_e2e
           tests/integration/test_pipeline_end_to_end.py
+          --pyrenew-warmup 5
+          --pyrenew-samples 3
+          --pyrenew-max-tree-depth 2
           --e2e-data-mode mock
 
   fable:
@@ -66,6 +69,25 @@ jobs:
           --e2e-data-mode mock
           --model-test-location CA
           --model-test-disease covid
+
+  pyrenew:
+    name: PyRenew builder H/E/HE model test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up routine forecasting Python
+        uses: ./.github/actions/setup-routine-forecasting-python
+
+      - name: Run builder inference and publication tests
+        run: >-
+          uv run pytest -s
+          tests/pyrenew_builder
+          tests/integration/test_pyrenew_forecast.py
+          --e2e-data-mode mock
+          --pyrenew-warmup 5
+          --pyrenew-samples 3
+          --pyrenew-max-tree-depth 2
 
   nowcastautogp:
     name: NowcastAutoGP model test

@@ -6,11 +6,91 @@ import logging
 from unittest.mock import Mock
 
 import polars as pl
+import pytest
 
 from cfa.stf.routine import fusion
 from cfa.stf.routine.forecast_window import ForecastWindow
 from cfa.stf.routine.run_storage import FitKey, find_fits, write_json
 from cfa.stf.routine.utils import postprocess_forecast_batches as postprocess
+from cfa.stf.routine.utils.postprocess_model_fit import model_fit_dir_to_hub_tbl
+
+
+@pytest.mark.parametrize("spec", fusion.FUSION_SPECS, ids=lambda spec: spec.model_name)
+def test_replaced_source_requires_successful_fusion_rerun(tmp_path, spec):
+    """Publish, replace one source, reject stale/mismatched results, and recover."""
+    origin, through = dt.date(2024, 12, 4), dt.date(2024, 12, 14)
+    first = tmp_path / "2024-12-04-08-00-00_first"
+    newer = tmp_path / "2024-12-04-09-00-00_second"
+
+    def write_source(execution, model, value, *, weekly=False, draws=(1, 2)):
+        directory = FitKey("CA", "flu", model).directory(execution)
+        (directory / "data").mkdir(parents=True, exist_ok=True)
+        dates = pl.date_range(
+            dt.date(2024, 12, 7) if weekly else dt.date(2024, 12, 1),
+            through,
+            interval="1w" if weekly else "1d",
+            eager=True,
+        )
+        rows = pl.DataFrame(
+            {
+                "date": [day for day in dates for _ in draws],
+                ".draw": list(draws) * len(dates),
+                ".value": float(value),
+                "geo_value": "CA",
+                "disease": "flu",
+                "resolution": "epiweekly" if weekly else "daily",
+                ".variable": "observed_ed_visits"
+                if model == spec.numerator
+                else "other_ed_visits",
+            }
+        )
+        rows.write_parquet(directory / "samples.parquet")
+        rows.filter(pl.col(".draw") == draws[0]).drop(".draw").write_csv(
+            directory / "data/combined_data.tsv", separator="\t"
+        )
+        write_json(
+            directory / "metadata.json",
+            {"forecast_date": origin, "forecast_through": through},
+        )
+        model_fit_dir_to_hub_tbl(directory, origin)
+        (directory / "_COMPLETE").touch()
+        return directory
+
+    write_source(first, spec.numerator, 2)
+    write_source(
+        first, spec.other, 56 if spec.aggregate_num else 8, weekly=spec.aggregate_num
+    )
+    completed = fusion.materialize_fusion(spec, find_fits(tmp_path), first, "CA", "flu")
+    assert completed is not None
+    postprocess.main(tmp_path, forecast_date=origin, execution_dir=first)
+
+    replacement = write_source(newer, spec.numerator, 4, draws=(1, 3))
+    with pytest.raises(ValueError, match="Stale fusion"):
+        postprocess.main(tmp_path, forecast_date=origin, execution_dir=newer)
+    with pytest.raises(ValueError, match="draw IDs differ"):
+        fusion.materialize_fusion(spec, find_fits(tmp_path), newer, "CA", "flu")
+    destination = FitKey("CA", "flu", spec.model_name).directory(newer)
+    assert not (destination / "_COMPLETE").exists()
+    assert not (destination / "samples.parquet").exists()
+
+    write_source(newer, spec.numerator, 4)
+    assert (
+        fusion.materialize_fusion(spec, find_fits(tmp_path), newer, "CA", "flu")
+        == destination
+    )
+    postprocess.main(tmp_path, forecast_date=origin, execution_dir=newer)
+    assert (destination / "_COMPLETE").exists()
+    metadata = json.loads((destination / "metadata.json").read_text())
+    assert metadata["sources"][0] == str(replacement)
+    samples = pl.read_parquet(destination / "samples.parquet")
+    assert set(samples[".draw"]) == {1, 2}
+    assert samples[".value"].to_list() == pytest.approx([1 / 3] * samples.height)
+    summary = pl.read_parquet(
+        newer / "00_summary/hub_tables/2024-12-04-flu-hubverse-table.parquet"
+    )
+    assert summary.filter(pl.col("model_id") == spec.model_name)[
+        "value"
+    ].to_list() == pytest.approx([1 / 3] * samples.height)
 
 
 def test_fusion_run_skips_whole_pair_after_one_invalid_sample(

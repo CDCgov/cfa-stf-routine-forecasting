@@ -20,6 +20,37 @@ class InvalidFusionSamplesError(ValueError):
     """A fusion contains missing or nonfinite sample proportions."""
 
 
+SAMPLE_KEYS = ["date", "geo_value", "disease", "resolution", ".draw"]
+
+
+def _sample_draws(samples: pl.DataFrame, label: str) -> set[int]:
+    """Validate trajectory identifiers before augmentation, aggregation, or joins."""
+    if samples.is_empty() or set(SAMPLE_KEYS) - set(samples.columns):
+        raise ValueError(f"{label}: expected nonempty samples with keys {SAMPLE_KEYS}")
+    if not samples.schema[".draw"].is_integer():
+        raise ValueError(f"{label}: draw IDs must be integers")
+    if samples.select(pl.any_horizontal(pl.col(SAMPLE_KEYS).is_null()).any()).item():
+        raise ValueError(f"{label}: sample identifiers must not be null")
+    if samples.schema["date"] != pl.Date:
+        raise ValueError(f"{label}: sample dates must have Date type")
+    if samples.select(SAMPLE_KEYS).is_duplicated().any():
+        raise ValueError(f"{label}: duplicate sample keys")
+    if samples.select("geo_value", "disease", "resolution").unique().height != 1:
+        raise ValueError(f"{label}: expected one location, disease, and resolution")
+    return set(samples[".draw"])
+
+
+def _require_matching_draws(numerator: set[int], other: set[int]) -> None:
+    if numerator != other:
+        raise ValueError(
+            "Fusion draw IDs differ: "
+            f"numerator has {len(numerator)}, other has {len(other)}; "
+            f"numerator-only examples={sorted(numerator - other)[:5]}, "
+            f"other-only examples={sorted(other - numerator)[:5]}. "
+            "Configure compatible retained draws; fusion does not resample."
+        )
+
+
 def validate_forecast_date_coverage(
     samples: pl.DataFrame, origin: dt.date, through: dt.date
 ) -> None:
@@ -51,8 +82,17 @@ def create_prop_fusion(
     augment_other_with_obs: bool = True,
     aggregate_num: bool = False,
     aggregate_other: bool = False,
+    forecast_date: dt.date | None = None,
+    forecast_through: dt.date | None = None,
 ) -> pl.DataFrame:
-    """Save a proportion fusion model and return its constructed samples."""
+    """Validate and save proportions with identical trajectory IDs in both inputs.
+
+    Publication callers supply both forecast bounds. Without bounds, standalone
+    callers retain the intersection of historical calendars, checking that every
+    paired date contains every draw. Inputs are never pruned or resampled.
+    """
+    if (forecast_date is None) != (forecast_through is None):
+        raise ValueError("Supply both forecast_date and forecast_through")
 
     def read_model_output(
         model_dir: Path, var_name: str, filename: str
@@ -84,6 +124,13 @@ def create_prop_fusion(
     num_data = read_model_output(numerator_dir, num_var_name, "data/combined_data.tsv")
     other_data = read_model_output(other_dir, other_var_name, "data/combined_data.tsv")
 
+    expected_draws = _sample_draws(num_samples, "numerator")
+    _require_matching_draws(expected_draws, _sample_draws(other_samples, "other"))
+    if num_samples.select("geo_value", "disease").row(0) != other_samples.select(
+        "geo_value", "disease"
+    ).row(0):
+        raise ValueError("Fusion input locations or diseases differ")
+
     if augment_num_with_obs:
         num_samples = augment_samples_with_observations(num_samples, num_data)
     if augment_other_with_obs:
@@ -104,10 +151,33 @@ def create_prop_fusion(
     if "date" not in num_samples.columns or "date" not in other_samples.columns:
         raise ValueError("Each fusion input must contain sample dates")
 
+    for label, frame in (("numerator", num_samples), ("other", other_samples)):
+        _require_matching_draws(expected_draws, _sample_draws(frame, label))
+        if forecast_date is not None and forecast_through is not None:
+            validate_forecast_date_coverage(frame, forecast_date, forecast_through)
+    # Different fitted histories are allowed. Every shared date must nevertheless
+    # contain every trajectory, so an inner join cannot silently drop a draw.
+    shared_dates = (
+        num_samples.select("date")
+        .unique()
+        .join(other_samples.select("date").unique(), on="date", how="inner")
+    )
+    if shared_dates.is_empty():
+        raise ValueError("Fusion inputs have no shared sample dates")
+    for label, frame in (("numerator", num_samples), ("other", other_samples)):
+        incomplete = (
+            frame.join(shared_dates, on="date", how="semi")
+            .group_by("date")
+            .len()
+            .filter(pl.col("len") != len(expected_draws))
+        )
+        if not incomplete.is_empty():
+            raise ValueError(f"{label}: incomplete trajectories on shared sample dates")
+
     prop_samples = (
         create_proportions(
-            numerator_df=num_samples,
-            other_df=other_samples,
+            numerator_df=num_samples.select(*SAMPLE_KEYS, num_var_name),
+            other_df=other_samples.select(*SAMPLE_KEYS, other_var_name),
             num_val_col=num_var_name,
             other_val_col=other_var_name,
             prop_var=prop_var_name,
@@ -122,6 +192,9 @@ def create_prop_fusion(
         examples=pl.struct(pl.all()).head(5).implode(),
     )
     samples, invalid = pl.collect_all([prop_samples, invalid_samples])
+    _require_matching_draws(expected_draws, _sample_draws(samples, "fusion"))
+    if forecast_date is not None and forecast_through is not None:
+        validate_forecast_date_coverage(samples, forecast_date, forecast_through)
     invalid_count, examples = invalid.row(0)
     if invalid_count:
         raise InvalidFusionSamplesError(

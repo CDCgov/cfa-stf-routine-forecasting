@@ -8,10 +8,11 @@ The STF Routine Forecasting project contains code for producing short-term forec
 
 - [NowcastAutoGP](src/cfa/stf/routine/nowcastautogp)
 - [fable](src/cfa/stf/routine/fable)
+- [PyRenew builder H/E/HE](src/cfa/stf/routine/pyrenew_builder)
 
-PyRenew forecasting and its dependent Fable fusion assets are temporarily unavailable in the pipeline.
-The [replacement builder package](src/cfa/stf/routine/pyrenew_builder/README.md) supports standalone model fitting and date-labeled predictions.
-The reusable fusion and postprocessing utilities remain available.
+PyRenew H/E/HE and four PyRenew/Fable ED-proportion fusions are registered in Dagster.
+The [builder package](src/cfa/stf/routine/pyrenew_builder/README.md) also supports standalone execution.
+See the [Dagster configuration guide](src/cfa/stf/routine/dagster/README.md) for sampler settings, automation, and output discovery.
 
 NowcastAutoGP test coverage is included in the `pipelines` coverage badge above rather than reported separately.
 

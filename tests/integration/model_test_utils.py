@@ -17,6 +17,8 @@ from cfa.stf.routine.data.data_access import DataResolution
 from cfa.stf.routine.fable import forecast_fable as fable_module
 from cfa.stf.routine.forecast_window import ForecastWindow
 from cfa.stf.routine.nowcastautogp import forecast_nowcastautogp as nowcastautogp_module
+from cfa.stf.routine.pyrenew_builder import forecast_pyrenew as pyrenew_module
+from cfa.stf.routine.pyrenew_builder.pmfs import ModelVariant
 from cfa.stf.routine.utils.data_utils import aggregate_nssp_to_epiweekly
 
 FORECAST_DIR_NAME = f"{FORECAST_DATE.isoformat()}_forecasts"
@@ -92,6 +94,16 @@ def patch_dataops_with_mock_data(monkeypatch) -> None:
 
 
 def patch_model_pmfs(monkeypatch) -> None:
+    def builder_pmfs(*, variant, **kwargs):
+        pmfs = {"generation_interval_pmf": [0.1, 0.3, 0.4, 0.2]}
+        if variant in {"h", "he"}:
+            pmfs["hospital_delay_pmf"] = [0.0, 0.2, 0.5, 0.3]
+        if variant in {"e", "he"}:
+            pmfs["ed_delay_pmf"] = [0.0, 0.2, 0.5, 0.3]
+            pmfs["ed_right_truncation_pmf"] = RIGHT_TRUNCATION_PMF.copy()
+        return pmfs
+
+    monkeypatch.setattr(pyrenew_module, "load_pmfs", builder_pmfs)
     monkeypatch.setattr(
         nowcastautogp_module,
         "get_nnh_right_truncation_pmf",
@@ -179,15 +191,46 @@ def run_fable(
     location: str,
     *,
     ed_visit_input_resolution: DataResolution = "daily",
+    n_samples: int = 40,
 ) -> None:
     fable_module.main(
         disease=disease,
         loc=location,
         output_dir=workspace / FORECAST_DIR_NAME,
         n_lookback_days=N_LOOKBACK_DAYS,
-        n_samples=40,
+        n_samples=n_samples,
         forecast_date=FORECAST_DATE,
         ed_visit_input_resolution=ed_visit_input_resolution,
+    )
+
+
+def run_pyrenew(
+    workspace: Path,
+    disease: str,
+    location: str,
+    *,
+    variant: ModelVariant,
+    num_warmup: int = 200,
+    num_samples: int = 20,
+    max_tree_depth: int = 6,
+) -> None:
+    """Run the builder entrypoint with two chains and reproducible test settings."""
+    pyrenew_module.main(
+        variant=variant,
+        disease=disease,
+        loc=location,
+        output_dir=workspace / FORECAST_DIR_NAME,
+        forecast_date=FORECAST_DATE,
+        n_lookback_days=N_LOOKBACK_DAYS,
+        num_warmup=num_warmup,
+        num_samples=num_samples,
+        seed=42,
+        nuts_args={"max_tree_depth": max_tree_depth},
+        mcmc_args={
+            "num_chains": 2,
+            "chain_method": "sequential",
+            "progress_bar": False,
+        },
     )
 
 

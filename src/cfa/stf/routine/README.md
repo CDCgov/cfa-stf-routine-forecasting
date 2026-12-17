@@ -16,7 +16,7 @@ Existing implementations are useful references:
 - [`nowcastautogp/forecast_nowcastautogp.py`](nowcastautogp/forecast_nowcastautogp.py) shows a model with its own configuration, input conversion, and external runtime.
 - [`pyrenew_builder/forecast_pyrenew.py`](pyrenew_builder/forecast_pyrenew.py) uses one subclass for H, E, and HE, preparing dated observations directly from shared surveillance inputs.
 
-PyRenew and its dependent fusion assets are temporarily unregistered.
+PyRenew H/E/HE and their four Fable fusion assets are registered in Dagster.
 The [builder package](pyrenew_builder/README.md) provides H, E, and HE model construction, fitting, dated predictions, and a shared publication pipeline using PyRenew commit `6805bdfb6cb236ed51f0e4f02566d3763e9381ba`.
 
 PyRenew's `modeldata` DataTree variables use `quantity="expected"` for the expected count conditional on one posterior draw and `quantity="posterior_predictive"` for a count sampled with observation noise.
@@ -26,7 +26,7 @@ The `observed_data` group holds the original surveillance observations.
 Use posterior predictive counts for forecast samples.
 The output names `observed_ed_visits` and `observed_hospital_admissions` refer to those simulated counts, not historical data.
 The builder formatter converts these counts to routine samples, and `PyRenewPipeline` publishes them through this lifecycle.
-Dagster registration and reconnection to Fable fusion remain subsequent steps.
+The [Dagster configuration guide](dagster/README.md) describes their resources, automation, and fusion requirements.
 
 ## 1. Create the model package
 
@@ -141,7 +141,8 @@ The resulting layout is:
     hubverse_table.parquet
 ```
 
-The base pipeline creates `data/`, `combined_data.tsv`, and `data_for_model_fit.json` from the retained observations.
+The base pipeline creates `data/`, `combined_data.tsv`, and surveillance provenance from retained observations.
+Legacy pipelines also receive `data_for_model_fit.json`; builder pipelines opt out.
 Every row of `combined_data.tsv` is a training observation.
 Its columns are `date`, `geo_value`, `disease`, `.variable`, `.value`, and `resolution`.
 The model creates `samples.parquet`; common post-processing creates `ci.parquet`, figures, and `hubverse_table.parquet`.
@@ -222,15 +223,19 @@ For standalone calls, pass `output_dir=Path("test-output/pyrenew-builder/<foreca
 Discovery scans executions within that date directory and does not filter by currently enabled Dagster assets or code revision.
 Runs sharing the configured root share results; use a fresh root to isolate incompatible implementations.
 Test workspaces remain separate under temporary directories or `test_output`.
-Set `n_lookback_days` in each model's resource config: `fable_e_other_config` or `nowcastautogp_e_pct_epiweekly_config`.
-Fable defaults to 150 days; NowcastAutoGP defaults to all supported history (`null`) in production and 150 days otherwise.
+Set `n_lookback_days` in each model's resource config: `fable_e_other_config`, `pyrenew_config`, or `nowcastautogp_e_pct_epiweekly_config`.
+Fable and PyRenew default to 150 days; NowcastAutoGP defaults to all supported history (`null`) in production and 150 days otherwise.
 An explicitly set `n_lookback_days` in `model_base_config.config_overrides` takes precedence for that location across models; omitting it preserves each model's setting, while `null` selects all supported history.
 Set `fail_on_stale_data` in `model_base_config` to apply one stale-input policy across locations.
 Remove `exclude_last_n_days` from saved Dagster launch configurations and retire `--exclude-last-n-days` and `--exclude-date-ranges` from standalone invocations.
-Fusion execution is temporarily disabled in Dagster.
+Four fusion assets pair E/HE with daily or epiweekly Fable outputs.
 The retained `fusion.py` utilities combine disease ED visit draws with Fable other-visit draws to compute `disease / (disease + other)` proportions.
 Named `FusionSpec` entries remain in `FUSION_SPECS` for provenance validation of historical outputs.
-When restoring fusion execution, discover completed input pairs from the shared root, call `materialize_fusion`, and reconnect the assets' upstream and postprocessing dependencies.
+The Dagster fusion runner discovers completed input pairs from the shared root and calls `materialize_fusion`.
+Fusion requires identical integer draw-ID sets and complete forecast coverage for every trajectory.
+Draw mismatches fail explicitly; fusion does not prune or resample.
+The configured draw counts must agree after thinning.
+Warmup iterations do not contribute to those counts.
 Postprocessing saves combined tables in `00_summary/hub_tables/<forecast_date>-<disease>-hubverse-table.parquet` and merged figures in `00_summary/figures/<disease>/`.
 It records the latest outcomes in `00_summary/sources.tsv`, with columns `location`, `disease`, `model`, `path`, `status`, and `reason`.
 Rows with `status=complete` supply the summary tables and figures.
@@ -256,7 +261,7 @@ uv run ruff format --check src tests
 ```
 
 Then add a model-specific recipe to the [`Justfile`](../../../../Justfile) and run its integration test with small sample and iteration counts.
-Run the reduced end-to-end pipeline when the model participates in fusion or batch post-processing:
+Run the full end-to-end pipeline when the model participates in fusion or batch post-processing:
 
 ```shell
 just e2e mock

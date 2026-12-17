@@ -2,13 +2,14 @@
 
 import datetime as dt
 from enum import StrEnum
+from typing import Literal
 from zoneinfo import ZoneInfo
 
 import dagster as dg
 from cfa.stf.forecasttools import LOCATION_LIST
 from cfa_dagster import GraphDimension
 from cfa_dagster import is_production as is_prod
-from pydantic import Field
+from pydantic import Field, field_validator
 
 # ============================================================================
 # GRAPH DIMENSIONS AND PARTITIONS
@@ -123,6 +124,35 @@ class FableEOtherConfig(dg.ConfigurableResource):
     n_samples: int = 400 if not is_prod() else 2000
 
 
+class PyrenewConfig(dg.ConfigurableResource):
+    """Builder sampling settings shared by H, E, and HE.
+
+    Samples and warmup are per chain. Defaults retain the same number of draws
+    as Fable. Parallel chains require devices configured before worker startup.
+    """
+
+    n_lookback_days: int | None = Field(default=150, gt=0)
+    n_warmup: int = Field(default_factory=lambda: 1000 if is_prod() else 200, ge=0)
+    n_samples: int = Field(default_factory=lambda: 500 if is_prod() else 200, gt=0)
+    n_chains: int = Field(default_factory=lambda: 4 if is_prod() else 2, gt=0)
+    rng_key: int = Field(default=12345, ge=0)
+    chain_method: Literal["sequential", "parallel", "vectorized"] = "sequential"
+    thinning: int = Field(default=1, gt=0)
+    max_tree_depth: int | None = Field(default=None, gt=0)
+    target_accept_prob: float | None = Field(default=None, gt=0, lt=1)
+    ed_reporting_cutoff_date: str | None = Field(
+        default=None,
+        description="Optional ISO date for E/HE; otherwise NSSP version date minus one day.",
+    )
+
+    @field_validator("ed_reporting_cutoff_date")
+    @classmethod
+    def validate_cutoff(cls, value: str | None) -> str | None:
+        if value is not None:
+            return dt.date.fromisoformat(value).isoformat()
+        return value
+
+
 class NowcastAutoGPEPctEpiweeklyConfig(dg.ConfigurableResource):
     """Configuration for the epiweekly NowcastAutoGP E-pct model asset."""
 
@@ -150,6 +180,7 @@ def resources():
         resources={
             "output_config": OutputConfig(),
             "model_base_config": ModelBaseConfig(),
+            "pyrenew_config": PyrenewConfig(),
             "nowcastautogp_e_pct_epiweekly_config": NowcastAutoGPEPctEpiweeklyConfig(),
             "fable_e_other_config": FableEOtherConfig(),
         }

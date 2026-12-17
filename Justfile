@@ -13,7 +13,7 @@ dagster:
 test:
     uv run pytest -m "not pipeline_e2e and not model_integration"
 
-# Run the reduced pipeline end-to-end test and retain its output in the repo.
+# Run the full pipeline end-to-end test and retain its output in the repo.
 e2e data_mode="auto":
     #!/usr/bin/env bash
     set -euo pipefail
@@ -37,6 +37,17 @@ test-fable data_mode="auto" location="CA" disease="covid":
       --e2e-output-dir "{{e2e_output_dir}}/fable" \
       --e2e-force
     @just _print-output-location "{{e2e_output_dir}}/fable"
+
+# Test PyRenew for one disease and location and retain its output.
+test-pyrenew data_mode="auto" location="CA" disease="covid":
+    uv run pytest -s \
+      tests/integration/test_pyrenew_forecast.py \
+      --e2e-data-mode "{{data_mode}}" \
+      --model-test-location "{{location}}" \
+      --model-test-disease "{{disease}}" \
+      --e2e-output-dir "{{e2e_output_dir}}/pyrenew" \
+      --e2e-force
+    @just _print-output-location "{{e2e_output_dir}}/pyrenew"
 
 # Test NowcastAutoGP for one disease and location and retain its output.
 test-nowcastautogp data_mode="auto" location="CA" disease="covid":

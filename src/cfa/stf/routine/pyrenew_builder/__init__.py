@@ -12,13 +12,21 @@ from cfa.stf.routine.pyrenew_builder.models.he_rtweekly_rw_joint_hdelay_hlookbac
     build_model as build_he_model,
 )
 from cfa.stf.routine.pyrenew_builder.pmfs import load_pmfs
+from cfa.stf.routine.pyrenew_builder.samples import (
+    InvalidPredictiveCountsError,
+    format_samples,
+    write_samples,
+)
 
 __all__ = [
     "FitResult",
+    "InvalidPredictiveCountsError",
     "build_e_model",
     "build_h_model",
     "build_he_model",
     "fit_and_predict",
+    "format_samples",
     "load_pmfs",
     "prepare_data",
+    "write_samples",
 ]

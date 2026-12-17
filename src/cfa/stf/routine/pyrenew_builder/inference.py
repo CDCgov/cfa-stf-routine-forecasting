@@ -1,5 +1,6 @@
 """Fit builder models and produce predictions labeled by observation period."""
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import date
 from typing import Any
@@ -34,15 +35,20 @@ def fit_and_predict(
     seed: int = 0,
     nuts_args: dict[str, Any] | None = None,
     mcmc_args: dict[str, Any] | None = None,
+    posterior_sites: Sequence[str] | None = None,
+    prediction_sites: Sequence[str] | None = None,
 ) -> FitResult:
     """Fit prepared observations and predict through an inclusive end date.
 
     Pass data prepared for this model. Sampler arguments are forwarded to PyRenew;
     NumPyro defaults to one chain. The returned model retains its MCMC samples and
     diagnostics. Population size is retained in the prepared data. Prediction
-    disables reporting truncation and includes the outputs managed by modeldata,
-    including latent quantities, conditional means, and noisy counts.
-    ``results`` labels stored samples without running the model again.
+    disables reporting truncation. Site selections use exact NumPyro names:
+    None exports all available sites, while an empty sequence exports none in
+    that group. Selection affects conversion and labeling, not sampling;
+    diagnostics and original observations remain available. For routine counts,
+    pass ``posterior_sites=[]`` and each observation's ``<process.name>_obs``
+    in ``prediction_sites``.
 
     For interactive inspection before forecasting, call ``model.run`` with
     ``data.model_kwargs`` and label the fit with ``model.to_datatree(data)``.
@@ -63,5 +69,7 @@ def fit_and_predict(
         data,
         rng_key=prediction_key,
         end_date=end_date,
+        posterior_sites=posterior_sites,
+        prediction_sites=prediction_sites,
     )
     return FitResult(model, data, prediction, results)

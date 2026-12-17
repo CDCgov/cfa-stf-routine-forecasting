@@ -140,6 +140,9 @@ Site selection affects exported results, not sampling.
 Use `data.prepare_prediction(end_date=...)` to inspect targets without sampling: its `PredictionData` contains output coordinates, predictive arguments, and managed `return_sites`.
 The convenience `fit_and_predict()` returns the same four groups as `result.results`.
 Its `result.prediction` retains the prepared `PredictionData` for inspection.
+It forwards `posterior_sites` and `prediction_sites` to `model.predict()`.
+Both default to `None` (all available sites); an empty sequence exports no sites in that group.
+Diagnostics and original observations remain available regardless of these selections.
 
 Sampling dimensions remain `chain` and `draw`.
 Daily infections and ED outputs use `date`; weekly hospital counts use `hospital_period_end`, with an auxiliary `hospital_period_start` coordinate.
@@ -156,12 +159,65 @@ Fitted posterior means retain the fitting reporting adjustment.
 `observed_data` contains the original supplied counts, including missing and reporting-excluded values, with `<site>__used_in_likelihood` coordinates indicating which values contributed to fitting.
 It is distinct from simulated counts.
 
-The DataTree is an analysis result, not routine's `samples.parquet` schema.
-Routine pipeline, Dagster, postprocessing, and Fable fusion integration remain subsequent work.
+## Export routine samples
+
+For routine count publication, explicitly select noisy count sites and omit posterior variables:
+
+```python
+from cfa.stf.routine.pyrenew_builder import write_samples
+
+result = fit_and_predict(
+    model,
+    data,
+    end_date=run.forecast_through,
+    seed=42,
+    posterior_sites=[],
+    prediction_sites=[f"{process.name}_obs" for process in model.observations.values()],
+)
+samples = write_samples(
+    result.results,
+    run.model_dir,
+    observations=model.observations.keys(),
+    location=run.loc,
+    disease=run.disease,
+)
+```
+
+`write_samples()` writes `samples.parquet` and returns its Polars DataFrame.
+Use `format_samples()` with the same keyword arguments to obtain the table without writing a file.
+The expected observations must be `ed`, `hospital`, or both; a missing expected count site raises an error.
+Additional analysis sites can be selected for the DataTree but are not included in the sample table.
+
+  | Prediction site | Routine variable               | Date coordinate       | Resolution  |
+  | --------------- | ------------------------------ | --------------------- | ----------- |
+  | `ed_obs`        | `observed_ed_visits`           | `date`                | `daily`     |
+  | `hospital_obs`  | `observed_hospital_admissions` | `hospital_period_end` | `epiweekly` |
+
+Each signal is converted separately to avoid broadcasting its calendar against the other signal.
+The table contains `date` (`Date`), `geo_value`, `disease`, `resolution`, `.variable`, `.value` (`Float64`), and `.draw`, `.chain`, `.iteration` (`Int32`).
+Auxiliary coordinates are not exported as columns.
+Pass unpruned PyRenew results with their original zero-based chain and draw coordinates.
+The table uses one-based chain and iteration IDs, where iteration is retained draw position, excluding warmup.
+Global trajectory IDs are `chain_index * draws_per_chain + draw_index + 1`, shared across dates and both HE signals.
+
+All returned fitting-period and future prediction dates are retained.
+This preserves daily history needed for complete Sunday–Saturday ED aggregation.
+Hospital counts are already weekly totals; no aggregation or date padding occurs.
+For a midweek prediction endpoint, ED reaches that date and hospital output ends at the last complete Saturday.
+
+Every retained count must have a true `<site>__valid` flag and be finite, nonnegative, and integral.
+A finite count with a false validity flag is still invalid: PyRenew can sample placeholder values at masked positions.
+`InvalidPredictiveCountsError` identifies the site, location, disease, invalid-cell count, and example dates and chain/draw IDs.
+A single invalid cell in any chain rejects the entire export before the writer creates a directory or touches `samples.parquet`.
+Missing input observations and likelihood-exclusion flags do not disqualify valid predictive counts.
+No chain pruning or resampling is performed, and formatting does not apply convergence thresholds.
+
+Routine pipeline and Dagster integration, publication completion markers, and Fable fusion coordination remain subsequent work.
 
 ## Validation
 
 Run unit tests with `uv run pytest tests/pyrenew_builder -m 'not model_integration'`.
 Run all three small NUTS fits with `uv run pytest tests/pyrenew_builder/test_inference.py`.
-The tiny fits use two sequential chains and check labeled posterior/prediction dates, observations and fitting masks, diagnostics, and extension without refitting.
+The tiny fits use two sequential chains and check selected count exports against unfiltered predictions from the same random key, Parquet round trips, labeled posterior/prediction dates, observations and fitting masks, diagnostics, and extension without refitting.
 They check execution and output integrity, not convergence or forecast skill.
+Formatter unit tests cover mixed calendars, trajectory identity, invalid counts, complete-week ED aggregation, interval summaries, and Hubverse conversion.

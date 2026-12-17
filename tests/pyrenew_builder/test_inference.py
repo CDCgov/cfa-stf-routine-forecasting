@@ -1,18 +1,66 @@
 """Exercise actual NUTS fitting and labeled ArviZ results for each model."""
 
 from datetime import date, timedelta
+from unittest.mock import Mock
 
 import numpy as np
+import polars as pl
 import pytest
 import xarray as xr
 from jax import random
+from polars.testing import assert_frame_equal
 from pyrenew.modeldata import PredictionData
 
-from cfa.stf.routine.pyrenew_builder import fit_and_predict, prepare_data
+from cfa.stf.routine.pyrenew_builder import (
+    fit_and_predict,
+    format_samples,
+    prepare_data,
+    write_samples,
+)
+
+
+@pytest.mark.parametrize(
+    "selections",
+    [
+        {},
+        {"posterior_sites": [], "prediction_sites": ["ed_obs"]},
+        {"posterior_sites": ("latent_infections",), "prediction_sites": []},
+    ],
+)
+def test_site_selection_forwarding(selections):
+    """Defaults and explicit selections reach predict without changing fit arguments."""
+    model, data = Mock(), Mock()
+    data.model_kwargs = {"population_size": 100_000}
+    end = date(2024, 12, 28)
+    result = fit_and_predict(model, data, end_date=end, seed=42, **selections)
+    model.run.assert_called_once()
+    model.predict.assert_called_once()
+    assert model.predict.call_args.args == (data,)
+    arguments = model.predict.call_args.kwargs
+    assert arguments["posterior_sites"] is selections.get("posterior_sites")
+    assert arguments["prediction_sites"] is selections.get("prediction_sites")
+    assert arguments["end_date"] == end
+    fit_key, prediction_key = random.split(random.key(42))
+    np.testing.assert_array_equal(
+        random.key_data(arguments["rng_key"]), random.key_data(prediction_key)
+    )
+    fit_arguments = model.run.call_args.kwargs
+    np.testing.assert_array_equal(
+        random.key_data(fit_arguments.pop("rng_key")), random.key_data(fit_key)
+    )
+    assert fit_arguments == {
+        "num_warmup": 1000,
+        "num_samples": 1000,
+        "nuts_args": None,
+        "mcmc_args": None,
+        "population_size": 100_000,
+    }
+    assert result.results is model.predict.return_value
+    assert result.prediction is data.prepare_prediction.return_value
 
 
 @pytest.mark.model_integration
-def test_fit_and_date_labeled_forecasts(model, surveillance, monkeypatch):
+def test_fit_and_date_labeled_forecasts(model, surveillance, monkeypatch, tmp_path):
     # Keep the last two supplied ED counts visible but exclude them from fitting.
     cutoffs = {"ed": date(2024, 12, 10)} if "ed" in model.observations else None
     data = prepare_data(
@@ -32,8 +80,48 @@ def test_fit_and_date_labeled_forecasts(model, surveillance, monkeypatch):
             "chain_method": "sequential",
             "progress_bar": False,
         },
+        posterior_sites=[],
+        prediction_sites=[
+            f"{process.name}_obs" for process in model.observations.values()
+        ],
     )
-    results = result.results
+    selected = result.results
+    assert not selected["posterior"].data_vars
+    assert dict(selected["posterior"].sizes) == {"chain": 2, "draw": 3}
+    assert set(selected["predictions"].data_vars) == {
+        f"{name}_obs" for name in model.observations
+    }
+    # Reusing the same key proves selection changes export, not sampled counts.
+    _, prediction_key = random.split(random.key(42))
+    results = model.predict(data, rng_key=prediction_key, end_date=end)
+    for group in ("sample_stats", "observed_data"):
+        # ArviZ's created_at attribute changes on each diagnostics export.
+        xr.testing.assert_equal(
+            selected[group].to_dataset(), results[group].to_dataset()
+        )
+    for name in model.observations:
+        np.testing.assert_array_equal(
+            selected["predictions"][f"{name}_obs"],
+            results["predictions"][f"{name}_obs"],
+        )
+    samples = write_samples(
+        selected,
+        tmp_path,
+        observations=model.observations.keys(),
+        location="CA",
+        disease="flu",
+    )
+    assert_frame_equal(pl.read_parquet(tmp_path / "samples.parquet"), samples)
+    assert_frame_equal(
+        samples,
+        format_samples(
+            results,
+            observations=model.observations.keys(),
+            location="CA",
+            disease="flu",
+        ),
+    )
+    assert set(samples[".draw"]) == set(range(1, 7))
     assert isinstance(result.prediction, PredictionData)
     assert result.prediction.end_date == end
     assert isinstance(results, xr.DataTree)

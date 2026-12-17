@@ -28,13 +28,9 @@ purrr::walk(script_packages, \(pkg) {
 #' generates forecast samples for a specified number of days.
 #'
 #' @details
-#' This function is hardened against missing data in two ways:
-#'
-#' 1. Checks for missing daily dates and adds them to the data with `NA`
-#' values if missing.
-#' 2. Checks for missing values in the target column and imputes
-#' them using an ARIMA Kalman smoother if necessary as per
-#' [standard practise](https://otexts.com/fpp3/practical.html#missing-values)
+#' Missing dates and counts are filled by linear interpolation on the
+#' log(count + 1) scale. At the ends of the series, the nearest observed count
+#' is carried forward or backward.
 #'
 #' @param data A data frame containing only the training time series data.
 #' @param n_forecast_days An integer specifying the number of days to forecast.
@@ -63,13 +59,24 @@ fit_and_forecast_ensemble <- function(
   series <- data |>
     as_tsibble(index = date) |>
     tsibble::fill_gaps()
-  if (all(is.na(series[[target_col]]))) {
+  counts <- series[[target_col]]
+  missing <- is.na(counts)
+  if (all(missing)) {
     stop(glue::glue("All training values of {target_col} are missing"))
   }
-  if (anyNA(series[[target_col]])) {
-    series <- series |>
-      model(ARIMA(log(!!target_sym + !!offset))) |>
-      interpolate(series)
+  if (any(missing)) {
+    observed <- counts[!missing]
+    if (length(observed) == 1L) {
+      series[[target_col]][missing] <- observed
+    } else {
+      interpolated <- stats::approx(
+        x = series$date[!missing],
+        y = log(observed + offset),
+        xout = series$date[missing],
+        rule = 2
+      )$y
+      series[[target_col]][missing] <- exp(interpolated) - offset
+    }
   }
 
   fit <- series |>

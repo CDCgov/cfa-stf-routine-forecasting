@@ -1,6 +1,7 @@
 """Build, fit, and obtain dated predictions from the selected H, E, and HE models."""
 
 from cfa.stf.routine.pyrenew_builder.data import prepare_data
+from cfa.stf.routine.pyrenew_builder.forecast_pyrenew import PyRenewPipeline
 from cfa.stf.routine.pyrenew_builder.inference import FitResult, fit_and_predict
 from cfa.stf.routine.pyrenew_builder.models.e_rtdaily_rw_timevary_state import (
     build_model as build_e_model,
@@ -21,6 +22,7 @@ from cfa.stf.routine.pyrenew_builder.samples import (
 __all__ = [
     "FitResult",
     "InvalidPredictiveCountsError",
+    "PyRenewPipeline",
     "build_e_model",
     "build_h_model",
     "build_he_model",

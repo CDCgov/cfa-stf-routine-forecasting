@@ -833,7 +833,7 @@ requires-dist = [
     { name = "pydantic" },
     { name = "pygit2", specifier = ">=1.17.0" },
     { name = "pypdf", specifier = ">=6.10.1" },
-    { name = "pyrenew", git = "https://github.com/CDCgov/PyRenew?rev=6805bdfb6cb236ed51f0e4f02566d3763e9381ba" },
+    { name = "pyrenew", git = "https://github.com/CDCgov/PyRenew?rev=main" },
     { name = "scipy" },
     { name = "xarray" },
 ]
@@ -3748,7 +3748,7 @@ wheels = [
 [[package]]
 name = "pyrenew"
 version = "0.1.7"
-source = { git = "https://github.com/CDCgov/PyRenew?rev=6805bdfb6cb236ed51f0e4f02566d3763e9381ba#6805bdfb6cb236ed51f0e4f02566d3763e9381ba" }
+source = { git = "https://github.com/CDCgov/PyRenew?rev=main#cf9ee23992a9c1d0d513d214e1756ad475641790" }
 dependencies = [
     { name = "arviz-base" },
     { name = "jax" },

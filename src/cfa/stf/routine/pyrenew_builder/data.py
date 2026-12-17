@@ -21,6 +21,32 @@ def _check_location(frame: pl.DataFrame, location: str, source: str) -> None:
         raise ValueError(f"{source} must contain observations for only {location}")
 
 
+def resolve_reporting_cutoff_dates(
+    model: MultiSignalModel,
+    surveillance: SurveillanceInputs,
+    overrides: Mapping[str, date] | None = None,
+) -> dict[str, date]:
+    """Resolve reporting reference dates for preparation and run provenance."""
+    cutoffs = dict(overrides) if overrides is not None else {}
+    unknown = set(cutoffs) - set(model.observations)
+    if unknown:
+        raise ValueError(
+            f"Reporting cutoffs refer to unconfigured observations: {sorted(unknown)}"
+        )
+    for name in cutoffs:
+        if model.observations[name].right_truncation_rv is None:
+            raise ValueError(
+                f"Observation {name!r}: reporting cutoff requires reporting adjustment"
+            )
+    if "ed" in model.observations:
+        if surveillance.nssp is None:
+            raise ValueError("ED models require NSSP observations")
+        cutoffs.setdefault(
+            "ed", surveillance.nssp.freshness.selected_version_date - timedelta(days=1)
+        )
+    return cutoffs
+
+
 def prepare_data(
     model: MultiSignalModel,
     surveillance: SurveillanceInputs,
@@ -46,17 +72,9 @@ def prepare_data(
     unknown = set(model.observations) - {"hospital", "ed"}
     if unknown:
         raise ValueError(f"Unsupported observation processes: {sorted(unknown)}")
-    cutoffs = dict(reporting_cutoff_dates) if reporting_cutoff_dates is not None else {}
-    unknown_cutoffs = set(cutoffs) - set(model.observations)
-    if unknown_cutoffs:
-        raise ValueError(
-            f"Reporting cutoffs refer to unconfigured observations: {sorted(unknown_cutoffs)}"
-        )
-    for name in cutoffs:
-        if model.observations[name].right_truncation_rv is None:
-            raise ValueError(
-                f"Observation {name!r}: reporting cutoff requires reporting adjustment"
-            )
+    cutoffs = resolve_reporting_cutoff_dates(
+        model, surveillance, reporting_cutoff_dates
+    )
     observations = {}
     if "hospital" in model.observations:
         if surveillance.nhsn is None:
@@ -78,10 +96,7 @@ def prepare_data(
         observations["ed"] = ObservationData(
             frame["date"],
             frame[".value"],
-            reporting_cutoff_date=cutoffs.get(
-                "ed",
-                surveillance.nssp.freshness.selected_version_date - timedelta(days=1),
-            ),
+            reporting_cutoff_date=cutoffs["ed"],
         )
     return prepare_model_data(
         model,

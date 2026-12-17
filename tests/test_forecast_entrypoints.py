@@ -6,11 +6,47 @@ import pytest
 
 from cfa.stf.routine.fable import forecast_fable
 from cfa.stf.routine.nowcastautogp import forecast_nowcastautogp
+from cfa.stf.routine.pyrenew_builder import forecast_pyrenew
 
 
 @pytest.mark.parametrize(
     ("module", "pipeline_class_name", "main_kwargs", "expected_pipeline_kwargs"),
     [
+        pytest.param(
+            forecast_pyrenew,
+            "PyRenewPipeline",
+            {
+                "variant": "he",
+                "disease": "flu",
+                "loc": "CA",
+                "forecast_date": dt.date(2026, 1, 7),
+                "output_dir": Path("builder-output"),
+                "n_lookback_days": 90,
+                "num_warmup": 10,
+                "num_samples": 20,
+                "seed": 42,
+                "nuts_args": {"max_tree_depth": 3},
+                "mcmc_args": {"num_chains": 2, "chain_method": "sequential"},
+                "reporting_cutoff_dates": {"ed": dt.date(2026, 1, 5)},
+                "fail_on_stale_data": True,
+            },
+            {
+                "variant": "he",
+                "disease": "flu",
+                "loc": "CA",
+                "forecast_date": dt.date(2026, 1, 7),
+                "output_dir": Path("builder-output"),
+                "n_lookback_days": 90,
+                "num_warmup": 10,
+                "num_samples": 20,
+                "seed": 42,
+                "nuts_args": {"max_tree_depth": 3},
+                "mcmc_args": {"num_chains": 2, "chain_method": "sequential"},
+                "reporting_cutoff_dates": {"ed": dt.date(2026, 1, 5)},
+                "fail_on_stale_data": True,
+            },
+            id="pyrenew-builder",
+        ),
         pytest.param(
             forecast_nowcastautogp,
             "NowcastAutoGPPipeline",

@@ -212,7 +212,63 @@ A single invalid cell in any chain rejects the entire export before the writer c
 Missing input observations and likelihood-exclusion flags do not disqualify valid predictive counts.
 No chain pruning or resampling is performed, and formatting does not apply convergence thresholds.
 
-Routine pipeline and Dagster integration, publication completion markers, and Fable fusion coordination remain subsequent work.
+## Run the publication pipeline
+
+`PyRenewPipeline` connects these helpers to the shared `ForecastPipeline` lifecycle.
+Select `variant="h"`, `"e"`, or `"he"`; the output identities remain `pyrenew_h`, `pyrenew_e`, and `pyrenew_he`.
+H loads NHSN, E loads daily NSSP, and HE loads both through the existing surveillance loader and freshness policy.
+The pipeline passes `run.surveillance` directly to `prepare_data()` and predicts through `run.forecast_through`.
+
+The module-level entrypoint is suitable for development scripts and later orchestration:
+
+```python
+from datetime import date
+from pathlib import Path
+
+from cfa.stf.routine.pyrenew_builder.forecast_pyrenew import main
+
+forecast_date = date.today()
+main(
+    variant="he",
+    disease="flu",
+    loc="CA",
+    forecast_date=forecast_date,
+    output_dir=Path("test-output/pyrenew-builder") / f"{forecast_date}_forecasts",
+    n_lookback_days=180,
+    num_warmup=1000,
+    num_samples=1000,
+    seed=42,
+    mcmc_args={"num_chains": 4, "chain_method": "sequential"},
+)
+```
+
+These are example settings, not a diagnostic acceptance policy or production sampler configuration.
+Sampler defaults match `fit_and_predict()`; pass JSON-serializable `nuts_args` and `mcmc_args` to override them.
+The pipeline does not configure JAX devices.
+Pass `reporting_cutoff_dates={"ed": ...}` to override ED's default selected NSSP version date minus one day.
+`fail_on_stale_data=True` rejects stale releases before fitting; otherwise the shared loader logs a warning.
+
+Each standalone call creates an execution directory under the supplied output directory.
+An existing execution directory with `execution.json` can also be supplied, as orchestration does.
+Model artifacts appear under `<execution>/CA/flu/pyrenew_he/` in this example:
+
+- `metadata.json`: shared forecast identity, allowed-window configuration, and retained row-date bounds.
+- `data/combined_data.tsv`: retained observations used by shared plots and fusion.
+- `data/surveillance.json`: selected version dates, freshness assessments, source resolutions, NHSN preliminary/final selection, population, and allowed training bounds.
+- `data/aligned_observations.parquet`: PyRenew's prepared observation periods, missing values, and likelihood-participation flags.
+- `model_config.json`: constructor identity, installed PyRenew version/source, resolved PMF arrays and vintage, reporting cutoffs, inferred fitting calendar, sampler arguments and seed, output selection, and realized chain/draw counts.
+- `samples.parquet`, `ci.parquet`, `figures/*.pdf`, and `hubverse_table.parquet`: shared publication outputs.
+- `_COMPLETE`: written only after all publication steps succeed.
+
+The allowed training window, retained row dates, inferred fitting calendar, reporting cutoffs, and prediction endpoint remain distinct.
+For example, a Saturday NHSN observation represents a period beginning the preceding Sunday, so PyRenew's calendar can begin before the earliest retained row date.
+Reporting-excluded and missing-valued observation dates continue to determine the fitting calendar.
+
+Builder execution neither reads nor creates `data_for_model_fit.json`.
+The shared serializer retains its existing legacy-JSON default for other model paths, while common observations and provenance are written independently.
+On failure, no completion marker is published; an existing marker is removed before retrying a fit in the same execution directory.
+Full posterior/diagnostic artifact retention and convergence acceptance remain separate decisions; no chains are pruned.
+Dagster registration and Fable fusion coordination remain subsequent work.
 
 ## Validation
 
@@ -221,3 +277,6 @@ Run all three small NUTS fits with `uv run pytest tests/pyrenew_builder/test_inf
 The tiny fits use two sequential chains and check selected count exports against unfiltered predictions from the same random key, Parquet round trips, labeled posterior/prediction dates, observations and fitting masks, diagnostics, and extension without refitting.
 They check execution and output integrity, not convergence or forecast skill.
 Formatter unit tests cover mixed calendars, trajectory identity, invalid counts, complete-week ED aggregation, interval summaries, and Hubverse conversion.
+
+Run `uv run pytest tests/pyrenew_builder/test_pipeline.py` for pipeline coverage, including three small H/E/HE fits through samples, PDF plots, Hubverse conversion, and completed-fit discovery.
+These tests use fixed synthetic surveillance feeds and PMFs, exercising the real freshness policy and publication lifecycle without accessing data services.

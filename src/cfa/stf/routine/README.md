@@ -14,9 +14,10 @@ Existing implementations are useful references:
 
 - [`fable/forecast_fable.py`](fable/forecast_fable.py) is the smallest example.
 - [`nowcastautogp/forecast_nowcastautogp.py`](nowcastautogp/forecast_nowcastautogp.py) shows a model with its own configuration, input conversion, and external runtime.
+- [`pyrenew_builder/forecast_pyrenew.py`](pyrenew_builder/forecast_pyrenew.py) uses one subclass for H, E, and HE, preparing dated observations directly from shared surveillance inputs.
 
 PyRenew and its dependent fusion assets are temporarily unregistered.
-The [builder package](pyrenew_builder/README.md) provides standalone H, E, and HE model construction, fitting, and dated predictions using PyRenew commit `6805bdfb6cb236ed51f0e4f02566d3763e9381ba`.
+The [builder package](pyrenew_builder/README.md) provides H, E, and HE model construction, fitting, dated predictions, and a shared publication pipeline using PyRenew commit `6805bdfb6cb236ed51f0e4f02566d3763e9381ba`.
 
 PyRenew's `modeldata` DataTree variables use `quantity="expected"` for the expected count conditional on one posterior draw and `quantity="posterior_predictive"` for a count sampled with observation noise.
 These variable attributes correspond to the former `predicted` and `observed` quantities.
@@ -24,7 +25,8 @@ The DataTree retains separate `posterior`, `predictions`, `observed_data`, and `
 The `observed_data` group holds the original surveillance observations.
 Use posterior predictive counts for forecast samples.
 The output names `observed_ed_visits` and `observed_hospital_admissions` refer to those simulated counts, not historical data.
-Conversion to routine's forecast sample schema, pipeline integration, and reconnection to Fable fusion remain subsequent steps.
+The builder formatter converts these counts to routine samples, and `PyRenewPipeline` publishes them through this lifecycle.
+Dagster registration and reconnection to Fable fusion remain subsequent steps.
 
 ## 1. Create the model package
 
@@ -109,6 +111,10 @@ Every subclass must implement:
   At least one source is required.
   Supporting a new source also requires changes to [`data/data_access.py`](data/data_access.py) and [`data/prep_data.py`](data/prep_data.py).
 - `run_model(run)`: run the model and create a standardized `run.model_dir / "samples.parquet"`.
+
+Common input serialization writes retained observations to `data/combined_data.tsv` and release provenance to `data/surveillance.json`.
+The `include_model_fit_json` property defaults to `True` to preserve existing artifacts.
+Models that consume `run.surveillance` directly can override it to `False`, as the builder pipeline does, to omit `data_for_model_fit.json`.
 
 `ForecastWindow` is the source of truth for the report-anchored training bounds and final forecast date.
 Set `n_lookback_days` to `None` to retain all supported training history, beginning March 1, 2022.

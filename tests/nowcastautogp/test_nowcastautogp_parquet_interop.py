@@ -9,8 +9,9 @@ Those draw IDs are `.draw` in `samples.parquet`; the hubverse conversion renames
 them to `output_type_id`, which is where the CI failure surfaced.
 
 The fixtures build tiny but realistic model-fit directories for each producer
-family: NowcastAutoGP samples from the direct NowcastAutoGP Julia runner
-and Fable samples from R. The final test then
+family: NowcastAutoGP samples from the direct NowcastAutoGP Julia runner,
+fable-style samples from R, and PyRenew builder posterior predictive output
+converted by the real sample writer. The final test then
 runs the same hubverse conversion and batch combine functions
 used by CI (now entirely in Python) so producer schema drift is caught before
 postprocessing reaches the expensive end-to-end workflow.
@@ -24,10 +25,13 @@ from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path
 
+import numpy as np
 import polars as pl
 import pytest
+import xarray as xr
 
 from cfa.stf.routine._paths import NOWCASTAUTOGP_DIR
+from cfa.stf.routine.pyrenew_builder import write_samples
 from cfa.stf.routine.utils.language_utils import (
     run_julia_script,
     run_r_code,
@@ -173,6 +177,28 @@ def _write_fable_reference_model_samples(batch_dir: Path) -> Path:
     return fable_model_fit_dir
 
 
+def _write_pyrenew_reference_model_samples(batch_dir: Path) -> Path:
+    pyrenew_model_fit_dir = batch_dir / "US" / "covid" / "pyrenew_e"
+    dimensions = ("chain", "draw", "date")
+    predictions = xr.Dataset(
+        {"ed_obs": (dimensions, [[[101, 201], [102, 202]]])},
+        coords={
+            "chain": [0],
+            "draw": [0, 1],
+            "date": np.array(FORECAST_DATES, dtype="datetime64[D]"),
+            "ed_obs__valid": (dimensions, np.ones((1, 2, 2), dtype=bool)),
+        },
+    )
+    write_samples(
+        xr.DataTree.from_dict({"predictions": predictions}),
+        pyrenew_model_fit_dir,
+        observations=["ed"],
+        location="US",
+        disease="covid",
+    )
+    return pyrenew_model_fit_dir
+
+
 def test_nowcastautogp_samples_parquet_date_is_discovered_by_polars(
     nowcastautogp_interop_paths,
 ):
@@ -227,7 +253,7 @@ def test_nowcastautogp_samples_parquet_date_is_discovered_by_r_dplyr(
         pytest.skip("Rscript is not available")
 
 
-def test_nowcastautogp_hubverse_table_combines_with_fable_outputs(
+def test_nowcastautogp_hubverse_table_combines_with_fable_and_pyrenew_outputs(
     nowcastautogp_interop_paths,
 ):
     _skip_if_r_packages_missing(
@@ -240,6 +266,9 @@ def test_nowcastautogp_hubverse_table_combines_with_fable_outputs(
         model_fit_dirs = [
             nowcastautogp_interop_paths.model_fit_dir,
             _write_fable_reference_model_samples(nowcastautogp_interop_paths.batch_dir),
+            _write_pyrenew_reference_model_samples(
+                nowcastautogp_interop_paths.batch_dir
+            ),
         ]
         for model_fit_dir in model_fit_dirs:
             model_fit_dir_to_hub_tbl(model_fit_dir, forecast_date=FORECAST_DATE)

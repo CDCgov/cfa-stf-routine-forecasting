@@ -37,7 +37,7 @@ def _sample_draws(samples: pl.DataFrame, label: str) -> set[int]:
         raise ValueError(f"{label}: duplicate sample keys")
     if samples.select("geo_value", "disease", "resolution").unique().height != 1:
         raise ValueError(f"{label}: expected one location, disease, and resolution")
-    return set(samples[".draw"])
+    return set(samples[".draw"].unique())
 
 
 def _require_matching_draws(numerator: set[int], other: set[int]) -> None:
@@ -146,8 +146,11 @@ def create_prop_fusion(
     if "date" not in num_samples.columns or "date" not in other_samples.columns:
         raise ValueError("Each fusion input must contain sample dates")
 
-    for label, frame in (("numerator", num_samples), ("other", other_samples)):
-        _require_matching_draws(expected_draws, _sample_draws(frame, label))
+    if augment_num_with_obs or aggregate_num:
+        _require_matching_draws(expected_draws, _sample_draws(num_samples, "numerator"))
+    if augment_other_with_obs or aggregate_other:
+        _require_matching_draws(expected_draws, _sample_draws(other_samples, "other"))
+    for frame in (num_samples, other_samples):
         if forecast_date is not None and forecast_through is not None:
             validate_forecast_date_coverage(frame, forecast_date, forecast_through)
     # Different fitted histories are allowed. Every shared date must nevertheless
@@ -188,8 +191,6 @@ def create_prop_fusion(
     )
     samples, invalid = pl.collect_all([prop_samples, invalid_samples])
     _require_matching_draws(expected_draws, _sample_draws(samples, "fusion"))
-    if forecast_date is not None and forecast_through is not None:
-        validate_forecast_date_coverage(samples, forecast_date, forecast_through)
     invalid_count, examples = invalid.row(0)
     if invalid_count:
         raise InvalidFusionSamplesError(

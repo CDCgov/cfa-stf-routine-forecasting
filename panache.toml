@@ -8,3 +8,6 @@ r = "air"
 [linters]
 python = "ruff"
 r = "jarl"
+[extensions]
+# Leave ```math blocks alone. With this on, the formatter empties them.
+tex-math-gfm = false

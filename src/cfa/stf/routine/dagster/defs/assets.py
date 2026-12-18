@@ -7,7 +7,10 @@ import dagster as dg
 from cfa_dagster import dynamic_graph_asset
 
 from cfa.stf.routine.dagster.defs.asset_config import (
+    MECH_NSSP_DAILY_COVID_ONLY_RESOURCE_DEFS,
     FableEOtherConfig,
+    MechNSSPDailyConfig,
+    MechNSSPDailyCovidOnly,
     ModelBaseConfig,
     NowcastAutoGPEPctEpiweeklyConfig,
     OutputConfig,
@@ -17,6 +20,8 @@ from cfa.stf.routine.dagster.defs.asset_config import (
 from cfa.stf.routine.dagster.defs.asset_helpers import (
     _run_fable_e_other,
     _run_fusion_model,
+    _run_mech_nssp_daily,
+    _run_mech_nssp_daily_filter_state,
     _run_nowcastautogp_e_pct_epiweekly,
     _run_pyrenew_model,
     _throw_if_backfill,
@@ -206,6 +211,55 @@ def nowcastautogp_e_pct_epiweekly(
     )
 
 
+# Mechanistic daily NSSP saved filter states ("pre-baking"). Fitting from the start of
+# the model's history is slow, so it is launched by hand: there is no automation
+# condition and no sensor. The forecast asset below resumes the newest filter state it
+# finds and does not depend on this one, so a week without a refit still runs.
+@dynamic_graph_asset(
+    **common_asset_args,
+    group_name="MechNSSPDailyFilterState",
+    ins={"comprehensive_nssp_gold": dg.In(dg.Nothing)},
+    resource_defs=MECH_NSSP_DAILY_COVID_ONLY_RESOURCE_DEFS,
+)
+def mech_nssp_daily_filter_state(
+    context: dg.OpExecutionContext,
+    mech_nssp_daily_config: MechNSSPDailyConfig,
+    model_base_config: ModelBaseConfig,
+    # Read by the fan-out, which drops the other diseases before creating tasks.
+    mech_nssp_daily_covid_only: MechNSSPDailyCovidOnly,
+):
+    _run_mech_nssp_daily_filter_state(
+        context,
+        mech_nssp_daily_config,
+        model_base_config,
+    )
+
+
+# Mechanistic daily NSSP (covid ED visit counts, resumed from a saved filter state)
+@dynamic_graph_asset(
+    **common_asset_args,
+    automation_condition=eager_on_wednesday,
+    group_name="MechNSSPDaily",
+    ins={"comprehensive_nssp_gold": dg.In(dg.Nothing)},
+    tags=E_ONLY_MODEL_SELECTION_TAGS,
+    resource_defs=MECH_NSSP_DAILY_COVID_ONLY_RESOURCE_DEFS,
+)
+def mech_nssp_daily(
+    context: dg.OpExecutionContext,
+    mech_nssp_daily_config: MechNSSPDailyConfig,
+    model_base_config: ModelBaseConfig,
+    output_config: OutputConfig,
+    # Read by the fan-out, which drops the other diseases before creating tasks.
+    mech_nssp_daily_covid_only: MechNSSPDailyCovidOnly,
+):
+    _run_mech_nssp_daily(
+        context,
+        mech_nssp_daily_config,
+        model_base_config,
+        output_config,
+    )
+
+
 # Fusion Assets
 
 
@@ -292,6 +346,7 @@ def fuse_pyrenew_he_fable_epiweekly(
         "fable_e_other",
         "epiweekly_fable_e_other",
         "nowcastautogp_e_pct_epiweekly",
+        "mech_nssp_daily",
     ],
     partitions_def=daily_partitions_def,
     automation_condition=eager_with_any_input,

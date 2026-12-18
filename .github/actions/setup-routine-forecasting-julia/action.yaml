@@ -1,6 +1,9 @@
 name: "Set up routine forecasting Julia"
-description: "Set up Julia and instantiate the NowcastAutoGP project."
-inputs: {}
+description: "Set up Julia and instantiate the routine forecasting Julia projects."
+inputs:
+  projects:
+    description: "Model directories under src/cfa/stf/routine whose Julia project to instantiate, space separated."
+    default: "nowcastautogp AlgebraicEpiModels/mech_nssp_daily_covid"
 runs:
   using: "composite"
   steps:
@@ -13,5 +16,10 @@ runs:
       uses: julia-actions/cache@v3
 
     - name: Install Julia dependencies
-      run: julia --project=src/cfa/stf/routine/nowcastautogp -e 'using Pkg; Pkg.instantiate()'
+      env:
+        JULIA_PROJECTS: ${{ inputs.projects }}
+      run: |
+        for project in $JULIA_PROJECTS; do
+          julia --project="src/cfa/stf/routine/$project" -e 'using Pkg; Pkg.instantiate()'
+        done
       shell: bash

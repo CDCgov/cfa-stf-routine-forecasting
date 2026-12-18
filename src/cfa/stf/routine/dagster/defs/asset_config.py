@@ -6,7 +6,7 @@ from zoneinfo import ZoneInfo
 
 import dagster as dg
 from cfa.stf.forecasttools import LOCATION_LIST
-from cfa_dagster import GraphDimension
+from cfa_dagster import GraphDimension, GraphDimensionExclusion
 from cfa_dagster import is_production as is_prod
 from pydantic import Field
 
@@ -49,7 +49,7 @@ class ConfigOverride(dg.Config):
     n_lookback_days: int | None = Field(
         default_factory=lambda: None,
         description=(
-            "Training lookback applied to all forecast models for this location."
+            "Training lookback for Fable, PyRenew, and NowcastAutoGP at this location."
         ),
     )
 
@@ -86,7 +86,7 @@ class ModelBaseConfig(dg.ConfigurableResource):
         default=[],
         description=(
             "Provide location-specific overrides as a list of dicts. "
-            "An explicitly provided n_lookback_days applies to all models, "
+            "An explicitly provided n_lookback_days applies to Fable, PyRenew, and NowcastAutoGP, "
             "which otherwise retain their model-specific defaults. "
             "The Launchpad accepts both YAML and JSON-style lists, e.g. "
             "config_overrides: [{ location: GA, n_lookback_days: 120 }]."
@@ -158,6 +158,85 @@ class NowcastAutoGPEPctEpiweeklyConfig(dg.ConfigurableResource):
     )
 
 
+class MechNSSPDailyCovidOnly(dg.ConfigurableResource):
+    """The mechanistic daily NSSP model runs for covid only.
+
+    The assets bind this as a hardcoded resource, so it has no Launchpad config
+    and `model_base_config.diseases` stays the only disease selector.
+    """
+
+    diseases: GraphDimensionExclusion[Disease] = GraphDimensionExclusion(  # type: ignore[reportInvalidTypeForm]
+        [disease for disease in DISEASES if disease != "covid"]
+    )
+
+
+MECH_NSSP_DAILY_COVID_ONLY_RESOURCE_DEFS = {
+    "mech_nssp_daily_covid_only": dg.ResourceDefinition.hardcoded_resource(
+        MechNSSPDailyCovidOnly()
+    )
+}
+
+
+class MechNSSPDailyConfig(dg.ConfigurableResource):
+    """Configuration for the mechanistic daily NSSP model's two assets.
+
+    The filter state asset fits and publishes saved filter states; the forecast
+    asset resumes the newest one. Both read the same filter state root from here.
+    """
+
+    n_lookback_days: int | None = Field(
+        default=None,
+        description=(
+            "Accepted for compatibility. The saved filter state determines the history window."
+        ),
+    )
+    filter_state_root: str = Field(
+        default="filter-states" if is_prod() else "test-filter-states",
+        description=(
+            "Directory holding the saved filter states: the mounted production or "
+            "test filter state container."
+        ),
+    )
+    revision_margin_days: int = Field(
+        default=0,
+        ge=0,
+        description=(
+            "Filter state fit only: end the filter state this many days before the last fully "
+            "reported day, on days less exposed to revision."
+        ),
+    )
+    filter_state_fit_timeout_seconds: float | None = Field(
+        default=10800,
+        gt=0,
+        allow_inf_nan=False,
+        description=(
+            "Filter state fit only: maximum Julia subprocess runtime in seconds for each "
+            "location. Null disables the timeout."
+        ),
+    )
+    n_threads: int = Field(
+        default=4,
+        ge=1,
+        description=(
+            "Julia threads. Results are only reproducible bit for bit at the same "
+            "thread count."
+        ),
+    )
+    seed: int | None = Field(
+        default=None,
+        description="Base seed. Null uses the seed stored in the saved filter state.",
+    )
+    timeout_seconds: float | None = Field(
+        default=3600,
+        gt=0,
+        allow_inf_nan=False,
+        description=(
+            "Forecast only: maximum Julia subprocess runtime in seconds for each "
+            "location. Null disables the timeout."
+        ),
+    )
+
+
 class WModelExclusions(dg.ConfigurableResource):
     # only covid is valid for W
     diseases: GraphDimension[Disease] = GraphDimension(["covid"])  # type: ignore[reportInvalidTypeForm]
@@ -172,6 +251,7 @@ def resources():
             "pyrenew_config": PyrenewConfig(),
             "nowcastautogp_e_pct_epiweekly_config": NowcastAutoGPEPctEpiweeklyConfig(),
             "fable_e_other_config": FableEOtherConfig(),
+            "mech_nssp_daily_config": MechNSSPDailyConfig(),
             "w_model_exclusions": WModelExclusions(),
         }
     )

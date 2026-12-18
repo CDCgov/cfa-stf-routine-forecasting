@@ -1,10 +1,12 @@
 import datetime as dt
 import logging
+import shutil
 from dataclasses import replace
 from math import isclose
 from pathlib import Path
 
 import polars as pl
+import pytest
 from cfa.stf.forecasttools import ceiling_mmwr_epiweek
 from pyrenew_multisignal.hew.utils import flags_from_hew_letters
 from tests.integration.generate_test_data import (
@@ -15,6 +17,12 @@ from tests.integration.generate_test_data import (
 
 from cfa.stf.routine import forecast_pipeline as forecast_pipeline_module
 from cfa.stf.routine._paths import PRODUCTION_PRIORS
+from cfa.stf.routine.AlgebraicEpiModels.mech_nssp_daily_covid import (
+    fit_mech_nssp_daily_filter_state as mech_filter_state_module,
+)
+from cfa.stf.routine.AlgebraicEpiModels.mech_nssp_daily_covid import (
+    forecast_mech_nssp_daily as mech_module,
+)
 from cfa.stf.routine.data.data_access import DataResolution
 from cfa.stf.routine.fable import forecast_fable as fable_module
 from cfa.stf.routine.forecast_window import ForecastWindow
@@ -25,6 +33,9 @@ from cfa.stf.routine.utils.data_utils import aggregate_nssp_to_epiweekly
 
 FORECAST_DIR_NAME = f"{FORECAST_DATE.isoformat()}_forecasts"
 N_LOOKBACK_DAYS = 42
+MECH_FILTER_STATE_HISTORY_DAYS = 100
+MECH_INITIALISATION_AGE_DAYS = 21
+MECH_REVISION_MARGIN_DAYS = 7
 MOCK_DATA_MODE = "mock"
 REAL_DATA_MODE = "real"
 
@@ -94,6 +105,9 @@ def patch_dataops_with_mock_data(monkeypatch) -> None:
         "load_surveillance_inputs",
         load_surveillance_inputs,
     )
+    monkeypatch.setattr(
+        mech_filter_state_module, "load_surveillance_inputs", load_surveillance_inputs
+    )
     patch_model_pmfs(monkeypatch)
 
 
@@ -115,6 +129,16 @@ def patch_model_pmfs(monkeypatch) -> None:
     )
     monkeypatch.setattr(
         nowcastautogp_module,
+        "get_nnh_right_truncation_pmf",
+        lambda **kwargs: RIGHT_TRUNCATION_PMF.copy(),
+    )
+    monkeypatch.setattr(
+        mech_module,
+        "get_nnh_right_truncation_pmf",
+        lambda **kwargs: RIGHT_TRUNCATION_PMF.copy(),
+    )
+    monkeypatch.setattr(
+        mech_filter_state_module,
         "get_nnh_right_truncation_pmf",
         lambda **kwargs: RIGHT_TRUNCATION_PMF.copy(),
     )
@@ -265,6 +289,113 @@ def run_nowcastautogp(
         n_threads=2,
         nowcast_source_name=nowcast_source_name,
         hubverse_nowcast_dir=hubverse_nowcast_dir,
+    )
+
+
+def _mech_filter_state_config(
+    fit_start: dt.date, initialisation_origin: dt.date
+) -> str:
+    """A fit_filter_state.jl configuration small enough to fit in seconds.
+
+    The sizes follow the model's own Julia test fixture, and the horizon covers
+    the pipeline's forecast_through. Seasonality is left at the model's default,
+    so the committed climatology table is read.
+    """
+    return f"""
+disease = "covid"
+fit_start = "{fit_start.isoformat()}"
+initialisation_origin = "{initialisation_origin.isoformat()}"
+n_ahead = 28
+n_draws = 40
+supersample = 2
+seed = 311
+
+[epi]
+
+[filter]
+n_particles = 20
+threads = false
+
+[hyper.split_mixture]
+parameters = ["R0_baseline"]
+grid_points = 5
+grid_span = 1.0
+score_stride = 2
+score_warmup = 3
+
+[hyper.split_mixture.score]
+horizons = [1, 2]
+draws = 8
+pairings = 2
+
+[hyper.split_mixture.reference.liu_west]
+n_particles = 40
+inflation = 2.0
+"""
+
+
+def build_mech_nssp_daily_filter_state(
+    workspace: Path,
+    disease: str,
+    location: str,
+    *,
+    revision_margin_days: int = MECH_REVISION_MARGIN_DAYS,
+) -> Path:
+    """Fit and publish a small saved state with the pipeline's own state fit.
+
+    The state is fitted to the latest data, into the workspace, which is returned
+    as the state root.
+    """
+    if shutil.which("julia") is None:
+        pytest.skip("julia is not available")
+    fit_start = FORECAST_DATE - dt.timedelta(days=MECH_FILTER_STATE_HISTORY_DAYS)
+    config_path = workspace / "mech_filter_state_config.toml"
+    config_path.write_text(
+        _mech_filter_state_config(
+            fit_start=fit_start,
+            initialisation_origin=FORECAST_DATE
+            - dt.timedelta(days=MECH_INITIALISATION_AGE_DAYS),
+        )
+    )
+    load_surveillance_inputs = mech_filter_state_module.load_surveillance_inputs
+
+    def without_fit_start(**kwargs):
+        # As if a review exclusion removed the fit's first day.
+        surveillance = load_surveillance_inputs(**kwargs)
+        data = surveillance.nssp.data.filter(pl.col("date") != fit_start)
+        return replace(surveillance, nssp=replace(surveillance.nssp, data=data))
+
+    with pytest.MonkeyPatch.context() as monkeypatch:
+        monkeypatch.setattr(
+            mech_filter_state_module, "load_surveillance_inputs", without_fit_start
+        )
+        state = mech_filter_state_module.main(
+            disease=disease,
+            loc=location,
+            version_date=FORECAST_DATE,
+            filter_state_root=workspace,
+            revision_margin_days=revision_margin_days,
+            n_threads=2,
+            config_path=config_path,
+            # The small configuration has no weekday effect to estimate.
+            weekday_effect_origin=None,
+            logger=logging.getLogger(__name__),
+        )
+    assert state is not None, f"No state was fitted for {location}"
+    return workspace
+
+
+def run_mech_nssp_daily(
+    workspace: Path, disease: str, location: str, *, filter_state_root: Path
+) -> None:
+    mech_module.main(
+        disease=disease,
+        forecast_date=FORECAST_DATE,
+        loc=location,
+        output_dir=workspace / FORECAST_DIR_NAME,
+        n_lookback_days=N_LOOKBACK_DAYS,
+        filter_state_root=filter_state_root,
+        n_threads=2,
     )
 
 

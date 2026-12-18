@@ -85,12 +85,7 @@ def create_prop_fusion(
     forecast_date: dt.date | None = None,
     forecast_through: dt.date | None = None,
 ) -> pl.DataFrame:
-    """Validate and save proportions with identical trajectory IDs in both inputs.
-
-    Publication callers supply both forecast bounds. Without bounds, standalone
-    callers retain the intersection of historical calendars, checking that every
-    paired date contains every draw. Inputs are never pruned or resampled.
-    """
+    """Save a proportion fusion model and return its constructed samples."""
     if (forecast_date is None) != (forecast_through is None):
         raise ValueError("Supply both forecast_date and forecast_through")
 

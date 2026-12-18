@@ -44,20 +44,7 @@ You can choose whether to push the image (generally you should) or to even push 
 > Azure Batch Forecasting Pipelines can only be run by CDC internal users on the CFA Virtual Analyst Platform.
 
 Dagster jobs can run locally with the in-process or Docker executor, or submit to Azure Batch.
-Non-production Dagster runs default to `test-output/pyrenew-builder/`; production runs default to `output/`.
-Models and postprocessing share the `resources.output_config.config.output_basedir` resource.
-This also applies to automated runs unless their run configuration overrides it.
-
-The development root is shared by all participating models so future PyRenew/Fable fusion can find both inputs.
-It is isolated from older outputs directly under `test-output/`, but not automatically unique to a branch or developer: runs using the same root share discoverable results for each forecast date.
-Start with a fresh root when comparing incompatible model implementations.
-
-For standalone Python calls, pass a forecast-date directory explicitly, for example `output_dir=Path("test-output/pyrenew-builder/2026-12-09_forecasts")`, and use that same directory as `base_forecast_dir` for batch postprocessing.
-Each model call creates its own execution subdirectory.
-Use the date matching the call's `forecast_date`.
-
-Test recipes retain disposable outputs separately under `test_output/` and may remove them with `--e2e-force`.
-Keep that workspace separate from development results.
+Local runs write forecast outputs to `test-output/pyrenew-builder/` in the repository.
 
 ### Local Development and Testing
 

@@ -1,4 +1,4 @@
-"""Regression tests for weekly model requests and partial-suite publication."""
+"""Regression tests for automation after an upstream model run terminates."""
 
 import datetime as dt
 

@@ -59,11 +59,11 @@ class ConfigOverride(dg.Config):
 
 
 class OutputConfig(dg.ConfigurableResource):
-    """Shared output root for models and postprocessing."""
+    """Shared output root for models, fusion, and postprocessing."""
 
     output_basedir: str = Field(
         default="output" if is_prod() else "test-output/pyrenew-builder",
-        description="Output directory used by models and postprocessing.",
+        description="Output directory used by models, fusion, and postprocessing.",
     )
 
 
@@ -125,10 +125,9 @@ class FableEOtherConfig(dg.ConfigurableResource):
 
 
 class PyrenewConfig(dg.ConfigurableResource):
-    """Builder sampling settings shared by H, E, and HE.
-
-    Samples and warmup are per chain. Defaults retain the same number of draws
-    as Fable. Parallel chains require devices configured before worker startup.
+    """
+    Configuration for Pyrenew model assets (pyrenew_e, pyrenew_h, pyrenew_he, etc.).
+    These default values can be modified in the Dagster asset materialization launchpad.
     """
 
     n_lookback_days: int | None = Field(default=150, gt=0)

@@ -46,7 +46,9 @@ def _run_pyrenew_model(
     output_config: OutputConfig,
     variant: ModelVariant,
 ) -> None:
-    """Translate Dagster run settings into the shared builder entrypoint."""
+    """
+    Helper to run Pyrenew models with common arguments.
+    """
     _throw_if_backfill(context, daily_partitions_def)
     location = model_base_config.locations.current_value
     config = model_base_config.apply_location_overrides(location, pyrenew_config)
@@ -60,6 +62,8 @@ def _run_pyrenew_model(
                 "Parallel chains require at least n_chains JAX devices; configure "
                 "devices before worker startup or use chain_method='sequential'"
             )
+    # We let the user potentially override the basedir, but the subdirectory is
+    # locked to the partition date.
     base = Path(output_config.output_basedir, f"{context.partition_key}_forecasts")
     execution = dagster_execution_directory(context, base)
     context.log.info(

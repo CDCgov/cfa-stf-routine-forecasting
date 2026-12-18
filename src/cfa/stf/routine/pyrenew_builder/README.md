@@ -1,6 +1,6 @@
 # PyRenew builder models
 
-This package defines and runs the three selected models from the experiment scaffold's `pyrenew-builder` arm using PyRenew commit `6805bdfb6cb236ed51f0e4f02566d3763e9381ba` (`mem_939_data_submodule`).
+This package defines and runs the three selected models from the experiment scaffold's `pyrenew-builder` arm using PyRenew from `main`, locked in `uv.lock` to commit `cf9ee23992a9c1d0d513d214e1756ad475641790`.
 
   | Constructor      | Scaffold model                                   | Rt                                         | Ascertainment                                      |
   | ---------------- | ------------------------------------------------ | ------------------------------------------ | -------------------------------------------------- |

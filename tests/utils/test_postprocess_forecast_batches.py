@@ -54,6 +54,37 @@ def fit(directory, model, value=1.0, location="CA", complete=True, disease="covi
     return path
 
 
+def test_postprocess_only_uses_the_selected_output_root(tmp_path):
+    """Summarize remaining models without discovering legacy or sibling runs."""
+    date_dir = "2026-09-02_forecasts"
+    old_root = tmp_path / "test-output"
+    new_root = old_root / "pyrenew-builder"
+    fit(execution(old_root / date_dir, "legacy", 2), "pyrenew_e", value=99)
+    fit(
+        execution(old_root / "other-branch" / date_dir, "sibling", 3),
+        "pyrenew_e",
+        value=88,
+    )
+    current = execution(new_root / date_dir, "current")
+    fable = fit(current, "daily_fable_e_other", value=1)
+    nowcast = fit(current, "nowcastautogp_nssp_daily_other", value=2)
+    destination = execution(new_root / date_dir, "summary", 1)
+
+    postprocess.main(
+        new_root / date_dir,
+        forecast_date=dt.date(2026, 9, 2),
+        execution_dir=destination,
+    )
+
+    summary = destination / "00_summary"
+    sources = pl.read_csv(summary / "sources.tsv", separator="\t")
+    assert set(sources["path"]) == {str(fable), str(nowcast)}
+    combined = pl.read_parquet(
+        summary / "hub_tables/2026-09-02-covid-hubverse-table.parquet"
+    )
+    assert sorted(combined["value"].to_list()) == [1, 2]
+
+
 def test_write_json_serializes_forecast_metadata(tmp_path):
     path = tmp_path / "metadata.json"
     write_json(

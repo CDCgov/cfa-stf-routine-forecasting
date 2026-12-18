@@ -13,7 +13,9 @@ New models should extend [`ForecastPipeline`](forecast_pipeline.py), which owns 
 Existing implementations are useful references:
 
 - [`fable/forecast_fable.py`](fable/forecast_fable.py) is the smallest example.
-- [`pyrenew_hew/forecast_pyrenew.py`](pyrenew_hew/forecast_pyrenew.py) shows model-specific inputs and every optional lifecycle hook.
+- [`pyrenew_builder/forecast_pyrenew.py`](pyrenew_builder/forecast_pyrenew.py) uses one subclass for H, E, and HE, preparing dated observations directly from shared surveillance inputs.
+  It omits `data_for_model_fit.json` and predicts through `run.forecast_through`.
+  The PyRenew formatter writes posterior predictive counts to `samples.parquet`, using routine's variable names `observed_ed_visits` and `observed_hospital_admissions`.
 - [`nowcastautogp/forecast_nowcastautogp.py`](nowcastautogp/forecast_nowcastautogp.py) shows a model with its own configuration, input conversion, and external runtime.
 
 ## 1. Create the model package

@@ -65,6 +65,15 @@ def test_serialize_data_handles_present_sources(
     assert model_data["nssp_step_size"] == (1 if "nssp" in sources else None)
     assert model_data["nhsn_step_size"] == (7 if "nhsn" in sources else None)
     assert model_data["right_truncation_offset"] == 0
+    provenance = json.loads((forecast_run.data_dir / "surveillance.json").read_text())
+    assert set(provenance["sources"]) == set(sources)
+    for source in sources:
+        assert (
+            provenance["sources"][source]["freshness"]["selected_version_date"]
+            == "2024-12-20"
+        )
+    if "nhsn" in sources:
+        assert provenance["sources"]["nhsn"]["prelim"] is False
     if "nssp" in sources:
         assert set(model_data["nssp_training_data"]) == {
             "date",
@@ -155,3 +164,17 @@ def test_serialize_data_uses_run_ed_visits_for_both_artifacts(tmp_path):
         }
     )
     assert_frame_equal(weekly_ed_data, expected)
+
+
+def test_common_artifacts_do_not_require_legacy_input(monkeypatch, tmp_path):
+    """Skipping legacy JSON avoids its pivot and reporting-offset assumptions."""
+    run = make_test_forecast_run(output_dir=tmp_path)
+
+    def unexpected_legacy(*args, **kwargs):
+        pytest.fail("Legacy JSON must not be prepared")
+
+    monkeypatch.setattr(prep_data, "serialize_model_fit_data", unexpected_legacy)
+    serialize_data(run, include_model_fit_json=False)
+    assert not (run.data_dir / "data_for_model_fit.json").exists()
+    assert (run.data_dir / "combined_data.tsv").exists()
+    assert (run.data_dir / "surveillance.json").exists()

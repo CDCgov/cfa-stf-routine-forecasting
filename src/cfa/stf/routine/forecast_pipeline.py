@@ -66,6 +66,11 @@ class ForecastPipeline(ABC):
         """Minimum days between an eligible observation and the forecast date."""
         return 1
 
+    @property
+    def include_model_fit_json(self) -> bool:
+        """Preserve legacy input artifacts unless a pipeline opts out."""
+        return True
+
     def validate_configuration(self) -> None:
         """Validate model-specific configuration before loading data."""
 
@@ -124,6 +129,7 @@ class ForecastPipeline(ABC):
         serialize_data(
             forecast_run=run,
             logger=self.logger,
+            include_model_fit_json=self.include_model_fit_json,
         )
         self.prepare_model_artifacts(run)
         self.logger.info("Data preparation complete.")

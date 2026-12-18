@@ -7,6 +7,24 @@ import pytest
 
 def pytest_addoption(parser):
     parser.addoption(
+        "--pyrenew-warmup",
+        type=int,
+        default=200,
+        help="Warmup iterations per chain for builder integration runs.",
+    )
+    parser.addoption(
+        "--pyrenew-samples",
+        type=int,
+        default=20,
+        help="Retained draws per chain in builder integration runs (two chains).",
+    )
+    parser.addoption(
+        "--pyrenew-max-tree-depth",
+        type=int,
+        default=6,
+        help="NUTS maximum tree depth for builder integration runs.",
+    )
+    parser.addoption(
         "--e2e-output-dir",
         type=Path,
         default=None,

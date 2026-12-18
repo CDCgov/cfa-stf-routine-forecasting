@@ -4,9 +4,7 @@ import datetime as dt
 from pathlib import Path
 
 import dagster as dg
-from pyrenew_multisignal.hew.utils import flags_from_hew_letters
 
-from cfa.stf.routine._paths import PRODUCTION_PRIORS
 from cfa.stf.routine.dagster.defs.asset_config import (
     FableEOtherConfig,
     ModelBaseConfig,
@@ -21,7 +19,8 @@ from cfa.stf.routine.fusion import FusionSpec, materialize_fusion
 from cfa.stf.routine.nowcastautogp.forecast_nowcastautogp import (
     main as forecast_nowcastautogp,
 )
-from cfa.stf.routine.pyrenew_hew.forecast_pyrenew import main as forecast_pyrenew
+from cfa.stf.routine.pyrenew_builder.forecast_pyrenew import main as forecast_pyrenew
+from cfa.stf.routine.pyrenew_builder.pmfs import ModelVariant
 from cfa.stf.routine.run_storage import dagster_execution_directory, find_fits
 
 # Utility Functions
@@ -38,6 +37,69 @@ def _throw_if_backfill(
 
 
 # Model Runner functions
+
+
+def _run_pyrenew_model(
+    context: dg.OpExecutionContext,
+    pyrenew_config: PyrenewConfig,
+    model_base_config: ModelBaseConfig,
+    output_config: OutputConfig,
+    variant: ModelVariant,
+) -> None:
+    """
+    Helper to run Pyrenew models with common arguments.
+    """
+    _throw_if_backfill(context, daily_partitions_def)
+    location = model_base_config.locations.current_value
+    config = model_base_config.apply_location_overrides(location, pyrenew_config)
+    # model_copy does not validate updates from location overrides.
+    config = PyrenewConfig(**config.model_dump())
+    if config.chain_method == "parallel":
+        import jax
+
+        if jax.local_device_count() < config.n_chains:
+            raise ValueError(
+                "Parallel chains require at least n_chains JAX devices; configure "
+                "devices before worker startup or use chain_method='sequential'"
+            )
+    # We let the user potentially override the basedir, but the subdirectory is
+    # locked to the partition date.
+    base = Path(output_config.output_basedir, f"{context.partition_key}_forecasts")
+    execution = dagster_execution_directory(context, base)
+    context.log.info(
+        "PyRenew %s configuration: %s; output: %s", variant, config, execution
+    )
+    nuts_args = {
+        name: value
+        for name in ("max_tree_depth", "target_accept_prob")
+        if (value := getattr(config, name)) is not None
+    }
+    cutoffs = (
+        {"ed": dt.date.fromisoformat(config.ed_reporting_cutoff_date)}
+        if variant in {"e", "he"} and config.ed_reporting_cutoff_date is not None
+        else None
+    )
+    forecast_pyrenew(
+        variant=variant,
+        disease=model_base_config.diseases.current_value,
+        loc=location,
+        forecast_date=dt.date.fromisoformat(context.partition_key),
+        output_dir=execution,
+        n_lookback_days=config.n_lookback_days,
+        fail_on_stale_data=model_base_config.fail_on_stale_data,
+        num_warmup=config.n_warmup,
+        num_samples=config.n_samples,
+        seed=config.rng_key,
+        nuts_args=nuts_args,
+        mcmc_args={
+            "num_chains": config.n_chains,
+            "chain_method": config.chain_method,
+            "thinning": config.thinning,
+            "progress_bar": False,
+        },
+        reporting_cutoff_dates=cutoffs,
+        logger=context.log,
+    )
 
 
 def _run_fable_e_other(
@@ -79,59 +141,6 @@ def _run_fable_e_other(
         ed_visit_input_resolution=ed_visit_input_resolution,
         forecast_date=forecast_date,
         fail_on_stale_data=model_base_config.fail_on_stale_data,
-    )
-
-
-def _run_pyrenew_model(
-    context: dg.OpExecutionContext,
-    pyrenew_config: PyrenewConfig,
-    model_base_config: ModelBaseConfig,
-    output_config: OutputConfig,
-    model_letters: str,
-) -> str | None:
-    """
-    Helper to run Pyrenew models with common arguments.
-    """
-    _throw_if_backfill(context, daily_partitions_def)
-
-    disease = model_base_config.diseases.current_value
-    location = model_base_config.locations.current_value
-    forecast_date = dt.datetime.strptime(context.partition_key, "%Y-%m-%d").date()
-
-    pyrenew_config = model_base_config.apply_location_overrides(
-        location, pyrenew_config
-    )
-
-    # We let the user potentially override the basedir, but the subdirectory is
-    # locked to the partition date.
-    daily_forecast_output_dir: Path = Path(
-        output_config.output_basedir, f"{context.partition_key}_forecasts"
-    )
-
-    fit_flags = flags_from_hew_letters(model_letters)
-    forecast_flags = flags_from_hew_letters(
-        f"{model_letters}{pyrenew_config.additional_forecast_letters}",
-        flag_prefix="forecast",
-    )
-    context.log.info(f"config: '{pyrenew_config}'")
-    daily_forecast_output_dir = dagster_execution_directory(
-        context, daily_forecast_output_dir
-    )
-    context.log.info(f"Will write to: {daily_forecast_output_dir}")
-    forecast_pyrenew(
-        disease=disease,
-        loc=location,
-        priors_path=PRODUCTION_PRIORS,
-        output_dir=daily_forecast_output_dir,
-        n_lookback_days=pyrenew_config.n_lookback_days,
-        n_chains=pyrenew_config.n_chains,
-        n_warmup=pyrenew_config.n_warmup,
-        n_samples=pyrenew_config.n_samples,
-        rng_key=pyrenew_config.rng_key,
-        forecast_date=forecast_date,
-        fail_on_stale_data=model_base_config.fail_on_stale_data,
-        **fit_flags,
-        **forecast_flags,
     )
 
 
@@ -202,6 +211,10 @@ def _run_fusion_model(
     context.log.info(
         "Fusing %d completed input pairs for %s", len(pairs), spec.model_name
     )
+    if not pairs:
+        context.log.info(
+            "No completed input pairs are available for %s", spec.model_name
+        )
     completed = []
     for location, disease in pairs:
         destination = materialize_fusion(

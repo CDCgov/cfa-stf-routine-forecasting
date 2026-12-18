@@ -201,10 +201,12 @@ Keep this orchestration change separate from the model class so the single-locat
 
 Models, fusion, and postprocessing share `resources.output_config.config.output_basedir`; location overrides apply to training settings.
 The output root defaults to `output` in production and `test-output` otherwise.
-Set `n_lookback_days` in each model's resource config: `fable_e_other_config`, `pyrenew_config`, `nowcastautogp_e_pct_epiweekly_config`, or `mech_nssp_daily_config`.
-Fable and PyRenew default to 150 days; NowcastAutoGP defaults to all supported history (`null`) in production and 150 days otherwise.
-The mechanistic daily NSSP model defaults to all supported history, because its data must reach back to its saved filter state.
-An explicitly set `n_lookback_days` in `model_base_config.config_overrides` takes precedence for that location across models; omitting it preserves each model's setting, while `null` selects all supported history.
+Set `n_lookback_days` in `fable_e_other_config`, `pyrenew_config`, or `nowcastautogp_e_pct_epiweekly_config`.
+Fable and PyRenew default to 150 days.
+NowcastAutoGP defaults to all supported history (`null`) in production and 150 days otherwise.
+For those three models, a location's explicit `n_lookback_days` in `model_base_config.config_overrides` takes precedence over the resource setting.
+`null` selects all supported history.
+The mechanistic daily NSSP forecast accepts `n_lookback_days` for compatibility **but** always loads from the saved filter state.
 Set `fail_on_stale_data` in `model_base_config` to apply one stale-input policy across locations.
 Remove `exclude_last_n_days` from saved Dagster launch configurations and retire `--exclude-last-n-days` and `--exclude-date-ranges` from standalone invocations.
 Fusion assets discover every location/disease pair with both required completed inputs across execution directories, writing results under the current execution.

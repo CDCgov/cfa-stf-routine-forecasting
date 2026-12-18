@@ -335,7 +335,11 @@ inflation = 2.0
 
 
 def build_mech_nssp_daily_filter_state(
-    workspace: Path, disease: str, location: str
+    workspace: Path,
+    disease: str,
+    location: str,
+    *,
+    revision_margin_days: int = MECH_REVISION_MARGIN_DAYS,
 ) -> Path:
     """Fit and publish a small saved state with the pipeline's own state fit.
 
@@ -370,8 +374,7 @@ def build_mech_nssp_daily_filter_state(
             loc=location,
             version_date=FORECAST_DATE,
             filter_state_root=workspace,
-            # Stop short of the settled days, so that the forecast has some to assimilate.
-            revision_margin_days=MECH_REVISION_MARGIN_DAYS,
+            revision_margin_days=revision_margin_days,
             n_threads=2,
             config_path=config_path,
             # The small configuration has no weekday effect to estimate.

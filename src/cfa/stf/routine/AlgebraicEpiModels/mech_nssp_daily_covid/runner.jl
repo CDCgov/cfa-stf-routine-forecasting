@@ -150,8 +150,8 @@ end
 _count_samples(samples::AbstractMatrix) = samples
 _count_samples(samples::AbstractArray{<:Real, 3}) = samples[:, :, 1]
 
-# A reseeded copy, which alone sees the reporting fractions, assimilates the provisional tail and
-# forecasts; the engine itself is untouched.
+# A reseeded copy assimilates the provisional tail and forecasts. With an empty update
+# range, ConfigurableEpi draws the first target from the already-predicted particles.
 function fork_forecast(built, fractions, observations, n_main::Integer, seed::Integer)
     set_reporting_fractions!(built.bundle.reporting, fractions)
     fork = reseed_split_mixture!(deepcopy(built.engine), seed)
@@ -210,10 +210,9 @@ function fit_filter_state(
     curves === nothing || (inputs["climatology"] = curves)
 
     asof = daily_grid(asof_series(triangle; r_k = version_date), version_date; start_date).asof
-    T = nrow(asof)
     built = build_engine(hooks, inputs)
     observations = asof.counts
-    n_main = min(settled_prefix_length(asof.reporting_fraction), T - 1) - revision_margin_days
+    n_main = settled_prefix_length(asof.reporting_fraction) - revision_margin_days
     n_main >= 1 || error("no settled observations to fit at $version_date")
     fit_forecast!(built.engine, observations[1:n_main], 1; update_range = 1:n_main, emit_forecast = false)
 
@@ -243,11 +242,12 @@ end
 
 Load the filter state in `filter_state_dir`, rebuild its model from the filter state's own metadata, and forecast from
 `forecast_date`. `data` is one vintage: `date`, `counts` (as reported; `missing` for a gap) and
-`reporting_fraction`, covering at least the days after the filter state's last one.
-Newly settled days go to the restored filter, the provisional tail to a fork, and the forecast
-starts on `forecast_date`. Nothing is written back. `rows` is the routine `samples.parquet` table;
-`diagnostics` counts the days at or before the state date whose values now differ from the ones
-the filter state assimilated.
+`reporting_fraction`. Absent days are propagated without an observation update, even if there are
+no counts after the saved state. Newly settled days go to the restored filter, and the remaining
+days through `forecast_date - Day(1)` go to a fork. If the restored particles are already at
+`forecast_date`, they supply the forecast's first day directly. `rows` is the
+routine `samples.parquet` table. `diagnostics` counts the days at or before the state date whose
+values now differ from the ones the filter state assimilated.
 """
 function resume_forecast(
         hooks, filter_state_dir::AbstractString, data::DataFrame;
@@ -259,7 +259,7 @@ function resume_forecast(
     n_state = saved.state.slot - 1
     filter_state_date = start_date + Day(n_state - 1)
     T = Dates.value(forecast_date - start_date)
-    T > n_state || error("the data end on $(forecast_date - Day(1)), not after the filter state's last day $filter_state_date")
+    T >= n_state || error("forecast date $forecast_date must follow the filter state's last day $filter_state_date")
 
     slot(date) = Dates.value(date - start_date) + 1
     counts = Vector{Union{Missing, Int}}(missing, T)
@@ -269,7 +269,6 @@ function resume_forecast(
         (n_state < k <= T && !ismissing(row.counts)) || continue
         counts[k], fractions[k] = round(Int, row.counts), Float64(row.reporting_fraction)
     end
-    any(!ismissing, counts) || error("the data hold no observation after the filter state's last day $filter_state_date")
 
     built = build_engine(hooks, inputs)
     restore_engine_state!(built.engine, saved.state; seed = origin_seed(base_seed + 1, forecast_date))
@@ -282,7 +281,7 @@ function resume_forecast(
         revised += round(Int, row.counts) != saved.state.truth[k]
     end
 
-    n_main = min(max(settled_prefix_length(fractions), n_state), T - 1)
+    n_main = max(n_state, min(settled_prefix_length(fractions), T - 1))
     n_main > n_state && fit_forecast!(
         built.engine, counts[1:n_main], 1; update_range = (n_state + 1):n_main, emit_forecast = false,
     )

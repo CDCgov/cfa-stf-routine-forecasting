@@ -49,7 +49,7 @@ class ConfigOverride(dg.Config):
     n_lookback_days: int | None = Field(
         default_factory=lambda: None,
         description=(
-            "Training lookback applied to all forecast models for this location."
+            "Training lookback for Fable, PyRenew, and NowcastAutoGP at this location."
         ),
     )
 
@@ -86,7 +86,7 @@ class ModelBaseConfig(dg.ConfigurableResource):
         default=[],
         description=(
             "Provide location-specific overrides as a list of dicts. "
-            "An explicitly provided n_lookback_days applies to all models, "
+            "An explicitly provided n_lookback_days applies to Fable, PyRenew, and NowcastAutoGP, "
             "which otherwise retain their model-specific defaults. "
             "The Launchpad accepts both YAML and JSON-style lists, e.g. "
             "config_overrides: [{ location: GA, n_lookback_days: 120 }]."
@@ -187,8 +187,7 @@ class MechNSSPDailyConfig(dg.ConfigurableResource):
     n_lookback_days: int | None = Field(
         default=None,
         description=(
-            "Training lookback. It must reach back to the day after the saved "
-            "filter state's last day; null loads the full history."
+            "Accepted for compatibility. The saved filter state determines the history window."
         ),
     )
     filter_state_root: str = Field(

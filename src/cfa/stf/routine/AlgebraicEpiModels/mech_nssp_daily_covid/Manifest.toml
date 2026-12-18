@@ -2,7 +2,7 @@
 
 julia_version = "1.13.4"
 manifest_format = "2.1"
-project_hash = "036a8217aa289bfa659d256c6953c3a8b39030db"
+project_hash = "48a1b5f3366be8465a5abe532e2192f0127e3334"
 
 [[deps.ACSets]]
 deps = ["AlgebraicInterfaces", "Base64", "CompTime", "DataStructures", "JSON3", "MLStyle", "PEG", "Permutations", "Pkg", "PrettyTables", "Random", "Reexport", "SHA", "StaticArrays", "StructEquality", "StructTypes", "Tables"]
@@ -98,12 +98,12 @@ weakdeps = ["SparseArrays", "StaticArrays"]
 
 [[deps.AlgebraicEpiMech]]
 deps = ["AlgebraicPetri", "Catlab", "DocStringExtensions", "SparseArrays"]
-git-tree-sha1 = "a8718b195bbfc18518a15c425cfdbd9754a145ce"
-repo-rev = "v0.3.3"
+git-tree-sha1 = "beca8185ab4a5a8ea677fb3511e9504e9f9bf5d0"
+repo-rev = "v0.3.4"
 repo-subdir = "AlgebraicEpiMech"
 repo-url = "https://github.com/CDCgov/AlgebraicEpiModels"
 uuid = "a6e39d6b-8b2d-49f3-aca0-f4154643f040"
-version = "0.3.3"
+version = "0.3.4"
 
 [[deps.AlgebraicInterfaces]]
 git-tree-sha1 = "28cca88bde1068ccf57f950e639df67975517c25"
@@ -419,12 +419,12 @@ version = "0.2.8"
 
 [[deps.ConfigurableEpi]]
 deps = ["AlgebraicEpiMech", "AlgebraicPetri", "Configurations", "DBInterface", "DataFramesMeta", "DataInterpolations", "Dates", "Distributions", "DuckDB", "EnsembleKalmanProcesses", "ForwardDiff", "LabelledArrays", "LinearAlgebra", "LogExpFunctions", "LowLevelParticleFilters", "Optimization", "OptimizationOptimJL", "OptimizationOptimisers", "PositiveFactorizations", "Random", "SHA", "SeeToDee", "StaticArrays", "Statistics", "TOML"]
-git-tree-sha1 = "a39256a946b0a35709ba2e19155a81fe4ec9a9bc"
-repo-rev = "v0.3.3"
+git-tree-sha1 = "14fa63424396e59e94fc252c806053ef0217a492"
+repo-rev = "v0.3.4"
 repo-subdir = "ConfigurableEpi"
 repo-url = "https://github.com/CDCgov/AlgebraicEpiModels"
 uuid = "805b86f7-2d53-4db0-a930-efd5b25deb53"
-version = "0.3.3"
+version = "0.3.4"
 
 [[deps.Configurations]]
 deps = ["ExproniconLite", "OrderedCollections", "TOML"]
@@ -1291,10 +1291,10 @@ version = "1.2.0"
 
 [[deps.LowLevelParticleFilters]]
 deps = ["DelimitedFiles", "ForwardDiff", "Lazy", "LinearAlgebra", "MaybeInplace", "PDMats", "Printf", "Random", "RecipesBase", "SLEEFPirates", "SpecialFunctions", "StaticArrays", "Statistics", "StatsAPI", "StatsBase"]
-git-tree-sha1 = "92ee4ee7129bb44cacd089ed5a2962d537ce1e99"
+git-tree-sha1 = "bb5b557e2fc447102c1f97c62b0dbf1fdeb0c41d"
 registries = "General"
 uuid = "d9d29d28-c116-5dba-9239-57a5fe23875b"
-version = "3.40.0"
+version = "3.41.0"
 
     [deps.LowLevelParticleFilters.extensions]
     LowLevelParticleFiltersControlSystemsBaseExt = "ControlSystemsBase"

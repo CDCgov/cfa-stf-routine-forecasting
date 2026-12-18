@@ -40,26 +40,18 @@ def convert_to_mech_nssp_daily_json(
     *,
     forecast_run: ForecastRun,
     reporting_delay_pmf: list[float],
-    filter_state_date: dt.date,
     logger: logging.Logger | None = None,
 ) -> Path:
     """
     Serialize one forecast run as the vintage the model resumes on.
 
     Each reported day carries its count as reported and the expected fraction of
-    its final count already reported. A day with no report is left out. The
-    fractions are anchored on the NSSP vintage date, and the forecast starts on
-    the forecast date.
+    its final count already reported. The JSON can omit every count after the
+    saved filter state. Fractions are anchored on the NSSP vintage date, which
+    equals the forecast date when the feed is current.
     """
     logger = logger or logging.getLogger(__name__)
     dates, reports = _extract_daily_counts(forecast_run)
-    if not any(filter_state_date < date < forecast_run.forecast_date for date in dates):
-        raise ValueError(
-            f"No reported ED visit counts for {forecast_run.loc} fall after the saved "
-            f"filter state's last day, {filter_state_date}, and before the forecast date, "
-            f"{forecast_run.forecast_date}."
-        )
-
     fractions = reporting_fractions(
         dates,
         as_of=forecast_run.nssp.freshness.selected_version_date,
@@ -78,12 +70,9 @@ def convert_to_mech_nssp_daily_json(
     with input_path.open("w") as file:
         json.dump(model_input, file, indent=2)
     logger.info(
-        "Saved mechanistic NSSP input JSON to %s: %s days from %s to %s, %s of them "
-        "provisional",
+        "Saved mechanistic NSSP input JSON to %s with %s reported days, %s provisional",
         input_path,
         len(dates),
-        dates[0],
-        dates[-1],
         sum(fraction < 1.0 for fraction in fractions),
     )
     return input_path

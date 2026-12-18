@@ -5,14 +5,20 @@ The happy path is covered by the integration test.
 """
 
 import datetime as dt
+import json
 import logging
 import shutil
 from unittest.mock import Mock
 
 import polars as pl
 import pytest
-from tests.factories import write_test_mech_filter_state
+from tests.factories import (
+    make_test_forecast_run,
+    make_test_surveillance_inputs,
+    write_test_mech_filter_state,
+)
 
+from cfa.stf.routine import forecast_pipeline
 from cfa.stf.routine.AlgebraicEpiModels.mech_nssp_daily_covid import (
     fit_mech_nssp_daily_filter_state as fit_module,
 )
@@ -21,6 +27,12 @@ from cfa.stf.routine.AlgebraicEpiModels.mech_nssp_daily_covid.filter_state impor
     latest_fitted_version_date,
     publish_filter_state,
     resolve_filter_state,
+)
+from cfa.stf.routine.AlgebraicEpiModels.mech_nssp_daily_covid.forecast_mech_nssp_daily import (
+    MechNSSPDailyPipeline,
+)
+from cfa.stf.routine.AlgebraicEpiModels.mech_nssp_daily_covid.prep_mech_nssp_daily_data import (
+    convert_to_mech_nssp_daily_json,
 )
 from cfa.stf.routine.data import data_access
 
@@ -31,6 +43,86 @@ VERSION_DATE = dt.date(2024, 12, 18)
 def _fitted(tmp_path, name, **kwargs):
     """A state directory as `fit_filter_state.jl` leaves it, outside the state root."""
     return write_test_mech_filter_state(tmp_path / name, **kwargs)
+
+
+def test_reporting_fractions_use_calendar_days_across_observation_gaps(tmp_path):
+    run = make_test_forecast_run(
+        output_dir=tmp_path,
+        forecast_date=VERSION_DATE,
+        first_training_date=VERSION_DATE - dt.timedelta(days=4),
+        last_training_date=VERSION_DATE - dt.timedelta(days=2),
+        sources=("nssp",),
+    )
+    path = convert_to_mech_nssp_daily_json(
+        forecast_run=run, reporting_delay_pmf=[0.125, 0.125, 0.25, 0.25, 0.25]
+    )
+
+    model_input = json.loads(path.read_text())
+    assert model_input["dates"] == ["2024-12-14", "2024-12-16"]
+    assert model_input["reporting_fractions"] == [0.75, 0.25]
+    assert model_input["forecast_date"] == VERSION_DATE.isoformat()
+    assert model_input["forecast_through"] == run.forecast_through.isoformat()
+
+
+@pytest.mark.parametrize("lookback", [None, 0, 90])
+def test_forecast_loads_history_from_the_saved_state(tmp_path, monkeypatch, lookback):
+    fit_start = dt.date(2024, 5, 4)
+    root = tmp_path / "states"
+    write_test_mech_filter_state(root, start_date=fit_start)
+    surveillance = make_test_surveillance_inputs(
+        forecast_date=VERSION_DATE,
+        first_training_date=fit_start,
+        last_training_date=dt.date(2024, 12, 10),
+        sources=("nssp",),
+    )
+    load = Mock(return_value=surveillance)
+    monkeypatch.setattr(forecast_pipeline, "load_surveillance_inputs", load)
+    pipeline = MechNSSPDailyPipeline(
+        **STORE,
+        filter_state_root=root,
+        output_dir=tmp_path / "output",
+        forecast_date=VERSION_DATE,
+        n_lookback_days=lookback,
+    )
+
+    pipeline.validate_configuration()
+    run = pipeline.build_forecast_run()
+
+    assert load.call_args.kwargs["min_allowed_training_date"] == fit_start
+    assert load.call_args.kwargs["max_allowed_training_date"] == dt.date(2024, 12, 17)
+    assert run.forecast_window.min_allowed_training_date == fit_start
+    assert pipeline.run_config()["n_lookback_days"] == lookback
+    assert "saved_filter_state" not in pipeline.run_config()
+
+
+def test_forecast_keeps_the_state_used_to_choose_its_window(tmp_path, monkeypatch):
+    root = tmp_path / "states"
+    initial = write_test_mech_filter_state(root)
+    surveillance = make_test_surveillance_inputs(
+        forecast_date=VERSION_DATE,
+        last_training_date=dt.date(2024, 12, 10),
+        sources=("nssp",),
+    )
+
+    def load(**kwargs):
+        write_test_mech_filter_state(root, filter_state_date=dt.date(2024, 12, 16))
+        return surveillance
+
+    monkeypatch.setattr(forecast_pipeline, "load_surveillance_inputs", load)
+    pipeline = MechNSSPDailyPipeline(
+        **STORE,
+        filter_state_root=root,
+        output_dir=tmp_path / "output",
+        forecast_date=VERSION_DATE,
+        reporting_delay_pmf=[1.0],
+    )
+    run = pipeline.build_forecast_run()
+    run.model_dir.mkdir(parents=True)
+
+    pipeline.prepare_model_artifacts(run)
+
+    selection = json.loads((run.model_dir / "filter_state.json").read_text())
+    assert selection["filter_state_dir"] == str(initial)
 
 
 def test_published_filter_state_is_never_replaced(tmp_path):

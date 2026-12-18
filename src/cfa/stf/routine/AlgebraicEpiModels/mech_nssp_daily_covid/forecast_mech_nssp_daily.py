@@ -1,9 +1,9 @@
 """Forecast with the mechanistic daily NSSP model by resuming a saved filter state.
 
 This is the cheap, weekly half of the work. The model is not fitted here: the
-newest filter state published by `fit_mech_nssp_daily_filter_state` is loaded, advanced over
-the days reported since it was fitted, and forecast from. Nothing is written
-back to the filter state.
+newest filter state published by `fit_mech_nssp_daily_filter_state` is loaded,
+advanced through the days before the forecast date, and forecast from. Nothing
+is written back to the filter state.
 
 `MechNSSPDailyPipeline` plugs that into the shared `ForecastPipeline` lifecycle,
 which loads the data, writes the common inputs and turns the forecast draws into
@@ -15,6 +15,7 @@ import json
 import logging
 import math
 import tomllib
+from functools import cached_property
 from pathlib import Path
 
 from cfa.stf.data import get_nnh_right_truncation_pmf
@@ -111,6 +112,28 @@ class MechNSSPDailyPipeline(ForecastPipeline):
             forecast_date=self.forecast_date,
         )
 
+    @cached_property
+    def saved_filter_state(self) -> SavedFilterState:
+        """Use the same saved state for the window, input data and forecast."""
+        return self.resolve_filter_state()
+
+    def run_config(self) -> dict:
+        config = super().run_config()
+        config.pop("saved_filter_state", None)
+        return config
+
+    def forecast_window(self) -> ForecastWindow:
+        # Keep the fitted history available for revision checks and for runs with
+        # no new reports.
+        fitted_history_days = (
+            self.forecast_date - self.saved_filter_state.start_date
+        ).days
+        return ForecastWindow(
+            forecast_date=self.forecast_date,
+            minimum_reporting_age_days=self.minimum_reporting_age_days,
+            n_lookback_days=max(self.minimum_reporting_age_days, fitted_history_days),
+        )
+
     def validate_configuration(self) -> None:
         if self.timeout_seconds is not None and (
             not math.isfinite(self.timeout_seconds) or self.timeout_seconds <= 0
@@ -119,25 +142,13 @@ class MechNSSPDailyPipeline(ForecastPipeline):
         if isinstance(self.n_threads, int) and self.n_threads < 1:
             raise ValueError("n_threads must be at least 1")
 
-        state = self.resolve_filter_state()
-        window = ForecastWindow(
-            forecast_date=self.forecast_date,
-            n_lookback_days=self.n_lookback_days,
-            minimum_reporting_age_days=self.minimum_reporting_age_days,
-        )
-        first_new_day = state.filter_state_date + dt.timedelta(days=1)
-        if window.forecast_date <= first_new_day:
+        state = self.saved_filter_state
+        window = self.forecast_window()
+        if window.forecast_date <= state.filter_state_date:
             raise ValueError(
                 f"The saved filter state for {self.loc} already runs through "
-                f"{state.filter_state_date}; forecast date {window.forecast_date} leaves no "
-                "new day to assimilate."
-            )
-        if window.min_allowed_training_date > first_new_day:
-            needed = (window.forecast_date - first_new_day).days
-            raise ValueError(
-                f"n_lookback_days={window.n_lookback_days} starts the data after "
-                f"{first_new_day}, the first day the saved filter state for {self.loc} has "
-                f"not seen. Use at least {needed}, or None."
+                f"{state.filter_state_date}. Forecast date {window.forecast_date} must "
+                "follow the saved filter state's last day."
             )
         last_forecast_day = window.forecast_date + dt.timedelta(days=state.n_ahead - 1)
         if window.forecast_through > last_forecast_day:
@@ -148,7 +159,7 @@ class MechNSSPDailyPipeline(ForecastPipeline):
             )
 
     def prepare_model_artifacts(self, run: ForecastRun) -> None:
-        state = self.resolve_filter_state()
+        state = self.saved_filter_state
         self.logger.info(
             "Resuming the saved filter state at %s (through %s).",
             state.filter_state_dir,
@@ -177,7 +188,6 @@ class MechNSSPDailyPipeline(ForecastPipeline):
         convert_to_mech_nssp_daily_json(
             forecast_run=run,
             reporting_delay_pmf=reporting_delay_pmf,
-            filter_state_date=state.filter_state_date,
             logger=self.logger,
         )
 
@@ -230,7 +240,10 @@ def main(
     logger: logging.Logger | None = None,
     timeout_seconds: float | None = 3600,
 ) -> None:
-    """Run the complete mechanistic daily NSSP pipeline for one location."""
+    """Run the mechanistic daily NSSP forecast from a saved state.
+
+    `n_lookback_days` is accepted for compatibility. The state determines the window.
+    """
     if logger is None:
         logging.basicConfig(level=logging.INFO)
         logger = logging.getLogger(__name__)

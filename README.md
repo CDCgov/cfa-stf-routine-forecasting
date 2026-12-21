@@ -78,6 +78,22 @@ When doing this, take care not to run more than two or three state x disease com
 
 When using the Docker executor, Dagster bind-mounts the repository's local `test-output/` directory into the container.
 
+#### Provisioning Azure Batch pools
+
+From the repository root on the VAP, with access to the `cfa-predict` Key Vault and permission to provision pools in the target Batch account, run the command for each pool you need.
+
+```bash
+uv run cfa-stf-routine-create-pool stf-routine-2cpu
+uv run cfa-stf-routine-create-pool stf-routine-4cpu
+uv run cfa-stf-routine-create-pool stf-routine-64cpu
+```
+
+  | Pool                | VM size             | Maximum dedicated nodes |
+  | ------------------- | ------------------- | ----------------------- |
+  | `stf-routine-2cpu`  | `Standard_D2ads_v5` | 400                     |
+  | `stf-routine-4cpu`  | `Standard_D4ads_v5` | 400                     |
+  | `stf-routine-64cpu` | `Standard_F64s_v2`  | 100                     |
+
 #### Production Scheduling
 
 From our [production dagster server](https://dagster.apps.edav.ext.cdc.gov/), you can run and schedule model runs and see other projects' pipelines at CFA.

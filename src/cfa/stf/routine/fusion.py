@@ -65,6 +65,44 @@ FUSION_SPECS = (
 )
 
 
+def _resolved_sources(sources: object) -> list[str] | None:
+    if (
+        not isinstance(sources, list)
+        or len(sources) != 2
+        or not all(isinstance(source, str) for source in sources)
+    ):
+        return None
+    return [str(Path(source).resolve()) for source in sources]
+
+
+def _can_reuse_fusion(
+    path: Path, provenance: dict[str, str | list[str]], sources: tuple[Path, Path]
+) -> bool:
+    if (path / SKIPPED_FIT_MARKER).is_file():
+        return False
+    try:
+        recorded = json.loads((path / "metadata.json").read_text())
+        if (
+            not isinstance(recorded, dict)
+            or any(
+                recorded.get(key) != value
+                for key, value in provenance.items()
+                if key != "sources"
+            )
+            or _resolved_sources(recorded.get("sources"))
+            != _resolved_sources(provenance["sources"])
+        ):
+            return False
+        completed_at = (path / COMPLETE_FIT_MARKER).stat().st_mtime_ns
+        # An input can be republished at the same path when its execution is retried.
+        return all(
+            (source / COMPLETE_FIT_MARKER).stat().st_mtime_ns <= completed_at
+            for source in sources
+        )
+    except (FileNotFoundError, ValueError):
+        return False
+
+
 def materialize_fusion(
     spec: FusionSpec,
     inputs: dict[FitKey, Path],
@@ -74,7 +112,11 @@ def materialize_fusion(
     *,
     logger: logging.Logger | None = None,
 ) -> Path | None:
-    """Write one completed fusion, or warn and skip a pair with invalid samples."""
+    """Reuse a matching fusion in `inputs` or compute and publish a new one.
+
+    Pass the latest completed fits for this forecast date to enable reuse.
+    Return None if the new fusion has invalid samples.
+    """
     keys = spec.input_keys(location, disease)
     missing = [key for key in keys if key not in inputs]
     if missing:
@@ -88,10 +130,7 @@ def materialize_fusion(
     ):
         raise ValueError("Fusion input forecast windows differ")
     origin = dt.date.fromisoformat(metadata["forecast_date"])
-    destination = FitKey(location, disease, spec.model_name).directory(execution)
-    destination.mkdir(parents=True, exist_ok=True)
-    skip_marker = destination / SKIPPED_FIT_MARKER
-    (destination / COMPLETE_FIT_MARKER).unlink(missing_ok=True)
+    key = FitKey(location, disease, spec.model_name)
     provenance = {
         "model": spec.model_name,
         "location": location,
@@ -100,6 +139,16 @@ def materialize_fusion(
         "forecast_through": metadata["forecast_through"],
         "sources": [str(numerator), str(other)],
     }
+    previous = inputs.get(key)
+    if previous is not None and _can_reuse_fusion(
+        previous, provenance, (numerator, other)
+    ):
+        return previous
+
+    destination = key.directory(execution)
+    destination.mkdir(parents=True, exist_ok=True)
+    skip_marker = destination / SKIPPED_FIT_MARKER
+    (destination / COMPLETE_FIT_MARKER).unlink(missing_ok=True)
     try:
         samples = create_prop_fusion(
             numerator_dir=numerator,
@@ -124,6 +173,8 @@ def materialize_fusion(
         dt.date.fromisoformat(metadata["forecast_through"]),
     )
     write_json(destination / "metadata.json", provenance)
+    # Publication otherwise reuses intervals from an earlier attempt in this directory.
+    (destination / "ci.parquet").unlink(missing_ok=True)
     postprocess_model_fit_dir(destination, forecast_date=origin)
     (destination / COMPLETE_FIT_MARKER).touch()
     skip_marker.unlink(missing_ok=True)
@@ -145,11 +196,7 @@ def validate_fusion_sources(snapshot: dict[FitKey, Path]) -> None:
         ]
         metadata = json.loads((path / "metadata.json").read_text())
         sources = metadata.get("sources", [])
-        if (
-            None in expected
-            or len(sources) != 2
-            or [str(Path(source).resolve()) for source in sources] != expected
-        ):
+        if _resolved_sources(sources) != expected:
             raise ValueError(
                 f"Stale fusion at {path}: recorded sources {sources!r} do not match "
                 f"the latest completed inputs {expected!r}. "

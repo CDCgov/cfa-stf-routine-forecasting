@@ -2,6 +2,7 @@
 
 import datetime as dt
 import json
+import os
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from types import SimpleNamespace
@@ -304,6 +305,7 @@ def test_fusion_uses_executing_run_and_latest_sources(tmp_path, monkeypatch, sep
             {"reference_date": [dt.date(2026, 9, 2)], "value": [3.0]}
         ).write_parquet(path / "hubverse_table.parquet")
 
+    publish = Mock(side_effect=publish)
     monkeypatch.setattr(fusion_module, "postprocess_model_fit_dir", publish)
     spec = FUSION_SPECS[0]
     inputs = find_fits(tmp_path, keys=spec.input_keys("CA", "covid"))
@@ -338,6 +340,90 @@ def test_fusion_uses_executing_run_and_latest_sources(tmp_path, monkeypatch, sep
         str(numerator),
         str(other),
     ]
+
+    repeat = execution(tmp_path, "repeat", 3)
+    assert (
+        materialize_fusion(spec, find_fits(tmp_path), repeat, "CA", "covid") == fusion
+    )
+    assert len(calls) == 1
+    publish.assert_called_once_with(fusion, forecast_date=dt.date(2026, 9, 2))
+    assert not FitKey("CA", "covid", spec.model_name).directory(repeat).exists()
+    postprocess.main(tmp_path, forecast_date=dt.date(2026, 9, 2), execution_dir=repeat)
+    assert pl.read_csv(repeat / "00_summary/sources.tsv", separator="\t").equals(
+        sources
+    )
+
+
+@pytest.mark.parametrize(
+    "changed",
+    ["numerator", "other", "refit", "skipped", "incomplete", "provenance", "window"],
+)
+def test_fusion_recomputes_after_latest_result_is_invalidated(
+    tmp_path, monkeypatch, changed
+):
+    spec = FUSION_SPECS[0]
+    key = FitKey("CA", "covid", spec.model_name)
+    initial = execution(tmp_path, "initial")
+    numerator = fit(initial, spec.numerator)
+    other = fit(initial, spec.other)
+    previous = fit(initial, key.model)
+    metadata_path = previous / "metadata.json"
+    provenance = {
+        **json.loads(metadata_path.read_text()),
+        "model": key.model,
+        "location": key.location,
+        "disease": key.disease,
+        "sources": [str(numerator), str(other)],
+    }
+    write_json(metadata_path, provenance)
+    current = execution(tmp_path, "current", 2)
+    if changed == "numerator":
+        numerator = fit(current, spec.numerator)
+    elif changed == "other":
+        other = fit(current, spec.other)
+    elif changed == "refit":
+        # Model a source republished in its original execution after the fusion.
+        older = (numerator / "_COMPLETE").stat().st_mtime_ns - 1_000_000_000
+        os.utime(previous / "_COMPLETE", ns=(older, older))
+        current = initial
+        (previous / "ci.parquet").touch()
+    elif changed == "skipped":
+        skipped = key.directory(execution(tmp_path, "skipped", 1))
+        skipped.mkdir(parents=True)
+        write_json(skipped / "_SKIPPED", {"reason": "invalid samples"})
+    elif changed == "incomplete":
+        (previous / "_COMPLETE").unlink()
+    elif changed == "provenance":
+        metadata_path.write_text("invalid JSON")
+    elif changed == "window":
+        write_json(metadata_path, {**provenance, "forecast_through": "2026-09-19"})
+
+    fuse = Mock()
+
+    def check_intervals_cleared(path, *, forecast_date):
+        assert not (path / "ci.parquet").exists()
+
+    publish = Mock(side_effect=check_intervals_cleared)
+    monkeypatch.setattr(fusion_module, "create_prop_fusion", fuse)
+    monkeypatch.setattr(fusion_module, "validate_forecast_date_coverage", Mock())
+    monkeypatch.setattr(fusion_module, "postprocess_model_fit_dir", publish)
+
+    destination = key.directory(current)
+    assert (
+        materialize_fusion(spec, find_fits(tmp_path), current, "CA", "covid")
+        == destination
+    )
+    fuse.assert_called_once_with(
+        numerator_dir=numerator,
+        other_dir=other,
+        destination_dir=destination,
+        aggregate_num=spec.aggregate_num,
+        aggregate_other=spec.aggregate_other,
+    )
+    publish.assert_called_once_with(destination, forecast_date=dt.date(2026, 9, 2))
+    latest = find_fits(tmp_path)
+    assert latest[key] == destination
+    validate_fusion_sources(latest)
 
 
 @pytest.mark.parametrize("diseases", [[], ["covid", "flu"]])

@@ -205,7 +205,9 @@ Fable and PyRenew default to 150 days; NowcastAutoGP defaults to all supported h
 An explicitly set `n_lookback_days` in `model_base_config.config_overrides` takes precedence for that location across models; omitting it preserves each model's setting, while `null` selects all supported history.
 Set `fail_on_stale_data` in `model_base_config` to apply one stale-input policy across locations.
 Remove `exclude_last_n_days` from saved Dagster launch configurations and retire `--exclude-last-n-days` and `--exclude-date-ranges` from standalone invocations.
-Fusion assets discover every location/disease pair with both required completed inputs across execution directories, writing results under the current execution.
+Fusion assets discover every location/disease pair with both required completed inputs across execution directories.
+For each pair, they reuse the result in its original directory when the latest outcome is complete and both source fits and the forecast window still match.
+They write newly computed fusions under the current execution.
 They retain their upstream dependencies and use the completed fits on disk to select pairs.
 To add a fusion of another model pair, define a named `FusionSpec` in `fusion.py` and include it in `FUSION_SPECS` so provenance validation recognizes it.
 Pass that spec to `_run_fusion_model(context, output_config, spec)` from a Dagster asset declaring both upstream dependencies, and add the asset to the postprocessing dependencies.

@@ -76,7 +76,7 @@ def _resolved_sources(sources: object) -> list[str] | None:
 
 
 def _can_reuse_fusion(
-    path: Path, provenance: dict[str, str | list[str]], sources: tuple[Path, Path]
+    path: Path, sources: tuple[Path, Path], window: dict[str, str]
 ) -> bool:
     if (path / SKIPPED_FIT_MARKER).is_file():
         return False
@@ -84,13 +84,9 @@ def _can_reuse_fusion(
         recorded = json.loads((path / "metadata.json").read_text())
         if (
             not isinstance(recorded, dict)
-            or any(
-                recorded.get(key) != value
-                for key, value in provenance.items()
-                if key != "sources"
-            )
+            or any(recorded.get(key) != value for key, value in window.items())
             or _resolved_sources(recorded.get("sources"))
-            != _resolved_sources(provenance["sources"])
+            != [str(source.resolve()) for source in sources]
         ):
             return False
         completed_at = (path / COMPLETE_FIT_MARKER).stat().st_mtime_ns
@@ -122,29 +118,27 @@ def materialize_fusion(
     if missing:
         raise FileNotFoundError(f"Missing completed fusion inputs: {missing}")
     numerator, other = (inputs[key] for key in keys)
+    sources = (numerator, other)
     metadata, other_metadata = (
-        json.loads((path / "metadata.json").read_text()) for path in (numerator, other)
+        json.loads((path / "metadata.json").read_text()) for path in sources
     )
-    if any(
-        metadata[k] != other_metadata[k] for k in ("forecast_date", "forecast_through")
-    ):
+    window = {field: metadata[field] for field in ("forecast_date", "forecast_through")}
+    if any(other_metadata[field] != value for field, value in window.items()):
         raise ValueError("Fusion input forecast windows differ")
-    origin = dt.date.fromisoformat(metadata["forecast_date"])
+    origin = dt.date.fromisoformat(window["forecast_date"])
+
     key = FitKey(location, disease, spec.model_name)
+    previous = inputs.get(key)
+    if previous is not None and _can_reuse_fusion(previous, sources, window):
+        return previous
+
     provenance = {
         "model": spec.model_name,
         "location": location,
         "disease": disease,
-        "forecast_date": metadata["forecast_date"],
-        "forecast_through": metadata["forecast_through"],
-        "sources": [str(numerator), str(other)],
+        **window,
+        "sources": [str(source) for source in sources],
     }
-    previous = inputs.get(key)
-    if previous is not None and _can_reuse_fusion(
-        previous, provenance, (numerator, other)
-    ):
-        return previous
-
     destination = key.directory(execution)
     destination.mkdir(parents=True, exist_ok=True)
     skip_marker = destination / SKIPPED_FIT_MARKER
@@ -168,9 +162,7 @@ def materialize_fusion(
         )
         return None
     validate_forecast_date_coverage(
-        samples,
-        origin,
-        dt.date.fromisoformat(metadata["forecast_through"]),
+        samples, origin, dt.date.fromisoformat(window["forecast_through"])
     )
     write_json(destination / "metadata.json", provenance)
     # Publication otherwise reuses intervals from an earlier attempt in this directory.

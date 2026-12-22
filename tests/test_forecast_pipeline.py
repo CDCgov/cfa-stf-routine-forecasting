@@ -232,8 +232,9 @@ def test_execute_runs_lifecycle_and_completes_only_after_publication(
     )
     serialize_kwargs = {}
 
-    def serialize(*, forecast_run, logger):
+    def serialize(*, forecast_run, logger, include_model_fit_json):
         assert not marker.exists()
+        assert include_model_fit_json is True
         serialize_kwargs.update(
             forecast_run=forecast_run,
             logger=logger,

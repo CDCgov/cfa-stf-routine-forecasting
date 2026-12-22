@@ -8,7 +8,9 @@ The STF Routine Forecasting project contains code for producing short-term forec
 
 - [NowcastAutoGP](src/cfa/stf/routine/nowcastautogp)
 - [fable](src/cfa/stf/routine/fable)
-- [PyRenew-HEW](src/cfa/stf/routine/pyrenew_hew)
+- [PyRenew builder H/E/HE](src/cfa/stf/routine/pyrenew_builder)
+
+PyRenew H/E/HE and four PyRenew/Fable ED-proportion fusions are registered in Dagster.
 
 NowcastAutoGP test coverage is included in the `pipelines` coverage badge above rather than reported separately.
 
@@ -42,7 +44,7 @@ You can choose whether to push the image (generally you should) or to even push 
 > Azure Batch Forecasting Pipelines can only be run by CDC internal users on the CFA Virtual Analyst Platform.
 
 Dagster jobs can run locally with the in-process or Docker executor, or submit to Azure Batch.
-Local runs write forecast outputs to `test-output/` in the repository.
+Local runs write forecast outputs to `test-output/pyrenew-builder/` in the repository.
 
 ### Local Development and Testing
 

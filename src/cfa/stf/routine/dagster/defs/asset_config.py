@@ -2,13 +2,14 @@
 
 import datetime as dt
 from enum import StrEnum
+from typing import Literal
 from zoneinfo import ZoneInfo
 
 import dagster as dg
 from cfa.stf.forecasttools import LOCATION_LIST
 from cfa_dagster import GraphDimension
 from cfa_dagster import is_production as is_prod
-from pydantic import Field
+from pydantic import Field, field_validator
 
 # ============================================================================
 # GRAPH DIMENSIONS AND PARTITIONS
@@ -61,7 +62,7 @@ class OutputConfig(dg.ConfigurableResource):
     """Shared output root for models, fusion, and postprocessing."""
 
     output_basedir: str = Field(
-        default="output" if is_prod() else "test-output",
+        default="output" if is_prod() else "test-output/pyrenew-builder",
         description="Output directory used by models, fusion, and postprocessing.",
     )
 
@@ -129,12 +130,26 @@ class PyrenewConfig(dg.ConfigurableResource):
     These default values can be modified in the Dagster asset materialization launchpad.
     """
 
-    n_lookback_days: int | None = 150
-    n_warmup: int = 200 if not is_prod() else 1000
-    n_samples: int = 200 if not is_prod() else 500
-    n_chains: int = 2 if not is_prod() else 4
-    rng_key: int = 12345
-    additional_forecast_letters: str = ""
+    n_lookback_days: int | None = Field(default=150, gt=0)
+    n_warmup: int = Field(default_factory=lambda: 1000 if is_prod() else 200, ge=0)
+    n_samples: int = Field(default_factory=lambda: 500 if is_prod() else 200, gt=0)
+    n_chains: int = Field(default_factory=lambda: 4 if is_prod() else 2, gt=0)
+    rng_key: int = Field(default=12345, ge=0)
+    chain_method: Literal["sequential", "parallel", "vectorized"] = "sequential"
+    thinning: int = Field(default=1, gt=0)
+    max_tree_depth: int | None = Field(default=None, gt=0)
+    target_accept_prob: float | None = Field(default=None, gt=0, lt=1)
+    ed_reporting_cutoff_date: str | None = Field(
+        default=None,
+        description="Optional ISO date for E/HE; otherwise NSSP version date minus one day.",
+    )
+
+    @field_validator("ed_reporting_cutoff_date")
+    @classmethod
+    def validate_cutoff(cls, value: str | None) -> str | None:
+        if value is not None:
+            return dt.date.fromisoformat(value).isoformat()
+        return value
 
 
 class NowcastAutoGPEPctEpiweeklyConfig(dg.ConfigurableResource):
@@ -158,11 +173,6 @@ class NowcastAutoGPEPctEpiweeklyConfig(dg.ConfigurableResource):
     )
 
 
-class WModelExclusions(dg.ConfigurableResource):
-    # only covid is valid for W
-    diseases: GraphDimension[Disease] = GraphDimension(["covid"])  # type: ignore[reportInvalidTypeForm]
-
-
 @dg.definitions
 def resources():
     return dg.Definitions(
@@ -172,6 +182,5 @@ def resources():
             "pyrenew_config": PyrenewConfig(),
             "nowcastautogp_e_pct_epiweekly_config": NowcastAutoGPEPctEpiweeklyConfig(),
             "fable_e_other_config": FableEOtherConfig(),
-            "w_model_exclusions": WModelExclusions(),
         }
     )

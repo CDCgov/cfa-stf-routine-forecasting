@@ -107,6 +107,8 @@ def materialize_fusion(
             destination_dir=destination,
             aggregate_num=spec.aggregate_num,
             aggregate_other=spec.aggregate_other,
+            forecast_date=origin,
+            forecast_through=dt.date.fromisoformat(metadata["forecast_through"]),
         )
     except InvalidFusionSamplesError as error:
         write_json(skip_marker, {**provenance, "reason": str(error)})

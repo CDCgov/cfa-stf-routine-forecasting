@@ -1,10 +1,12 @@
 import json
 import logging
+from dataclasses import asdict
 from typing import TYPE_CHECKING
 
 import polars as pl
 from cfa.stf.forecasttools import write_tabular
 
+from cfa.stf.routine.run_storage import write_json
 from cfa.stf.routine.utils.prop_utils import append_prop_ed_data
 
 if TYPE_CHECKING:
@@ -54,10 +56,60 @@ def combine_surveillance_data(
 def serialize_data(
     forecast_run: "ForecastRun",
     logger: logging.Logger | None = None,
+    *,
+    include_model_fit_json: bool = True,
 ) -> None:
+    """Write retained observations and provenance, optionally with legacy input JSON."""
+    serialize_observations(forecast_run, logger)
+    if include_model_fit_json:
+        serialize_model_fit_data(forecast_run)
+
+
+def serialize_observations(
+    forecast_run: "ForecastRun",
+    logger: logging.Logger | None = None,
+) -> None:
+    """Save common plotting observations, selected releases, and training bounds."""
     logger = logger or logging.getLogger(__name__)
     save_dir = forecast_run.data_dir
+    save_dir.mkdir(parents=True, exist_ok=True)
+    combined_data = combine_surveillance_data(
+        disease=forecast_run.disease,
+        nssp_data=forecast_run.nssp.data if forecast_run.nssp is not None else None,
+        nhsn_data=forecast_run.nhsn.data if forecast_run.nhsn is not None else None,
+    )
+    if forecast_run.nssp is not None:
+        combined_data = append_prop_ed_data(combined_data)
+    logger.info("Saving %s observations to %s", forecast_run.loc, save_dir)
+    write_tabular(combined_data, save_dir / "combined_data.tsv")
 
+    sources = {
+        source.freshness.source: {
+            "freshness": asdict(source.freshness),
+            "resolution": source.resolution,
+            "first_training_date": source.first_training_date,
+            "last_training_date": source.last_training_date,
+        }
+        for source in forecast_run.surveillance.sources
+    }
+    if forecast_run.nhsn is not None:
+        sources["nhsn"]["prelim"] = forecast_run.nhsn.prelim
+    write_json(
+        save_dir / "surveillance.json",
+        {
+            "location": forecast_run.loc,
+            "disease": forecast_run.disease,
+            "population_size": forecast_run.loc_pop,
+            "min_allowed_training_date": forecast_run.forecast_window.min_allowed_training_date,
+            "max_allowed_training_date": forecast_run.forecast_window.max_allowed_training_date,
+            "sources": sources,
+        },
+    )
+
+
+def serialize_model_fit_data(forecast_run: "ForecastRun") -> None:
+    """Write the legacy data_for_model_fit.json artifact for existing model paths."""
+    save_dir = forecast_run.data_dir
     save_dir.mkdir(parents=True, exist_ok=True)
 
     nssp_data = forecast_run.nssp.data if forecast_run.nssp is not None else None
@@ -111,15 +163,3 @@ def serialize_data(
 
     with open(save_dir / "data_for_model_fit.json", "w") as json_file:
         json.dump(data_for_model_fit, json_file, default=str)
-
-    combined_data = combine_surveillance_data(
-        disease=forecast_run.disease,
-        nssp_data=nssp_data,
-        nhsn_data=nhsn_data,
-    )
-    if forecast_run.nssp is not None:
-        combined_data = append_prop_ed_data(combined_data)
-
-    logger.info(f"Saving {forecast_run.loc} to {save_dir}")
-
-    write_tabular(combined_data, save_dir / "combined_data.tsv")

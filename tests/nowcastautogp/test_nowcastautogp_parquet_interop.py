@@ -10,8 +10,8 @@ them to `output_type_id`, which is where the CI failure surfaced.
 
 The fixtures build tiny but realistic model-fit directories for each producer
 family: NowcastAutoGP samples from the direct NowcastAutoGP Julia runner,
-fable-style samples from R, and PyRenew-style posterior predictive output
-converted by the real Polars sample conversion function. The final test then
+fable-style samples from R, and PyRenew builder posterior predictive output
+converted by the real sample writer. The final test then
 runs the same hubverse conversion and batch combine functions
 used by CI (now entirely in Python) so producer schema drift is caught before
 postprocessing reaches the expensive end-to-end workflow.
@@ -25,13 +25,13 @@ from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path
 
+import numpy as np
 import polars as pl
 import pytest
+import xarray as xr
 
 from cfa.stf.routine._paths import NOWCASTAUTOGP_DIR
-from cfa.stf.routine.pyrenew_hew.forecast_pyrenew import (
-    format_pyrenew_samples,
-)
+from cfa.stf.routine.pyrenew_builder import write_samples
 from cfa.stf.routine.utils.language_utils import (
     run_julia_script,
     run_r_code,
@@ -179,27 +179,23 @@ def _write_fable_reference_model_samples(batch_dir: Path) -> Path:
 
 def _write_pyrenew_reference_model_samples(batch_dir: Path) -> Path:
     pyrenew_model_fit_dir = batch_dir / "US" / "covid" / "pyrenew_e"
-    mcmc_output_dir = pyrenew_model_fit_dir / "mcmc_output"
-    mcmc_output_dir.mkdir(parents=True, exist_ok=True)
-    posterior_predictive = pl.DataFrame(
-        {
-            "chain": [0, 0, 0, 0],
-            "draw": [0, 0, 1, 1],
-            "variable": ["observed_ed_visits"] * len(EXPECTED_DATES),
-            "value": [101.0, 201.0, 102.0, 202.0],
-            "date": EXPECTED_DATES,
-        }
+    dimensions = ("chain", "draw", "date")
+    predictions = xr.Dataset(
+        {"ed_obs": (dimensions, [[[101, 201], [102, 202]]])},
+        coords={
+            "chain": [0],
+            "draw": [0, 1],
+            "date": np.array(FORECAST_DATES, dtype="datetime64[D]"),
+            "ed_obs__valid": (dimensions, np.ones((1, 2, 2), dtype=bool)),
+        },
     )
-    posterior_predictive.write_parquet(
-        mcmc_output_dir / "tidy_posterior_predictive.parquet"
-    )
-
-    samples = format_pyrenew_samples(
-        posterior_predictive,
-        geo_value="US",
+    write_samples(
+        xr.DataTree.from_dict({"predictions": predictions}),
+        pyrenew_model_fit_dir,
+        observations=["ed"],
+        location="US",
         disease="covid",
     )
-    samples.write_parquet(pyrenew_model_fit_dir / "samples.parquet")
     return pyrenew_model_fit_dir
 
 

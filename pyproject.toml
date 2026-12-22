@@ -27,9 +27,10 @@ dependencies = [
     "pydantic",
     "pygit2>=1.17.0",
     "pyrenew",
-    "pyrenew-multisignal",
+    "scipy",
     "pypdf>=6.10.1",
     "py-yaml12",
+    "xarray",
 ]
 
 [project.scripts]
@@ -63,6 +64,7 @@ dev = [
   "ipykernel",
   "ipywidgets",
   "jupyter>=1.0.0",
+  "jupyterlab>=4",
   "cfa-dagster[dev]",
   "pre-commit>=4.6.0",
 ]
@@ -109,7 +111,7 @@ skip_covered = true
 [tool.uv.sources]
 cfa-dagster = { git = "https://github.com/cdcgov/cfa-dagster", rev = "v1.7.3" }
 cfa-cloudops = { git = "https://github.com/CDCgov/cfa-cloudops.git" }
-pyrenew-multisignal = {git = "https://github.com/CDCgov/pyrenew-multisignal", rev = "1c9fa48"}
+pyrenew = { git = "https://github.com/CDCgov/PyRenew", rev = "main" }
 polarbayes = { git = "https://github.com/cdcgov/polarbayes", rev = "main" }
 cfa-stf-data = { git = "https://github.com/CDCgov/cfa-stf-data", rev = "main" }
 cfa-stf-forecasttools = { git = "https://github.com/CDCgov/cfa-stf-forecasttools", rev = "main" }

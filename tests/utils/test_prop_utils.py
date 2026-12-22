@@ -320,3 +320,109 @@ def test_coverage_requires_every_draw_to_cover_forecast():
     )
     with pytest.raises(ValueError, match="required forecast dates"):
         validate_forecast_date_coverage(samples, first, last)
+
+
+@pytest.mark.parametrize(
+    "change, message",
+    [
+        ("fewer_draws", "draw IDs differ"),
+        ("different_ids", "draw IDs differ"),
+        ("float_ids", "integers"),
+        ("duplicate", "duplicate sample keys"),
+        ("missing_cell", "required forecast dates"),
+        ("missing_date", "required forecast dates"),
+        ("location", "locations or diseases differ"),
+        ("disease", "locations or diseases differ"),
+        ("resolution", "resolutions differ"),
+        ("null_key", "must not be null"),
+        ("empty", "nonempty samples"),
+    ],
+)
+def test_fusion_rejects_incompatible_trajectories_before_writing(
+    tmp_path, change, message
+):
+    dates = [dt.date(2025, 1, day) for day in (1, 2, 3)]
+    num = _model_frame(
+        [day for day in dates for _ in (1, 2)],
+        [2] * 6,
+        variable="observed_ed_visits",
+        draws=[1, 2] * 3,
+    )
+    other = num.with_columns(
+        pl.lit("other_ed_visits").alias(".variable"), pl.lit(8).alias(".value")
+    )
+    data = other.filter(pl.col(".draw") == 1).drop(".draw")
+    if change == "fewer_draws":
+        other = other.filter(pl.col(".draw") == 1)
+    elif change == "different_ids":
+        other = other.with_columns(pl.col(".draw") + 1)
+    elif change == "float_ids":
+        other = other.with_columns(pl.col(".draw").cast(pl.Float64))
+    elif change == "duplicate":
+        other = pl.concat([other, other.head(1)])
+    elif change == "missing_cell":
+        other = other.head(5)
+    elif change == "missing_date":
+        other = other.head(4)
+    elif change == "location":
+        other = other.with_columns(geo_value=pl.lit("US"))
+    elif change == "disease":
+        other = other.with_columns(disease=pl.lit("rsv"))
+    elif change == "resolution":
+        other = other.with_columns(resolution=pl.lit("epiweekly"))
+    elif change == "null_key":
+        other = other.with_columns(
+            pl.when(pl.col(".draw") == 1).then(pl.col("date")).alias("date")
+        )
+    else:
+        other = other.clear()
+    _write_model_outputs(
+        tmp_path / "num", num, num.filter(pl.col(".draw") == 1).drop(".draw")
+    )
+    _write_model_outputs(tmp_path / "other", other, data)
+    destination = tmp_path / "fusion"
+    destination.mkdir()
+    previous = destination / "samples.parquet"
+    previous.write_bytes(b"previous output")
+    with pytest.raises(ValueError, match=message):
+        create_prop_fusion(
+            numerator_dir=tmp_path / "num",
+            other_dir=tmp_path / "other",
+            destination_dir=destination,
+            augment_other_with_obs=False,
+            forecast_date=dates[0],
+            forecast_through=dates[-1],
+        )
+    assert previous.read_bytes() == b"previous output"
+
+
+def test_weekly_aggregation_cannot_remove_an_entire_draw(tmp_path):
+    dates = pl.date_range(
+        dt.date(2025, 1, 5), dt.date(2025, 1, 11), eager=True
+    ).to_list()
+    num = _model_frame(
+        dates + dates[:-1],
+        [2] * 13,
+        variable="observed_ed_visits",
+        draws=[1] * 7 + [2] * 6,
+    )
+    other = _model_frame(
+        [dates[-1]] * 2,
+        [56, 56],
+        variable="other_ed_visits",
+        draws=[1, 2],
+        resolution="epiweekly",
+    )
+    _write_model_outputs(tmp_path / "num", num, num.head(7).drop(".draw"))
+    _write_model_outputs(tmp_path / "other", other, other.head(1).drop(".draw"))
+    with pytest.raises(ValueError, match="draw IDs differ"):
+        create_prop_fusion(
+            numerator_dir=tmp_path / "num",
+            other_dir=tmp_path / "other",
+            destination_dir=tmp_path / "fusion",
+            aggregate_num=True,
+            augment_other_with_obs=False,
+            forecast_date=dates[3],
+            forecast_through=dates[-1],
+        )
+    assert not (tmp_path / "fusion/samples.parquet").exists()

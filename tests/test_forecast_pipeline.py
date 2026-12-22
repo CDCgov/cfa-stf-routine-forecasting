@@ -2,6 +2,7 @@ import datetime as dt
 import logging
 from dataclasses import replace
 from unittest.mock import patch
+from uuid import UUID
 
 import polars as pl
 import pytest
@@ -223,7 +224,8 @@ def test_execute_runs_lifecycle_and_completes_only_after_publication(
     )
     run.model_dir.mkdir(parents=True)
     marker = run.model_dir / "_COMPLETE"
-    marker.touch()
+    previous_publication = "55c5997b243e48a78f6982c8e20918fa"
+    marker.write_text(previous_publication)
 
     monkeypatch.setattr(
         pipeline,
@@ -273,7 +275,9 @@ def test_execute_runs_lifecycle_and_completes_only_after_publication(
     ]
     assert serialize_kwargs["forecast_run"] is run
     assert run.data_dir.is_dir()
-    assert marker.read_bytes() == b""
+    publication = marker.read_text()
+    assert UUID(publication).version == 4
+    assert publication != previous_publication
     messages = [record.getMessage() for record in caplog.records]
     assert messages[0] == (
         "Starting single-location pipeline for model test_model, location CA, "

@@ -130,7 +130,7 @@ Every row of `combined_data.tsv` is a training observation.
 Its columns are `date`, `geo_value`, `disease`, `.variable`, `.value`, and `resolution`.
 The model creates `samples.parquet`; common post-processing creates `ci.parquet`, figures, and `hubverse_table.parquet`.
 Models and fusions use the shared Python `postprocess_model_fit_dir` utility.
-It reads samples once, reuses an existing `ci.parquet` or uses PolarBayes `summarize_frame` to compute medians and central 50%, 80%, and 95% credible intervals, and renders identity and log10 PDFs with plotnine.
+It reads samples once, uses PolarBayes `summarize_frame` to compute medians and central 50%, 80%, and 95% credible intervals, and renders identity and log10 PDFs with plotnine.
 Hubverse output contains samples, matching the production R pipeline.
 Horizons are measured in days for both daily and epiweekly targets, and historical samples are retained.
 Forecasttools supplies tabular I/O and the existing fusion helpers; shared post-processing does not invoke R.
@@ -138,7 +138,7 @@ Forecasttools supplies tabular I/O and the existing fusion helpers; shared post-
 Models and fusion assets in the same Dagster run share an execution directory.
 `run_timestamp` is the execution start time in `America/New_York`, formatted as `YYYY-MM-DD-HH-MM-SS`; `execution_id` is the Dagster run ID or a UUID for standalone invocations.
 The execution root contains `run_config.yaml` and `execution.json`.
-Each fit records its training-window settings in `metadata.json` and receives an empty `_COMPLETE` marker after all outputs are successfully published.
+Each fit records its training-window settings in `metadata.json` and receives a `_COMPLETE` marker with a unique publication ID after all outputs are successfully published.
 If a fusion has any missing or nonfinite sample proportions, it logs a warning and records its inputs and reason in `_SKIPPED`.
 Summaries omit that location, disease, and fusion model until a successful fusion supersedes the skip.
 
@@ -206,9 +206,11 @@ An explicitly set `n_lookback_days` in `model_base_config.config_overrides` take
 Set `fail_on_stale_data` in `model_base_config` to apply one stale-input policy across locations.
 Remove `exclude_last_n_days` from saved Dagster launch configurations and retire `--exclude-last-n-days` and `--exclude-date-ranges` from standalone invocations.
 Fusion assets discover every location/disease pair with both required completed inputs across execution directories.
-For each pair, they reuse the result in its original directory when the latest outcome is complete and both source fits and the forecast window still match.
+For each pair, they reuse the result in its original directory when the latest outcome is complete and the input paths, their publication IDs, the forecast window, and the fusion output version still match.
+Fits with older, empty completion markers can still supply inputs for a new fusion.
 They write newly computed fusions under the current execution.
 They retain their upstream dependencies and use the completed fits on disk to select pairs.
+Increment `FUSION_OUTPUT_VERSION` when changing the fusion calculation, validation, or per-fit publication so the next run regenerates the affected outputs.
 To add a fusion of another model pair, define a named `FusionSpec` in `fusion.py` and include it in `FUSION_SPECS` so provenance validation recognizes it.
 Pass that spec to `_run_fusion_model(context, output_config, spec)` from a Dagster asset declaring both upstream dependencies, and add the asset to the postprocessing dependencies.
 Postprocessing saves combined tables in `00_summary/hub_tables/<forecast_date>-<disease>-hubverse-table.parquet` and merged figures in `00_summary/figures/<disease>/`.

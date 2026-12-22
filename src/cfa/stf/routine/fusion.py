@@ -3,6 +3,7 @@
 import datetime as dt
 import json
 import logging
+from collections.abc import Iterable
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -10,6 +11,8 @@ from cfa.stf.routine.run_storage import (
     COMPLETE_FIT_MARKER,
     SKIPPED_FIT_MARKER,
     FitKey,
+    fit_publication_id,
+    mark_fit_complete,
     write_json,
 )
 from cfa.stf.routine.utils.postprocess_model_fit import postprocess_model_fit_dir
@@ -60,6 +63,9 @@ FUSION_SPECS = (
     PYRENEW_HE_FABLE_EPIWEEKLY,
 )
 
+# Increment when fusion computation, validation, or per-fit publication changes.
+FUSION_OUTPUT_VERSION = 1
+
 
 def _resolved_sources(sources: object) -> list[str] | None:
     if (
@@ -71,27 +77,32 @@ def _resolved_sources(sources: object) -> list[str] | None:
     return [str(Path(source).resolve()) for source in sources]
 
 
-def _can_reuse_fusion(
-    path: Path, sources: tuple[Path, Path], window: dict[str, str]
-) -> bool:
-    if (path / SKIPPED_FIT_MARKER).is_file():
+def _can_reuse_fusion(path: Path, provenance: dict) -> bool:
+    if (
+        not (path / COMPLETE_FIT_MARKER).is_file()
+        or (path / SKIPPED_FIT_MARKER).is_file()
+    ):
         return False
     try:
         recorded = json.loads((path / "metadata.json").read_text())
-        if (
-            not isinstance(recorded, dict)
-            or any(recorded.get(key) != value for key, value in window.items())
-            or _resolved_sources(recorded.get("sources"))
-            != [str(source.resolve()) for source in sources]
-        ):
-            return False
-        completed_at = (path / COMPLETE_FIT_MARKER).stat().st_mtime_ns
-        # An input can be republished at the same path when its execution is retried.
-        return all(
-            (source / COMPLETE_FIT_MARKER).stat().st_mtime_ns <= completed_at
-            for source in sources
-        )
     except (FileNotFoundError, ValueError):
+        return False
+    return (
+        isinstance(recorded, dict)
+        and all(
+            recorded.get(field) == value
+            for field, value in provenance.items()
+            if field != "sources"
+        )
+        and _resolved_sources(recorded.get("sources"))
+        == _resolved_sources(provenance["sources"])
+    )
+
+
+def _same_source_publications(sources: Iterable[Path], recorded: object) -> bool:
+    try:
+        return [fit_publication_id(source) for source in sources] == recorded
+    except FileNotFoundError:
         return False
 
 
@@ -115,6 +126,7 @@ def materialize_fusion(
         raise FileNotFoundError(f"Missing completed fusion inputs: {missing}")
     numerator, other = (inputs[key] for key in keys)
     sources = (numerator, other)
+    publication_ids = [fit_publication_id(source) for source in sources]
     metadata, other_metadata = (
         json.loads((path / "metadata.json").read_text()) for path in sources
     )
@@ -123,10 +135,12 @@ def materialize_fusion(
         raise ValueError("Fusion input forecast windows differ")
     origin = dt.date.fromisoformat(window["forecast_date"])
 
-    key = FitKey(location, disease, spec.model_name)
-    previous = inputs.get(key)
-    if previous is not None and _can_reuse_fusion(previous, sources, window):
-        return previous
+    def check_source_publications() -> None:
+        if not _same_source_publications(sources, publication_ids):
+            raise RuntimeError(
+                f"Fusion input publication changed during processing: {sources}. "
+                "Rerun the fusion with completed inputs."
+            )
 
     provenance = {
         "model": spec.model_name,
@@ -134,7 +148,19 @@ def materialize_fusion(
         "disease": disease,
         **window,
         "sources": [str(source) for source in sources],
+        "source_publication_ids": publication_ids,
+        "fusion_output_version": FUSION_OUTPUT_VERSION,
     }
+    key = FitKey(location, disease, spec.model_name)
+    previous = inputs.get(key)
+    if (
+        previous is not None
+        and None not in publication_ids
+        and _can_reuse_fusion(previous, provenance)
+    ):
+        check_source_publications()
+        return previous
+
     destination = key.directory(execution)
     destination.mkdir(parents=True, exist_ok=True)
     skip_marker = destination / SKIPPED_FIT_MARKER
@@ -148,6 +174,7 @@ def materialize_fusion(
             aggregate_other=spec.aggregate_other,
         )
     except InvalidFusionSamplesError as error:
+        check_source_publications()
         write_json(skip_marker, {**provenance, "reason": str(error)})
         (logger or logging.getLogger(__name__)).warning(
             "Skipping fusion for location=%s, disease=%s, model=%s: %s",
@@ -161,10 +188,9 @@ def materialize_fusion(
         samples, origin, dt.date.fromisoformat(window["forecast_through"])
     )
     write_json(destination / "metadata.json", provenance)
-    # Publication otherwise reuses intervals from an earlier attempt in this directory.
-    (destination / "ci.parquet").unlink(missing_ok=True)
     postprocess_model_fit_dir(destination, forecast_date=origin)
-    (destination / COMPLETE_FIT_MARKER).touch()
+    check_source_publications()
+    mark_fit_complete(destination)
     skip_marker.unlink(missing_ok=True)
     return destination
 
@@ -178,15 +204,21 @@ def validate_fusion_sources(snapshot: dict[FitKey, Path]) -> None:
         spec = specs.get(key.model)
         if spec is None:
             raise ValueError(f"Unknown fusion recipe {key.model!r} at {path}")
-        expected = [
-            str(snapshot[source].resolve()) if source in snapshot else None
+        selected = [
+            snapshot[source]
             for source in spec.input_keys(key.location, key.disease)
+            if source in snapshot
         ]
+        expected = [str(source.resolve()) for source in selected]
         metadata = json.loads((path / "metadata.json").read_text())
         sources = metadata.get("sources", [])
-        if _resolved_sources(sources) != expected:
+        # Legacy provenance has paths only and matches only legacy input markers.
+        publication_ids = metadata.get("source_publication_ids", [None, None])
+        if _resolved_sources(sources) != expected or not _same_source_publications(
+            selected, publication_ids
+        ):
             raise ValueError(
-                f"Stale fusion at {path}: recorded sources {sources!r} do not match "
-                f"the latest completed inputs {expected!r}. "
+                f"Stale fusion at {path}: recorded sources {sources!r} or their "
+                f"publication IDs do not match the latest completed inputs {expected!r}. "
                 "Rerun the fusion before postprocessing."
             )

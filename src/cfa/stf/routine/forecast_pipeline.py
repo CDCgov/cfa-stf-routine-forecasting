@@ -18,6 +18,7 @@ from cfa.stf.routine.forecast_run import ForecastRun
 from cfa.stf.routine.forecast_window import ForecastWindow
 from cfa.stf.routine.run_storage import (
     COMPLETE_FIT_MARKER,
+    mark_fit_complete,
     standalone_directory,
     write_json,
 )
@@ -166,7 +167,7 @@ class ForecastPipeline(ABC):
         self.prepare_input_artifacts(run)
         self.run_model(run)
         self.publish_outputs(run)
-        (run.model_dir / COMPLETE_FIT_MARKER).touch()
+        mark_fit_complete(run.model_dir)
         self.logger.info(
             "Single-location pipeline complete for model %s, location %s, and run "
             "date %s.",

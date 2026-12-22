@@ -114,8 +114,7 @@ class ModelBaseConfig(dg.ConfigurableResource):
 
 class FableEOtherConfig(dg.ConfigurableResource):
     """
-    Configuration for fable E-other model assets
-    (fable_e_other, epiweekly_fable_e_other).
+    Configuration for the epiweekly Fable E-other asset.
     These default values can be modified in the Dagster asset materialization launchpad.
     """
 

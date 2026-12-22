@@ -235,6 +235,7 @@ def test_real_fusion_publication_without_r(
             directory / "metadata.json",
             {"forecast_date": ORIGIN, "forecast_through": dt.date(2026, 9, 26)},
         )
+        (directory / "_COMPLETE").touch()
         inputs[key] = directory
 
     read = Mock(wraps=postprocess.read_tabular)

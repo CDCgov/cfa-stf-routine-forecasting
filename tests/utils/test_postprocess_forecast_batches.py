@@ -2,6 +2,7 @@
 
 import datetime as dt
 import json
+import os
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from types import SimpleNamespace
@@ -25,6 +26,8 @@ from cfa.stf.routine.run_storage import (
     execution_directory,
     find_fits,
     find_latest_fit_outcomes,
+    fit_publication_id,
+    mark_fit_complete,
     write_json,
 )
 from cfa.stf.routine.utils import postprocess_forecast_batches as postprocess
@@ -282,6 +285,8 @@ def test_fusion_uses_executing_run_and_latest_sources(tmp_path, monkeypatch, sep
     downstream = execution(tmp_path, "downstream", 2) if separate else first
     numerator = fit(first, spec.numerator)
     other = fit(second, spec.other)
+    mark_fit_complete(numerator)
+    mark_fit_complete(other)
     calls = []
 
     def fuse(**kwargs):
@@ -309,6 +314,7 @@ def test_fusion_uses_executing_run_and_latest_sources(tmp_path, monkeypatch, sep
             {"reference_date": [dt.date(2026, 9, 2)], "value": [3.0]}
         ).write_parquet(path / "hubverse_table.parquet")
 
+    publish = Mock(side_effect=publish)
     monkeypatch.setattr(fusion_module, "postprocess_model_fit_dir", publish)
     inputs = find_fits(tmp_path, keys=spec.input_keys("CA", "covid"))
     materialize_fusion(spec, inputs, downstream, "CA", "covid")
@@ -337,11 +343,160 @@ def test_fusion_uses_executing_run_and_latest_sources(tmp_path, monkeypatch, sep
             ("CA", "covid", spec.model_name, str(fusion), "complete", None),
         ]
     )
-    assert (fusion / "_COMPLETE").read_bytes() == b""
-    assert json.loads((fusion / "metadata.json").read_text())["sources"] == [
-        str(numerator),
-        str(other),
+    assert fit_publication_id(fusion)
+    metadata = json.loads((fusion / "metadata.json").read_text())
+    assert metadata["sources"] == [str(numerator), str(other)]
+    assert metadata["source_publication_ids"] == [
+        fit_publication_id(numerator),
+        fit_publication_id(other),
     ]
+    assert metadata["fusion_output_version"] == fusion_module.FUSION_OUTPUT_VERSION
+
+    repeat = execution(tmp_path, "repeat", 3)
+    assert (
+        materialize_fusion(spec, find_fits(tmp_path), repeat, "CA", "covid") == fusion
+    )
+    assert len(calls) == 1
+    publish.assert_called_once_with(fusion, forecast_date=dt.date(2026, 9, 2))
+    assert not FitKey("CA", "covid", spec.model_name).directory(repeat).exists()
+    postprocess.main(tmp_path, forecast_date=dt.date(2026, 9, 2), execution_dir=repeat)
+    assert pl.read_csv(repeat / "00_summary/sources.tsv", separator="\t").equals(
+        sources
+    )
+
+
+@pytest.mark.parametrize(
+    "changed",
+    [
+        "numerator",
+        "other",
+        "refit",
+        "skipped",
+        "incomplete",
+        "provenance",
+        "window",
+        "version",
+        "legacy",
+    ],
+)
+def test_fusion_recomputes_after_latest_result_is_invalidated(
+    tmp_path, monkeypatch, changed
+):
+    spec = PYRENEW_E_FABLE_EPIWEEKLY
+    key = FitKey("CA", "covid", spec.model_name)
+    initial = execution(tmp_path, "initial")
+    numerator = fit(initial, spec.numerator)
+    other = fit(initial, spec.other)
+    if changed != "legacy":
+        mark_fit_complete(numerator)
+    mark_fit_complete(other)
+    previous = fit(initial, key.model)
+    metadata_path = previous / "metadata.json"
+    provenance = {
+        **json.loads(metadata_path.read_text()),
+        "model": key.model,
+        "location": key.location,
+        "disease": key.disease,
+        "sources": [str(numerator), str(other)],
+        "source_publication_ids": [
+            fit_publication_id(numerator),
+            fit_publication_id(other),
+        ],
+        "fusion_output_version": fusion_module.FUSION_OUTPUT_VERSION,
+    }
+    write_json(metadata_path, provenance)
+    current = execution(tmp_path, "current", 2)
+    if changed == "numerator":
+        numerator = fit(current, spec.numerator)
+        mark_fit_complete(numerator)
+    elif changed == "other":
+        other = fit(current, spec.other)
+        mark_fit_complete(other)
+    elif changed == "refit":
+        marker = numerator / "_COMPLETE"
+        timestamps = marker.stat()
+        mark_fit_complete(numerator)
+        os.utime(marker, ns=(timestamps.st_atime_ns, timestamps.st_mtime_ns))
+        with pytest.raises(ValueError, match="Stale fusion.*publication IDs"):
+            validate_fusion_sources(find_fits(tmp_path))
+        current = initial
+    elif changed == "skipped":
+        skipped = key.directory(execution(tmp_path, "skipped", 1))
+        skipped.mkdir(parents=True)
+        write_json(skipped / "_SKIPPED", {"reason": "invalid samples"})
+    elif changed == "incomplete":
+        (previous / "_COMPLETE").unlink()
+    elif changed == "provenance":
+        metadata_path.write_text("invalid JSON")
+    elif changed == "window":
+        write_json(metadata_path, {**provenance, "forecast_through": "2026-09-19"})
+    elif changed == "version":
+        monkeypatch.setattr(
+            fusion_module,
+            "FUSION_OUTPUT_VERSION",
+            fusion_module.FUSION_OUTPUT_VERSION + 1,
+        )
+
+    fuse = Mock()
+    publish = Mock()
+    monkeypatch.setattr(fusion_module, "create_prop_fusion", fuse)
+    monkeypatch.setattr(fusion_module, "validate_forecast_date_coverage", Mock())
+    monkeypatch.setattr(fusion_module, "postprocess_model_fit_dir", publish)
+
+    destination = key.directory(current)
+    assert (
+        materialize_fusion(spec, find_fits(tmp_path), current, "CA", "covid")
+        == destination
+    )
+    fuse.assert_called_once_with(
+        numerator_dir=numerator,
+        other_dir=other,
+        destination_dir=destination,
+        aggregate_num=spec.aggregate_num,
+        aggregate_other=spec.aggregate_other,
+    )
+    publish.assert_called_once_with(destination, forecast_date=dt.date(2026, 9, 2))
+    latest = find_fits(tmp_path)
+    assert latest[key] == destination
+    validate_fusion_sources(latest)
+
+
+@pytest.mark.parametrize("republish", [False, True])
+def test_source_changes_during_fusion_prevent_completion(
+    tmp_path, monkeypatch, republish
+):
+    spec = PYRENEW_E_FABLE_EPIWEEKLY
+    initial = execution(tmp_path, "inputs")
+    numerator = fit(initial, spec.numerator)
+    other = fit(initial, spec.other)
+    mark_fit_complete(numerator)
+    mark_fit_complete(other)
+    current = execution(tmp_path, "current", 1)
+    key = FitKey("CA", "covid", spec.model_name)
+    destination = key.directory(current)
+
+    def publish(path, *, forecast_date):
+        (numerator / "_COMPLETE").unlink()
+        if republish:
+            mark_fit_complete(numerator)
+
+    monkeypatch.setattr(fusion_module, "create_prop_fusion", Mock())
+    monkeypatch.setattr(fusion_module, "validate_forecast_date_coverage", Mock())
+    monkeypatch.setattr(fusion_module, "postprocess_model_fit_dir", publish)
+
+    with pytest.raises(RuntimeError, match="input publication changed"):
+        materialize_fusion(spec, find_fits(tmp_path), current, "CA", "covid")
+
+    assert not (destination / "_COMPLETE").exists()
+    assert key not in find_fits(tmp_path)
+
+    mark_fit_complete(numerator)
+    monkeypatch.setattr(fusion_module, "postprocess_model_fit_dir", Mock())
+    assert (
+        materialize_fusion(spec, find_fits(tmp_path), current, "CA", "covid")
+        == destination
+    )
+    validate_fusion_sources(find_fits(tmp_path))
 
 
 @pytest.mark.parametrize("diseases", [[], ["covid", "flu"]])

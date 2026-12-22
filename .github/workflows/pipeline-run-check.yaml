@@ -76,9 +76,6 @@ jobs:
       - name: Set up routine forecasting Python
         uses: ./.github/actions/setup-routine-forecasting-python
 
-      - name: Set up routine forecasting R
-        uses: ./.github/actions/setup-routine-forecasting-r
-
       - name: Run PyRenew model test
         run: >-
           uv run pytest -s
@@ -95,9 +92,6 @@ jobs:
 
       - name: Set up routine forecasting Python
         uses: ./.github/actions/setup-routine-forecasting-python
-
-      - name: Set up routine forecasting R
-        uses: ./.github/actions/setup-routine-forecasting-r
 
       - name: Set up routine forecasting Julia
         uses: ./.github/actions/setup-routine-forecasting-julia

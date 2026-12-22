@@ -10,6 +10,7 @@ import pytest
 from cfa.stf.routine.forecast_pipeline import ForecastPipeline
 from cfa.stf.routine.forecast_run import ForecastRun
 from cfa.stf.routine.forecast_window import ForecastWindow
+from cfa.stf.routine.run_storage import mark_fit_complete
 from tests.factories import make_test_forecast_run, make_test_surveillance_inputs
 
 
@@ -224,8 +225,8 @@ def test_execute_runs_lifecycle_and_completes_only_after_publication(
     )
     run.model_dir.mkdir(parents=True)
     marker = run.model_dir / "_COMPLETE"
-    previous_publication = "55c5997b243e48a78f6982c8e20918fa"
-    marker.write_text(previous_publication)
+    mark_fit_complete(run.model_dir)
+    previous_publication = marker.read_text()
 
     monkeypatch.setattr(
         pipeline,

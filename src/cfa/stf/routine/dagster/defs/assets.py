@@ -26,9 +26,7 @@ from cfa.stf.routine.dagster.defs.automation import (
     eager_with_any_input,
 )
 from cfa.stf.routine.fusion import (
-    PYRENEW_E_FABLE,
     PYRENEW_E_FABLE_EPIWEEKLY,
-    PYRENEW_HE_FABLE,
     PYRENEW_HE_FABLE_EPIWEEKLY,
 )
 from cfa.stf.routine.run_storage import dagster_execution_directory
@@ -79,29 +77,6 @@ nhsn_hrd_prelim = dg.AssetSpec(
 
 
 # Forecast Assets
-
-
-# Fable E Other
-@dynamic_graph_asset(
-    **common_asset_args,
-    automation_condition=eager_on_wednesday,
-    group_name="Fable",
-    ins={"comprehensive_nssp_gold": dg.In(dg.Nothing)},
-    tags=E_ONLY_MODEL_SELECTION_TAGS,
-)
-def fable_e_other(
-    context: dg.OpExecutionContext,
-    fable_e_other_config: FableEOtherConfig,
-    model_base_config: ModelBaseConfig,
-    output_config: OutputConfig,
-):
-    _run_fable_e_other(
-        context,
-        fable_e_other_config,
-        model_base_config,
-        output_config,
-        ed_visit_input_resolution="daily",
-    )
 
 
 # Epiweekly Fable E Other
@@ -213,23 +188,6 @@ def nowcastautogp_e_pct_epiweekly(
     **common_asset_args,
     automation_condition=eager_with_any_input,
     group_name="Fusion",
-    deps=["pyrenew_e", "fable_e_other"],
-)
-def fuse_pyrenew_e_fable(
-    context: dg.AssetExecutionContext,
-    output_config: OutputConfig,
-):
-    _run_fusion_model(
-        context,
-        output_config,
-        spec=PYRENEW_E_FABLE,
-    )
-
-
-@dg.asset(
-    **common_asset_args,
-    automation_condition=eager_with_any_input,
-    group_name="Fusion",
     deps=["pyrenew_e", "epiweekly_fable_e_other"],
 )
 def fuse_pyrenew_e_fable_epiweekly(
@@ -240,23 +198,6 @@ def fuse_pyrenew_e_fable_epiweekly(
         context,
         output_config,
         spec=PYRENEW_E_FABLE_EPIWEEKLY,
-    )
-
-
-@dg.asset(
-    **common_asset_args,
-    automation_condition=eager_with_any_input,
-    group_name="Fusion",
-    deps=["pyrenew_he", "fable_e_other"],
-)
-def fuse_pyrenew_he_fable(
-    context: dg.AssetExecutionContext,
-    output_config: OutputConfig,
-):
-    _run_fusion_model(
-        context,
-        output_config,
-        spec=PYRENEW_HE_FABLE,
     )
 
 
@@ -282,14 +223,11 @@ def fuse_pyrenew_he_fable_epiweekly(
 
 @dg.asset(
     deps=[
-        "fuse_pyrenew_e_fable",
         "fuse_pyrenew_e_fable_epiweekly",
-        "fuse_pyrenew_he_fable",
         "fuse_pyrenew_he_fable_epiweekly",
         "pyrenew_e",
         "pyrenew_he",
         "pyrenew_h",
-        "fable_e_other",
         "epiweekly_fable_e_other",
         "nowcastautogp_e_pct_epiweekly",
     ],

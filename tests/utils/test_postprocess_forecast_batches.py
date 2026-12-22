@@ -14,7 +14,8 @@ from pypdf import PdfReader, PdfWriter
 from cfa.stf.routine import fusion as fusion_module
 from cfa.stf.routine.forecast_window import ForecastWindow
 from cfa.stf.routine.fusion import (
-    FUSION_SPECS,
+    PYRENEW_E_FABLE_EPIWEEKLY,
+    FusionSpec,
     materialize_fusion,
     validate_fusion_sources,
 )
@@ -158,7 +159,7 @@ def test_find_fits_falls_back_when_execution_is_renamed(tmp_path):
 
 
 def test_latest_fit_outcome_tracks_skip_until_successful_retry(tmp_path):
-    key = FitKey("CA", "covid", FUSION_SPECS[0].model_name)
+    key = FitKey("CA", "covid", "prop_test")
     older = fit(execution(tmp_path, "completed"), key.model)
     skipped = key.directory(execution(tmp_path, "skipped", 1))
     skipped.mkdir(parents=True)
@@ -195,23 +196,24 @@ def test_find_fits_selects_completed_inputs_by_directory_name(
 ):
     older = tmp_path / "2026-09-02-08-00-00_a"
     newer = tmp_path / newer_name
-    first = fit(older, "pyrenew_e")
-    last = fit(newer, "pyrenew_e")
+    key = FitKey("CA", "covid", "model_a")
+    other_key = FitKey("CA", "covid", "model_b")
+    first = fit(older, key.model)
+    last = fit(newer, key.model)
     # Neither malformed nor absent execution metadata should affect selection.
     (older / "execution.json").write_text("invalid JSON")
-    fit(tmp_path / "2026-09-02-10-00-00_incomplete", "pyrenew_e", complete=False)
-    other = fit(newer, "daily_fable_e_other")
-    unrelated = fit(older, "pyrenew_e", location="TX")
+    fit(tmp_path / "2026-09-02-10-00-00_incomplete", key.model, complete=False)
+    other = fit(newer, other_key.model)
+    unrelated = fit(older, key.model, location="TX")
     disabled = tmp_path / "disabled"
-    fit(disabled, "pyrenew_e")
-    numerator_key, other_key = FUSION_SPECS[0].input_keys("CA", "covid")
-    keys = [numerator_key, other_key, FitKey("CA", "covid", "missing")]
+    fit(disabled, key.model)
+    keys = [key, other_key, FitKey("CA", "covid", "missing")]
     expected = {
-        numerator_key: {"all": [first, last], "earliest": first, "latest": last}[keep],
+        key: {"all": [first, last], "earliest": first, "latest": last}[keep],
         other_key: [other] if keep == "all" else other,
     }
     if not filtered:
-        expected[FitKey("TX", "covid", "pyrenew_e")] = (
+        expected[FitKey("TX", "covid", key.model)] = (
             [unrelated] if keep == "all" else unrelated
         )
     assert find_fits(tmp_path, keys=keys if filtered else None, keep=keep) == expected
@@ -224,18 +226,20 @@ def test_find_fits_looks_up_only_requested_inputs(
     oldest = execution(tmp_path, "oldest", -1)
     older = execution(tmp_path, "older")
     newer = execution(tmp_path, "newer", 1)
-    keys = FUSION_SPECS[0].input_keys("CA", "covid")
-    numerator = fit(older, "pyrenew_e")
-    fit(newer, "pyrenew_e", complete=False)
-    fit(older, "daily_fable_e_other")
-    other = fit(newer, "daily_fable_e_other")
-    fit(newer, "pyrenew_e", location="TX")
-    fit(newer, "pyrenew_h")
-    fit(oldest, "pyrenew_e")
-    fit(oldest, "daily_fable_e_other")
+    key = FitKey("CA", "covid", "model_a")
+    other_key = FitKey("CA", "covid", "model_b")
+    keys = (key, other_key)
+    selected = fit(older, key.model)
+    fit(newer, key.model, complete=False)
+    fit(older, other_key.model)
+    other = fit(newer, other_key.model)
+    fit(newer, key.model, location="TX")
+    fit(newer, "model_c")
+    fit(oldest, key.model)
+    fit(oldest, other_key.model)
     disabled = tmp_path / "disabled"
-    fit(disabled, "pyrenew_e")
-    fit(disabled, "daily_fable_e_other")
+    fit(disabled, key.model)
+    fit(disabled, other_key.model)
     requested = (*keys, FitKey("CA", "covid", "missing")) if include_missing else keys
     inspected = []
     is_file = Path.is_file
@@ -250,8 +254,8 @@ def test_find_fits_looks_up_only_requested_inputs(
     monkeypatch.setattr(Path, "is_file", inspect_marker)
     monkeypatch.setattr(Path, "glob", unexpected_glob)
     assert find_fits(tmp_path, keys=iter(requested)) == {
-        keys[0]: numerator,
-        keys[1]: other,
+        key: selected,
+        other_key: other,
     }
     assert {FitKey(*path.parent.parts[-3:]) for path in inspected} <= set(requested)
     assert not any(path.is_relative_to(disabled) for path in inspected)
@@ -272,11 +276,12 @@ def test_find_fits_rejects_unknown_keep(tmp_path):
 
 @pytest.mark.parametrize("separate", [False, True])
 def test_fusion_uses_executing_run_and_latest_sources(tmp_path, monkeypatch, separate):
+    spec = PYRENEW_E_FABLE_EPIWEEKLY
     first = execution(tmp_path, "first")
     second = execution(tmp_path, "second", 1) if separate else first
     downstream = execution(tmp_path, "downstream", 2) if separate else first
-    numerator = fit(first, "pyrenew_e")
-    other = fit(second, "daily_fable_e_other")
+    numerator = fit(first, spec.numerator)
+    other = fit(second, spec.other)
     calls = []
 
     def fuse(**kwargs):
@@ -287,11 +292,11 @@ def test_fusion_uses_executing_run_and_latest_sources(tmp_path, monkeypatch, sep
         samples = pl.DataFrame(
             {
                 "date": pl.date_range(
-                    dt.date(2026, 9, 2), dt.date(2026, 9, 26), eager=True
+                    dt.date(2026, 9, 5), dt.date(2026, 9, 26), interval="1w", eager=True
                 ),
                 ".draw": 1,
                 ".value": 0.3,
-                "resolution": "daily",
+                "resolution": "epiweekly",
             }
         )
         samples.write_parquet(kwargs["destination_dir"] / "samples.parquet")
@@ -305,7 +310,6 @@ def test_fusion_uses_executing_run_and_latest_sources(tmp_path, monkeypatch, sep
         ).write_parquet(path / "hubverse_table.parquet")
 
     monkeypatch.setattr(fusion_module, "postprocess_model_fit_dir", publish)
-    spec = FUSION_SPECS[0]
     inputs = find_fits(tmp_path, keys=spec.input_keys("CA", "covid"))
     materialize_fusion(spec, inputs, downstream, "CA", "covid")
     postprocess.main(
@@ -316,7 +320,7 @@ def test_fusion_uses_executing_run_and_latest_sources(tmp_path, monkeypatch, sep
         downstream / "00_summary/hub_tables/2026-09-02-covid-hubverse-table.parquet"
     )
     assert pl.read_parquet(output).height == 3
-    fusion = downstream / "CA/covid/prop_pyrenew_e_daily_fable_e_other"
+    fusion = FitKey("CA", "covid", spec.model_name).directory(downstream)
     sources = pl.read_csv(downstream / "00_summary/sources.tsv", separator="\t")
     assert sources.columns == [
         "location",
@@ -345,13 +349,13 @@ def test_postprocess_discovers_all_completed_diseases(tmp_path, diseases):
     first = execution(tmp_path, "first")
     for disease in diseases:
         for location in ("CA", "US"):
-            path = fit(first, "daily_fable_e_other", location=location, disease=disease)
+            path = fit(first, "test_model", location=location, disease=disease)
             figures = path / "figures"
             figures.mkdir()
             with PdfWriter() as writer:
                 writer.add_blank_page(width=72, height=72)
                 writer.write(figures / "forecast.pdf")
-    fit(first, "daily_fable_e_other", disease="rsv", complete=False)
+    fit(first, "test_model", disease="rsv", complete=False)
     destination = execution(tmp_path, "summary", 1)
 
     postprocess.main(
@@ -378,13 +382,15 @@ def test_postprocess_discovers_all_completed_diseases(tmp_path, diseases):
 def test_incompatible_horizons_fail(tmp_path):
     run = execution(tmp_path, "run")
     fit(run, "pyrenew_e")
-    other = fit(run, "daily_fable_e_other")
+    other = fit(run, PYRENEW_E_FABLE_EPIWEEKLY.other)
     write_json(
         other / "metadata.json",
         {"forecast_date": "2026-09-02", "forecast_through": "2026-10-03"},
     )
     with pytest.raises(ValueError, match="windows differ"):
-        materialize_fusion(FUSION_SPECS[0], find_fits(tmp_path), run, "CA", "covid")
+        materialize_fusion(
+            PYRENEW_E_FABLE_EPIWEEKLY, find_fits(tmp_path), run, "CA", "covid"
+        )
 
 
 @pytest.mark.parametrize(
@@ -401,7 +407,7 @@ def test_fusion_validates_every_draw_before_publication(
     tmp_path, monkeypatch, resolution, outcome
 ):
     run = execution(tmp_path, "run")
-    spec = FUSION_SPECS[0] if resolution == "daily" else FUSION_SPECS[1]
+    spec = FusionSpec("numerator", "other")
     fit(run, spec.numerator)
     fit(run, spec.other)
     destination = fit(run, spec.model_name)
@@ -492,10 +498,11 @@ def test_real_dagster_run_shares_identity_across_dependent_assets(tmp_path):
 def test_summaries_reject_stale_fusion_without_recomputing(
     tmp_path, monkeypatch, changed
 ):
+    spec = PYRENEW_E_FABLE_EPIWEEKLY
     initial = execution(tmp_path, "first")
-    numerator = fit(initial, "pyrenew_e")
-    other = fit(initial, "daily_fable_e_other")
-    fusion = fit(initial, FUSION_SPECS[0].model_name, value=3.0)
+    numerator = fit(initial, spec.numerator)
+    other = fit(initial, spec.other)
+    fusion = fit(initial, spec.model_name, value=3.0)
     write_json(fusion / "metadata.json", {"sources": [str(numerator), str(other)]})
     newer = execution(tmp_path, "new", 1)
     if changed == "missing_numerator":
@@ -510,8 +517,8 @@ def test_summaries_reject_stale_fusion_without_recomputing(
         write_json(fusion / "metadata.json", {"sources": [str(other), str(numerator)]})
     else:
         model = {
-            "numerator": "pyrenew_e",
-            "other": "daily_fable_e_other",
+            "numerator": spec.numerator,
+            "other": spec.other,
             "unrelated": "pyrenew_h",
         }[changed]
         fit(newer, model, value=10.0)
@@ -565,5 +572,9 @@ def test_fusion_missing_inputs_fails_without_marking_complete(tmp_path):
     run = execution(tmp_path, "first")
     fit(run, "pyrenew_e")
     with pytest.raises(FileNotFoundError, match="Missing completed fusion inputs"):
-        materialize_fusion(FUSION_SPECS[0], find_fits(tmp_path), run, "CA", "covid")
-    assert not (run / "CA/covid" / FUSION_SPECS[0].model_name / "_COMPLETE").exists()
+        materialize_fusion(
+            PYRENEW_E_FABLE_EPIWEEKLY, find_fits(tmp_path), run, "CA", "covid"
+        )
+    assert not (
+        run / "CA/covid" / PYRENEW_E_FABLE_EPIWEEKLY.model_name / "_COMPLETE"
+    ).exists()

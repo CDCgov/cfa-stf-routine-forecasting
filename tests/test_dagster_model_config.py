@@ -8,6 +8,7 @@ from unittest.mock import ANY, Mock, call
 import dagster as dg
 import polars as pl
 import pytest
+from cfa.stf.forecasttools import ceiling_mmwr_epiweek
 
 from cfa.stf.routine import fusion
 from cfa.stf.routine.dagster.defs import asset_config, asset_helpers, assets
@@ -147,7 +148,7 @@ def test_model_runners_use_per_model_lookbacks_and_location_overrides(
         asset_config.FableEOtherConfig(n_lookback_days=100),
         model_base_config,
         output_config,
-        ed_visit_input_resolution="daily",
+        ed_visit_input_resolution="epiweekly",
     )
     asset_helpers._run_pyrenew_model(
         context,
@@ -169,6 +170,7 @@ def test_model_runners_use_per_model_lookbacks_and_location_overrides(
         "output_dir": Path("default-output/2026-09-09_forecasts/run"),
         "fail_on_stale_data": True,
     }
+    assert forecast_fable.call_args.kwargs["ed_visit_input_resolution"] == "epiweekly"
     assert forecast_nowcastautogp.call_args.kwargs["timeout_seconds"] is None
     for forecast, expected_lookback in zip(
         (forecast_fable, forecast_pyrenew, forecast_nowcastautogp),
@@ -181,33 +183,22 @@ def test_model_runners_use_per_model_lookbacks_and_location_overrides(
 
 
 @pytest.mark.parametrize(
-    "name,numerator,other,weekly",
+    "name,spec",
     [
-        ("fuse_pyrenew_e_fable", "pyrenew_e", "fable_e_other", False),
-        (
-            "fuse_pyrenew_e_fable_epiweekly",
-            "pyrenew_e",
-            "epiweekly_fable_e_other",
-            True,
-        ),
-        ("fuse_pyrenew_he_fable", "pyrenew_he", "fable_e_other", False),
-        (
-            "fuse_pyrenew_he_fable_epiweekly",
-            "pyrenew_he",
-            "epiweekly_fable_e_other",
-            True,
-        ),
+        ("fuse_pyrenew_e_fable_epiweekly", fusion.PYRENEW_E_FABLE_EPIWEEKLY),
+        ("fuse_pyrenew_he_fable_epiweekly", fusion.PYRENEW_HE_FABLE_EPIWEEKLY),
     ],
 )
 @pytest.mark.parametrize("pairs_present", [False, True])
 def test_fusion_assets_discover_pairs_without_model_configuration(
-    tmp_path, monkeypatch, name, numerator, other, weekly, pairs_present
+    tmp_path, monkeypatch, name, spec, pairs_present
 ):
-    from cfa.stf.routine.fusion import FUSION_SPECS
-
     asset = getattr(assets, name)
     key = dg.AssetKey(name)
-    assert asset.asset_deps[key] == {dg.AssetKey(numerator), dg.AssetKey(other)}
+    assert asset.asset_deps[key] == {
+        dg.AssetKey(spec.numerator),
+        dg.AssetKey(spec.other),
+    }
     assert asset.group_names_by_key[key] == "Fusion"
     assert isinstance(asset.node_def, dg.OpDefinition)
     assert "model_base_config" not in asset.required_resource_keys
@@ -215,11 +206,6 @@ def test_fusion_assets_discover_pairs_without_model_configuration(
     assert (
         key
         in assets.postprocess_forecasts.asset_deps[dg.AssetKey("postprocess_forecasts")]
-    )
-    spec = next(
-        spec
-        for spec in FUSION_SPECS
-        if spec.numerator == numerator and spec.aggregate_num == weekly
     )
     partition = asset_config.daily_partitions_def.get_last_partition_key()
     base = tmp_path / f"{partition}_forecasts"
@@ -252,7 +238,7 @@ def test_fusion_assets_discover_pairs_without_model_configuration(
     )
     monkeypatch.setattr(asset_helpers, "materialize_fusion", runner)
     result = dg.materialize(
-        [asset, dg.AssetSpec(numerator), dg.AssetSpec(other)],
+        [asset, dg.AssetSpec(spec.numerator), dg.AssetSpec(spec.other)],
         partition_key=partition,
         resources={"output_config": asset_config.OutputConfig()},
         run_config={
@@ -271,11 +257,17 @@ def test_fusion_assets_discover_pairs_without_model_configuration(
 def test_fusion_run_skips_whole_pair_after_one_invalid_sample(tmp_path, monkeypatch):
     partition = asset_config.daily_partitions_def.get_last_partition_key()
     window = ForecastWindow(dt.date.fromisoformat(partition))
-    spec = fusion.PYRENEW_E_FABLE
+    spec = fusion.PYRENEW_E_FABLE_EPIWEEKLY
     base = tmp_path / f"{partition}_forecasts"
     earlier = base / "2026-09-09-08-00-00_earlier"
     execution = base / "2026-09-09-09-00-00_execution"
-    dates = pl.date_range(window.forecast_date, window.forecast_through, eager=True)
+    first_week_end = ceiling_mmwr_epiweek(window.forecast_date)
+    daily_dates = pl.date_range(
+        first_week_end - dt.timedelta(days=6), window.forecast_through, eager=True
+    )
+    weekly_dates = pl.date_range(
+        first_week_end, window.forecast_through, interval="1w", eager=True
+    )
 
     def write_hubverse_fixture(directory, value):
         pl.DataFrame({"value": [value]}).write_parquet(
@@ -301,19 +293,34 @@ def test_fusion_run_skips_whole_pair_after_one_invalid_sample(tmp_path, monkeypa
             (spec.numerator, "observed_ed_visits", 2),
             (spec.other, "other_ed_visits", 8),
         ):
+            is_numerator = model == spec.numerator
+            dates = daily_dates if is_numerator else weekly_dates
             directory = FitKey(location, "covid", model).directory(execution)
             (directory / "data").mkdir(parents=True)
             samples = pl.DataFrame(
                 {
                     "date": [date for date in dates for _ in (1, 2)],
                     ".draw": [1, 2] * len(dates),
-                    ".value": [0 if location == "FL" else value]
-                    + [value] * (2 * len(dates) - 1),
+                    # Put the entire weekly count on Saturday for both inputs.
+                    ".value": [
+                        value if date in weekly_dates else 0
+                        for date in dates
+                        for _ in (1, 2)
+                    ],
                     "geo_value": location,
                     "disease": "covid",
-                    "resolution": "daily",
+                    "resolution": "daily" if is_numerator else "epiweekly",
                     ".variable": variable,
                 }
+            ).with_columns(
+                pl.when(
+                    (pl.col("geo_value") == "FL")
+                    & (pl.col("date") == first_week_end)
+                    & (pl.col(".draw") == 1)
+                )
+                .then(0)
+                .otherwise(pl.col(".value"))
+                .alias(".value")
             )
             samples.write_parquet(directory / "samples.parquet")
             (
@@ -321,7 +328,7 @@ def test_fusion_run_skips_whole_pair_after_one_invalid_sample(tmp_path, monkeypa
                 .head(1)
                 .drop(".draw")
                 .with_columns(
-                    pl.lit(window.forecast_date - dt.timedelta(days=1)).alias("date"),
+                    pl.lit(first_week_end - dt.timedelta(weeks=1)).alias("date"),
                     pl.lit(value).alias(".value"),
                 )
                 .sink_csv(directory / "data/combined_data.tsv", separator="\t")
@@ -353,9 +360,9 @@ def test_fusion_run_skips_whole_pair_after_one_invalid_sample(tmp_path, monkeypa
     with dg.DagsterInstance.ephemeral() as instance:
         result = dg.materialize(
             [
-                assets.fuse_pyrenew_e_fable,
-                dg.AssetSpec("pyrenew_e"),
-                dg.AssetSpec("fable_e_other"),
+                assets.fuse_pyrenew_e_fable_epiweekly,
+                dg.AssetSpec(spec.numerator),
+                dg.AssetSpec(spec.other),
             ],
             partition_key=partition,
             instance=instance,
@@ -385,7 +392,7 @@ def test_fusion_run_skips_whole_pair_after_one_invalid_sample(tmp_path, monkeypa
     assert (completed / "_COMPLETE").is_file()
     assert pl.read_parquet(completed / "samples.parquet")[".value"].to_list() == [
         0.2
-    ] * (2 * len(dates))
+    ] * (2 * len(weekly_dates))
     publish.assert_called_once_with(completed, forecast_date=window.forecast_date)
 
     postprocess.main(base, forecast_date=window.forecast_date, execution_dir=execution)

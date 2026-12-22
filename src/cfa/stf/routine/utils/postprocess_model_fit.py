@@ -7,7 +7,7 @@ import polars as pl
 from cfa.stf.forecasttools import read_tabular, write_tabular
 
 from cfa.stf.routine.utils.forecast_plots import (
-    summarize_intervals,
+    get_ci,
     write_forecast_figures,
 )
 
@@ -73,8 +73,7 @@ def postprocess_model_fit_dir(model_fit_dir: Path, forecast_date: dt.date) -> No
     """Save intervals, figures, and Hubverse samples from one sample-file read."""
     directory = Path(model_fit_dir)
     samples = read_tabular(directory / "samples.parquet")
-    ci = summarize_intervals(samples)
-    write_tabular(ci, directory / "ci.parquet")
+    ci = get_ci(directory, save=True, samples=samples)
     write_forecast_figures(directory, ci)
     write_tabular(
         samples_to_hubverse(samples, directory.name, forecast_date),

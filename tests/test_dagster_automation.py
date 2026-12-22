@@ -58,7 +58,9 @@ def test_postprocess_after_nowcastautogp_terminates(
         )
         if has_completed_input:
             instance.report_runless_asset_event(
-                dg.AssetMaterialization(asset_key="fable_e_other", partition=partition)
+                dg.AssetMaterialization(
+                    asset_key="epiweekly_fable_e_other", partition=partition
+                )
             )
         assert tick() == set()
 

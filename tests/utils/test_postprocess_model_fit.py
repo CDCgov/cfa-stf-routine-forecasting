@@ -188,7 +188,11 @@ def test_real_fusion_publication_without_r(
     monkeypatch.setattr(language_utils, "run_r_script", no_r)
     monkeypatch.setattr(language_utils, "run_r_code", no_r)
     monkeypatch.setattr(postprocess, "write_forecast_figures", lambda *args: None)
-    spec = fusion.FUSION_SPECS[0] if resolution == "daily" else fusion.FUSION_SPECS[1]
+    spec = (
+        fusion.FusionSpec("pyrenew_e", "daily_other")
+        if resolution == "daily"
+        else fusion.PYRENEW_E_FABLE_EPIWEEKLY
+    )
     dates = pl.date_range(
         ORIGIN if resolution == "daily" else dt.date(2026, 9, 5),
         dt.date(2026, 9, 26),

@@ -241,6 +241,7 @@ def test_real_fusion_publication_without_r(
     monkeypatch.setattr(postprocess, "read_tabular", read)
     destination = FitKey("CA", "covid", spec.model_name).directory(tmp_path / "output")
     destination.mkdir(parents=True)
+    write_tabular(pl.DataFrame({".value": [0.9]}), destination / "ci.parquet")
     skip_marker = destination / "_SKIPPED"
     if failure_stage:
         (destination / "_COMPLETE").touch()
@@ -250,19 +251,17 @@ def test_real_fusion_publication_without_r(
     def fail(*args, **kwargs):
         raise OSError("publication failed")
 
-    if failure_stage == "ci":
-        monkeypatch.setattr(plots, "write_tabular", fail)
-    elif failure_stage == "figures":
+    if failure_stage == "figures":
         monkeypatch.setattr(postprocess, "write_forecast_figures", fail)
-    elif failure_stage == "hubverse":
+    elif failure_stage:
         write = postprocess.write_tabular
 
-        def fail_hub(table, path):
-            if path.name == "hubverse_table.parquet":
+        def fail_write(table, path):
+            if path.stem == {"ci": "ci", "hubverse": "hubverse_table"}[failure_stage]:
                 fail()
             write(table, path)
 
-        monkeypatch.setattr(postprocess, "write_tabular", fail_hub)
+        monkeypatch.setattr(postprocess, "write_tabular", fail_write)
     if failure_stage:
         with pytest.raises(OSError, match="publication failed"):
             fusion.materialize_fusion(spec, inputs, tmp_path / "output", "CA", "covid")
@@ -272,6 +271,9 @@ def test_real_fusion_publication_without_r(
     read.assert_called_once_with(destination / "samples.parquet")
     assert (destination / "_COMPLETE").is_file()
     assert not skip_marker.exists()
-    assert (destination / "ci.parquet").is_file()
+    ci = read_tabular(destination / "ci.parquet")
+    assert ci[".value"].to_list() == pytest.approx(
+        [0.2] * len(dates) * len(plots.CI_WIDTHS)
+    )
     hub = read_tabular(destination / "hubverse_table.parquet")
     assert hub["value"].to_list() == pytest.approx([0.2] * len(dates))

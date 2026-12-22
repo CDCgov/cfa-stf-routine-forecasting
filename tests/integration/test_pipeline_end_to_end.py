@@ -102,6 +102,7 @@ def test_reduced_pipeline_end_to_end(pipeline_workspace, monkeypatch, request):
             )
             postprocessed = pl.read_parquet(postprocessed_path)
             assert postprocessed.height > 0
+            assert postprocessed.schema["output_type_id"] == pl.Int32
             assert set(postprocessed["location"].unique().to_list()) == set(
                 DEFAULT_LOCATIONS
             )

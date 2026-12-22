@@ -42,9 +42,6 @@ jobs:
       - name: Set up routine forecasting Julia
         uses: ./.github/actions/setup-routine-forecasting-julia
 
-      - name: Set up routine forecasting R
-        uses: ./.github/actions/setup-routine-forecasting-r
-
       - name: run tests
         env:
           XLA_FLAGS: --xla_force_host_platform_device_count=2

@@ -73,6 +73,11 @@ def test_direct_nowcastautogp_runner_writes_pipeline_parquet(tmp_path) -> None:
     assert samples[".value"].min() >= 0.0
     assert samples[".value"].max() <= 1.0
 
+    lazy_schema = (
+        pl.scan_parquet(samples_path).select(pl.col("date").min()).collect().schema
+    )
+    assert lazy_schema["date"] == pl.Date
+
 
 def test_direct_runner_rejects_partial_epiweekly_horizon(tmp_path) -> None:
     input_path = tmp_path / "nowcastautogp-input.json"

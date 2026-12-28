@@ -218,23 +218,30 @@ Rerun a fusion after updating its inputs; postprocessing and plot collation rais
 
 ## 5. Test the model
 
-At minimum, add tests that cover:
+Use the [testing guide](../../../../tests/README.md) to choose cases for the new model.
 
-- construction through `main()` and propagation of all shared options, modeled on [`tests/test_forecast_entrypoints.py`](../../../../tests/test_forecast_entrypoints.py);
-- `model_name`, `sources`, configuration validation, hook behavior, and calls into the model runtime, modeled on [`tests/test_model_pipelines.py`](../../../../tests/test_model_pipelines.py);
-- one small single-location integration run that asserts `samples.parquet` and `hubverse_table.parquet` are produced, modeled on the files in [`tests/integration/`](../../../../tests/integration/); and
-- output schema and cross-language interoperability if the model writes Parquet outside Python/Polars.
+- Exercise `main()` with distinctive nondefault options.
+  Check that the right sources, training window, and model settings reach the fit.
+  Include an invalid configuration that must fail before expensive work starts.
+- Check a transformation or configuration choice this repository owns with a small, independently worked example.
+  For instance, show that our code preserves calendar dates across a gap in observations.
+  Leave verification of the underlying statistical algorithm to the model package.
+- Add a single-location `model_integration` test under [`tests/integration/`](../../../../tests/integration/).
+  Run the actual model, read its `samples.parquet` with the downstream reader, and check the expected series, draws and dates.
+  Trace a sample through to its target, horizon, and value in `hubverse_table.parquet`.
+  This also exercises the file format across languages.
 
-Run the fast suite while developing:
+Run the default pytest suite and linters while developing.
 
 ```shell
-uv run pytest -m "not pipeline_e2e and not model_integration"
+just test
 uv run ruff check src tests
 uv run ruff format --check src tests
 ```
 
 Then add a model-specific recipe to the [`Justfile`](../../../../Justfile) and run its integration test with small sample and iteration counts.
-Run the reduced end-to-end pipeline when the model participates in fusion or batch post-processing:
+Add the test to [Pipeline Run Check](../../../../.github/workflows/pipeline-run-check.yaml), which selects files explicitly.
+If the model changes fusion or batch postprocessing, check that the [reduced pipeline](../../../../tests/integration/test_pipeline_end_to_end.py) exercises the affected path and run it.
 
 ```shell
 just e2e mock

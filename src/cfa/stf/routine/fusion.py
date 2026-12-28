@@ -48,19 +48,15 @@ class FusionSpec:
         )
 
 
-PYRENEW_E_FABLE = FusionSpec("pyrenew_e", "daily_fable_e_other")
 PYRENEW_E_FABLE_EPIWEEKLY = FusionSpec(
     "pyrenew_e", "epiweekly_fable_e_other", aggregate_num=True
 )
-PYRENEW_HE_FABLE = FusionSpec("pyrenew_he", "daily_fable_e_other")
 PYRENEW_HE_FABLE_EPIWEEKLY = FusionSpec(
     "pyrenew_he", "epiweekly_fable_e_other", aggregate_num=True
 )
 
 FUSION_SPECS = (
-    PYRENEW_E_FABLE,
     PYRENEW_E_FABLE_EPIWEEKLY,
-    PYRENEW_HE_FABLE,
     PYRENEW_HE_FABLE_EPIWEEKLY,
 )
 

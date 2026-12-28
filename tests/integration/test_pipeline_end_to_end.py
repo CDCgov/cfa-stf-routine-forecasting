@@ -24,11 +24,9 @@ from cfa.stf.routine.utils.postprocess_forecast_batches import (
 )
 
 EXPECTED_MODELS = [
-    "daily_fable_e_other",
     "epiweekly_fable_e_other",
     "pyrenew_e",
     "nowcastautogp_nssp_daily_other",
-    "prop_pyrenew_e_daily_fable_e_other",
     "prop_epiweekly_aggregated_pyrenew_e_epiweekly_fable_e_other",
 ]
 # Models with saved states for one disease only.
@@ -57,9 +55,6 @@ def test_reduced_pipeline_end_to_end(pipeline_workspace, monkeypatch, request):
 
     for disease in DEFAULT_DISEASES:
         for location in DEFAULT_LOCATIONS:
-            with _status_step(f"Running Fable for {disease}, {location}"):
-                run_fable(workspace, disease, location)
-
             with _status_step(f"Running epiweekly Fable for {disease}, {location}"):
                 run_fable(
                     workspace,
@@ -91,7 +86,7 @@ def test_reduced_pipeline_end_to_end(pipeline_workspace, monkeypatch, request):
                         filter_state_root=filter_state_root,
                     )
 
-    from cfa.stf.routine.fusion import FUSION_SPECS, materialize_fusion
+    from cfa.stf.routine.fusion import PYRENEW_E_FABLE_EPIWEEKLY, materialize_fusion
     from cfa.stf.routine.run_storage import find_fits, standalone_directory
 
     base = workspace / FORECAST_DIR_NAME
@@ -99,11 +94,13 @@ def test_reduced_pipeline_end_to_end(pipeline_workspace, monkeypatch, request):
     inputs = find_fits(base)
     for disease in DEFAULT_DISEASES:
         for location in DEFAULT_LOCATIONS:
-            for spec in FUSION_SPECS:
-                if spec.numerator == "pyrenew_e":
-                    materialize_fusion(
-                        spec, inputs, fusion_execution, location, disease
-                    )
+            materialize_fusion(
+                PYRENEW_E_FABLE_EPIWEEKLY, inputs, fusion_execution, location, disease
+            )
+
+    assert {key.model for key in find_fits(base)} == set(EXPECTED_MODELS).union(
+        *DISEASE_SPECIFIC_MODELS.values()
+    )
 
     with _status_step("Postprocessing forecast batches"):
         postprocess_batches(
@@ -133,6 +130,7 @@ def test_reduced_pipeline_end_to_end(pipeline_workspace, monkeypatch, request):
             )
             postprocessed = pl.read_parquet(postprocessed_path)
             assert postprocessed.height > 0
+            assert postprocessed.schema["output_type_id"] == pl.Int32
             assert set(postprocessed["location"].unique().to_list()) == set(
                 DEFAULT_LOCATIONS
             )

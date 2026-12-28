@@ -12,7 +12,7 @@ uv run --locked python "$smoke_dir/setup_test_pool.py" &&
     uv run --locked python "$smoke_dir/run_warm_start.py"
 ```
 
-The setup script uses the routine forecasting mount configuration on `stf-mech-nssp-smoke-ca`, with autoscaling capped at one node.
+The setup script creates `stf-mech-nssp-smoke-ca` with the VM size of `stf-routine-4cpu`, the output and filter-state mounts, and autoscaling capped at one node.
 It skips creation if the pool already exists.
 Pass the same `--pool-name` to all three scripts to use a different pool.
 The pool scales down when idle, so a run may wait for a node and an image pull.

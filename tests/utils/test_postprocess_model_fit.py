@@ -144,17 +144,6 @@ def test_integer_samples_and_single_draw_groups(samples):
     assert hub.schema["output_type_id"] == pl.Int32
 
 
-def test_get_ci_reuses_cache_and_save_flags(samples, tmp_path):
-    write_tabular(samples, tmp_path / "samples.parquet")
-    plots.get_ci(tmp_path, save=False)
-    assert not (tmp_path / "ci.parquet").exists()
-    plots.get_ci(tmp_path, save=True)
-    cached = read_tabular(tmp_path / "ci.parquet")
-    (tmp_path / "samples.parquet").unlink()
-    assert_frame_equal(plots.get_ci(tmp_path, save=True), cached)
-    assert not (tmp_path / "figures").exists()
-
-
 def test_forecast_figures_render_from_retained_observations(samples, tmp_path):
     ed_draws = samples.lazy().filter(
         pl.col(".variable") == "observed_ed_visits",

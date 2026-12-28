@@ -11,7 +11,7 @@ A file can have the right schema, dimensions, and values while reporting a propo
 What could still go wrong in our pipeline?**
 
 Test the choices we make, the inputs we supply, and how we interpret the results.
-Use a small real fit to catch incompatibilities that a mock would hide.
+Run a small fit with the actual model on synthetic inputs to catch interface changes.
 The upstream repository owns tests of its statistical algorithms.
 
 - [NowcastAutoGP](../src/cfa/stf/routine/nowcastautogp/fit_nowcastautogp.jl).
@@ -60,6 +60,28 @@ These are design examples.
 Use the [pipeline contracts](../src/cfa/stf/routine/README.md) to decide what must hold for a particular change.
 Test a shared rule once where it lives.
 Add a second check when crossing a boundary introduces a different failure, such as a Julia writer producing a date type Python cannot read.
+
+## Choose between synthetic and live data
+
+**Use synthetic inputs for regression tests and pull request checks.** Choose values and dates that make a specific mistake observable.
+For example, the [reviewed NSSP tests](integration/reviewed_nssp.py) change only the flagged counts and verify that the serialized model inputs stay identical.
+A successful fit on today's data could miss that bug entirely.
+
+**Use Dagster for routine checks against live DataOps inputs.** The question is whether the deployed image can read the intended data vintages, run on Azure Batch, and publish a complete forecast.
+Run these checks on a schedule or on demand, independently of pull request checks, so an upstream outage doesn't block unrelated changes.
+The [`end_to_end` job](../src/cfa/stf/routine/dagster/defs/jobs.py) selects CA and US and includes the model, fusion, and postprocessing assets.
+The [remote GitHub Actions launch](../.github/workflows/containers.yaml) is currently disabled.
+
+For a live check, use an isolated test output directory so older fits cannot fill gaps in the current run.
+Verify the following even when Dagster reports success.
+
+- Compare the selected NSSP and NHSN vintages with the freshness policy for the forecast date.
+- Account for every requested location, disease, and model in the summary's `sources.tsv`, including reasons for any expected skips.
+- Check the published tables against the completed fits and fusion inputs.
+  Verify draw counts, required horizons within each draw, finite values, and target-specific bounds.
+
+**Use local live-data runs to diagnose a specific failure.** Record the forecast date, selected data vintages, location, disease, and model configuration.
+If the failure exposes a software bug, reproduce it with a small synthetic fixture and a fixed forecast date so the regression test still works after the upstream data change.
 
 ## Make the expected result independent
 
@@ -169,10 +191,14 @@ DAGSTER_USER=test uv run dg check defs
 [Platform checks](../.github/workflows/r-cmd-check.yaml) also run R CMD check for relevant changes.
 `just test` excludes the `model_integration` and `pipeline_e2e` markers.
 It still includes [two direct Julia runner cases](nowcastautogp/test_nowcastautogp_parquet.py), which skip when Julia is absent.
-Bare `uv run pytest` selects all three groups.
+Bare `uv run pytest` selects all three groups and can access live data.
+Use `uv run pytest --e2e-data-mode mock` to run all three with synthetic surveillance inputs.
+
+### Match CI with synthetic inputs
 
 [Pipeline Run Check](../.github/workflows/pipeline-run-check.yaml) runs the following scenarios with synthetic inputs for relevant changes.
 The models themselves run in their actual runtimes.
+Pass `mock` explicitly because the model and reduced pipeline recipes default to `auto`, which selects live data when [`check_ext_env()` detects the external CFA environment](integration/model_test_utils.py).
 
 ```sh
 just test-fable mock CA covid
@@ -181,15 +207,14 @@ just test-nowcastautogp mock CA covid
 just e2e mock
 ```
 
-The model recipes default to `auto`, `CA`, and `covid`.
+The model recipes default to `CA` and `covid`.
 PyRenew covers H, E, and HE.
 NowcastAutoGP covers weekly NHSN counts, weekly NSSP percentages, and daily disease and other NSSP counts.
 The reduced pipeline runs selected configurations, a fusion, and batch publication locally.
 It bypasses remote Dagster execution and Azure Batch.
 For changes to the container image or runtime dependencies, run a small smoke test in the built image that reaches the affected code.
 
-- **Data.** Use `mock` to match CI, `real` for a deliberate DataOps check, or `auto` to use real data when `check_ext_env()` detects the external CFA environment.
-  The [mock generator](integration/generate_test_data.py) uses today's date, so record the forecast date when diagnosing a failure.
+- **Forecast date.** The [mock generator](integration/generate_test_data.py) uses today's date, so record the forecast date when diagnosing a failure.
 - **Output.** The model recipes replace their own directories under `test_output/`.
   `just e2e mock` replaces the entire `test_output/` tree, including retained model runs.
   To use temporary storage, run `uv run pytest -m pipeline_e2e --e2e-data-mode mock`.
@@ -197,3 +222,10 @@ For changes to the container image or runtime dependencies, run a small smoke te
   Run just those eight fits with `uv run pytest tests/integration -k reviewed_nssp`.
   The [shared checks](integration/reviewed_nssp.py) perturb flagged values, compare serialized inputs, independently compute weekly sums, and check dates within returned draws.
   The NowcastAutoGP cases also verify nowcast values by reporting age.
+
+### Diagnose a live-data failure locally
+
+With DataOps access, pass `real` explicitly to exercise the live data loader for the affected model.
+For example, run `just test-fable real CA covid` to inspect the retained output under `test_output/fable/`.
+The reviewed NSSP cases still use their fixed synthetic vintage, and [Fable's injected missing-data case](integration/test_fable_forecast.py) runs only in `mock` mode.
+Switching to `real` changes the inputs while execution stays local.

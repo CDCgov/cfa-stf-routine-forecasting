@@ -53,23 +53,60 @@ def samples():
     )
 
 
-def test_hubverse_sample_output(samples, tmp_path):
+def test_hubverse_export_preserves_sample_identity_and_target_meaning(tmp_path):
+    historical_date = dt.date(2026, 8, 29)
+    future_date = dt.date(2026, 9, 5)
+    samples = pl.DataFrame(
+        {
+            "date": [historical_date, ORIGIN, ORIGIN, future_date],
+            ".draw": [1, 2, 3, 4],
+            ".value": [11.0, 13.0, 97.0, 0.09],
+            "geo_value": ["CA", "US", "NY", "WA"],
+            "disease": ["covid", "flu", "rsv", "covid"],
+            "resolution": ["epiweekly", "daily", "daily", "epiweekly"],
+            ".variable": [
+                "observed_hospital_admissions",
+                "observed_ed_visits",
+                "other_ed_visits",
+                "prop_disease_ed_visits",
+            ],
+        }
+    )
     directory = tmp_path / "test_model"
     directory.mkdir()
     write_tabular(samples, directory / "samples.parquet")
+
     postprocess.model_fit_dir_to_hub_tbl(directory, ORIGIN)
+
     actual = read_tabular(directory / "hubverse_table.parquet")
-    assert actual.schema["output_type_id"] == pl.Int32
-    assert actual.schema["value"] == pl.Float64
-    assert actual.schema["horizon"] == pl.Float64
-    assert actual.schema["reference_date"] == pl.Date
-    assert actual.schema["target_end_date"] == pl.Date
-    assert set(actual["reference_date"]) == {ORIGIN}
-    assert set(actual["horizon"]) == {-4.0, 0.0, 3.0}
-    assert actual.height == samples.height
-    assert set(actual["output_type"]) == {"sample"}
-    assert actual["output_type_id"].to_list() == samples[".draw"].to_list()
-    assert actual["value"].to_list() == samples[".value"].to_list()
+    expected = pl.DataFrame(
+        {
+            "model_id": ["test_model"] * 4,
+            "output_type": ["sample"] * 4,
+            "output_type_id": pl.Series([1, 2, 3, 4], dtype=pl.Int32),
+            "value": [11.0, 13.0, 97.0, 0.09],
+            "reference_date": [ORIGIN] * 4,
+            "target": [
+                "wk inc covid hosp",
+                "inc flu ed visits",
+                "inc other ed visits",
+                "wk inc covid prop ed visits",
+            ],
+            "horizon": [-4.0, 0.0, 0.0, 3.0],
+            "target_end_date": [historical_date, ORIGIN, ORIGIN, future_date],
+            "location": ["CA", "US", "NY", "WA"],
+            "horizon_timescale": ["days"] * 4,
+            "resolution": ["epiweekly", "daily", "daily", "epiweekly"],
+            "disease": ["covid", "flu", "rsv", "covid"],
+        }
+    )
+    assert_frame_equal(
+        actual,
+        expected,
+        check_exact=True,
+        check_row_order=False,
+        check_column_order=False,
+    )
 
 
 def test_intervals_use_linear_quantiles_and_pool_chains(samples):

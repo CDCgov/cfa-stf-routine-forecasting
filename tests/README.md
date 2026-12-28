@@ -108,7 +108,8 @@ def test_weekly_proportion_keeps_its_target_and_units():
 ```
 
 For a whole forecast, first establish the expected series and draw count from the requested configuration.
-Then check the complete date sequence within each series and draw, including duplicates.
+Then check the exact date sequence for every expected location, target, and draw, including the first and last required horizons.
+When the training cutoff varies across locations, include cases where a required date falls on different sides of that cutoff.
 A global maximum date can hide a truncated draw.
 Grouping only the rows present can hide an entirely missing draw.
 Check historical and forecast dates separately when their inclusion rules differ.
@@ -117,7 +118,7 @@ Check historical and forecast dates separately when their inclusion rules differ
 
 - **Deterministic calculations.** Compare identifiers, dates, counts, and required types exactly.
   For floating-point calculations, choose tolerances based on scale and numerical precision.
-  Include missing values when they change the estimand.
+  When a transformation handles missing observations, check the resulting values on a series with a known answer.
   The [interval tests](utils/test_postprocess_model_fit.py) use four known draws to distinguish interpolation rules and check what happens when a draw is missing.
 - **Stochastic fits.** Use short fits to exercise the real interface.
   Check properties that should hold across seeds, such as valid support and complete trajectories.
@@ -132,7 +133,9 @@ Check historical and forecast dates separately when their inclusion rules differ
 ## Keep failures useful
 
 - Name the condition and consequence.
-  For a bug fix, reproduce the failure before applying the fix or demonstrate that a deliberately wrong result fails the test.
+  For a bug fix, use the issue and commit history to reconstruct the smallest case that reproduces the failure.
+  Verify that the test fails before the fix.
+  When replacing a test, preserve the downstream requirement it protected.
 - Use fixed dates for calendar regressions.
   Pass small inputs explicitly or override the relevant fields in [factories.py](factories.py).
   Use temporary directories for real file round trips.
@@ -140,9 +143,12 @@ Check historical and forecast dates separately when their inclusion rules differ
   Keep the transformation under test real.
   Check call arguments when they define an external interface.
   Prefer observing the resulting artifact or state over asserting a sequence of private calls or exact log prose.
-- For errors, check the specific failure and its consequences.
-  For example, if publication fails, a consumer must not discover that fit as complete.
-  Include an unaffected location when testing isolation.
+- Exercise missingness at the level where behavior can change.
+  Check partly and entirely missing inputs when the pipeline handles them differently.
+  When an invalid pair should be skipped, check the recorded reason and summary contents, including a valid pair processed afterward.
+- Exercise retries with existing artifacts.
+  Give the previous and current draws different values and verify that all published outputs reflect the current fit.
+  When publication fails, check which artifacts downstream consumers can discover.
 - During review, ask which plausible mistake would pass, which harmless refactor would fail, and what a new expensive run detects beyond existing tests.
   Use coverage to locate unexercised paths.
   An executed line can still produce the wrong answer.
@@ -180,6 +186,7 @@ PyRenew covers H, E, and HE.
 NowcastAutoGP covers weekly NHSN counts, weekly NSSP percentages, and daily disease and other NSSP counts.
 The reduced pipeline runs selected configurations, a fusion, and batch publication locally.
 It bypasses remote Dagster execution and Azure Batch.
+For changes to the container image or runtime dependencies, run a small smoke test in the built image that reaches the affected code.
 
 - **Data.** Use `mock` to match CI, `real` for a deliberate DataOps check, or `auto` to use real data when `check_ext_env()` detects the external CFA environment.
   The [mock generator](integration/generate_test_data.py) uses today's date, so record the forecast date when diagnosing a failure.

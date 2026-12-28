@@ -1,6 +1,7 @@
 [default.extend-words]
 ND = "ND"
 lod = "lod"
+pn = "pn"
 
 [files]
 extend-exclude = [

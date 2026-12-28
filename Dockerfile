@@ -52,6 +52,16 @@ RUN mkdir -p "${JULIA_DEPOT_DIR}" \
     && julia --project=src/cfa/stf/routine/nowcastautogp -e 'using Pkg; Pkg.instantiate(); Pkg.precompile()' \
     && chmod -R a+rwX "${JULIA_DEPOT_DIR}"
 
+# Julia environment for the mechanistic daily NSSP model, installed the same way
+# and in its own layer so a change to one model's dependencies leaves the other's
+# layer cached. Its packages come from the General registry and from
+# CDCgov/AlgebraicEpiModels on GitHub.
+COPY ./src/cfa/stf/routine/AlgebraicEpiModels/mech_nssp_daily_covid/Project.toml \
+     ./src/cfa/stf/routine/AlgebraicEpiModels/mech_nssp_daily_covid/Manifest.toml \
+     /cfa-stf-routine-forecasting/src/cfa/stf/routine/AlgebraicEpiModels/mech_nssp_daily_covid/
+RUN julia --project=src/cfa/stf/routine/AlgebraicEpiModels/mech_nssp_daily_covid -e 'using Pkg; Pkg.instantiate(); Pkg.precompile()' \
+    && chmod -R a+rwX "${JULIA_DEPOT_DIR}"
+
 # Install stfroutineforecasting
 RUN Rscript -e "install.packages('pak')"
 RUN Rscript -e "\

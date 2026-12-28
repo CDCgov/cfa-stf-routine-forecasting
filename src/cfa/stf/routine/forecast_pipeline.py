@@ -75,13 +75,17 @@ class ForecastPipeline(ABC):
             {key: value for key, value in vars(self).items() if key != "logger"}
         )
 
-    def build_forecast_run(self) -> ForecastRun:
-        """Calculate shared run state and load the requested forecast inputs."""
-        window = ForecastWindow(
+    def forecast_window(self) -> ForecastWindow:
+        """Choose the dates for loading surveillance data and publishing forecasts."""
+        return ForecastWindow(
             forecast_date=self.forecast_date,
             n_lookback_days=self.n_lookback_days,
             minimum_reporting_age_days=self.minimum_reporting_age_days,
         )
+
+    def build_forecast_run(self) -> ForecastRun:
+        """Calculate shared run state and load the requested forecast inputs."""
+        window = self.forecast_window()
         self.logger.info(
             "Minimum allowed training date: %s",
             window.min_allowed_training_date,

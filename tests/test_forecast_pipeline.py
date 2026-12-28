@@ -2,6 +2,7 @@ import datetime as dt
 import logging
 from dataclasses import replace
 from unittest.mock import patch
+from uuid import UUID
 
 import polars as pl
 import pytest
@@ -9,6 +10,7 @@ import pytest
 from cfa.stf.routine.forecast_pipeline import ForecastPipeline
 from cfa.stf.routine.forecast_run import ForecastRun
 from cfa.stf.routine.forecast_window import ForecastWindow
+from cfa.stf.routine.run_storage import mark_fit_complete
 from tests.factories import make_test_forecast_run, make_test_surveillance_inputs
 
 
@@ -223,7 +225,8 @@ def test_execute_runs_lifecycle_and_completes_only_after_publication(
     )
     run.model_dir.mkdir(parents=True)
     marker = run.model_dir / "_COMPLETE"
-    marker.touch()
+    mark_fit_complete(run.model_dir)
+    previous_publication = marker.read_text()
 
     monkeypatch.setattr(
         pipeline,
@@ -273,7 +276,9 @@ def test_execute_runs_lifecycle_and_completes_only_after_publication(
     ]
     assert serialize_kwargs["forecast_run"] is run
     assert run.data_dir.is_dir()
-    assert marker.read_bytes() == b""
+    publication = marker.read_text()
+    assert UUID(publication).version == 4
+    assert publication != previous_publication
     messages = [record.getMessage() for record in caplog.records]
     assert messages[0] == (
         "Starting single-location pipeline for model test_model, location CA, "

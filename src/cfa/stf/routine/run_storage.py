@@ -49,6 +49,16 @@ def write_json(path: Path, value: dict) -> None:
     _atomic_write(path, to_json(value, indent=2))
 
 
+def mark_fit_complete(directory: Path) -> None:
+    """Publish a completion marker with a fresh ID for this publication."""
+    _atomic_write(directory / COMPLETE_FIT_MARKER, uuid4().hex.encode("ascii"))
+
+
+def fit_publication_id(directory: Path) -> str | None:
+    """Read the completed fit ID, or None for a legacy empty marker."""
+    return (directory / COMPLETE_FIT_MARKER).read_text(encoding="ascii") or None
+
+
 def execution_directory(
     base: Path, started: dt.datetime, execution_id: str, config: dict
 ) -> Path:

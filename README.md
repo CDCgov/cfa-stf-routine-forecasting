@@ -10,7 +10,8 @@ The STF Routine Forecasting project contains code for producing short-term forec
 - [fable](src/cfa/stf/routine/fable)
 - [PyRenew-HEW](src/cfa/stf/routine/pyrenew_hew)
 
-NowcastAutoGP test coverage is included in the `pipelines` coverage badge above rather than reported separately.
+The `pipelines` badge measures Python coverage, including the NowcastAutoGP Python code.
+The R package has a separate badge.
 
 These forecasts are submitted to CDC's forecasting hubs:
 
@@ -24,6 +25,8 @@ The modeling pipeline is orchestrated with [Dagster](src/cfa/stf/routine/dagster
 
 This repository includes a [Justfile](Justfile) with shortcuts for common development commands.
 Run `just` to list available recipes.
+Start with `just test` for the default pytest suite.
+See the [testing guide](tests/README.md) for choosing a check, running individual models, and reviewing scientific assertions.
 
 ## Containers
 

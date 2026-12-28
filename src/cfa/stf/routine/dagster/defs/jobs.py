@@ -1,5 +1,7 @@
 "Utility jobs for our dagster project."
 
+from dagster._utils.error import serializable_error_info_from_exc_info
+import sys
 import json
 import subprocess
 
@@ -150,12 +152,21 @@ if not is_prod():
         ]
 
         if should_push:
-            subprocess.run(
+            for command in (
                 ["az", "login", "--identity"],
-                check=True,
-            )
-            subprocess.run(["az", "acr", "login", "-n", registry], check=True)
-            build_command.append("--push")
+                ["az", "acr", "login", "-n", registry],
+            ):
+                try:
+                    subprocess.run(command, check=True, capture_output=True, text=True)
+                except subprocess.CalledProcessError as exc:
+                    context.log.error(
+                        "Command %s failed with exit code %s. stderr:\n%s",
+                        command,
+                        exc.returncode,
+                        exc.stderr or "(empty)",
+                    )
+                    raise
+                build_command.append("--push")
 
         context.log.info(f"Running {' '.join(build_command)}")
         subprocess.run(build_command, check=True)

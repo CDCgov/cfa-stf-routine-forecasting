@@ -144,17 +144,6 @@ def test_integer_samples_and_single_draw_groups(samples):
     assert hub.schema["output_type_id"] == pl.Int32
 
 
-def test_get_ci_reuses_cache_and_save_flags(samples, tmp_path):
-    write_tabular(samples, tmp_path / "samples.parquet")
-    plots.get_ci(tmp_path, save=False)
-    assert not (tmp_path / "ci.parquet").exists()
-    plots.get_ci(tmp_path, save=True)
-    cached = read_tabular(tmp_path / "ci.parquet")
-    (tmp_path / "samples.parquet").unlink()
-    assert_frame_equal(plots.get_ci(tmp_path, save=True), cached)
-    assert not (tmp_path / "figures").exists()
-
-
 def test_forecast_figures_render_from_retained_observations(samples, tmp_path):
     ed_draws = samples.lazy().filter(
         pl.col(".variable") == "observed_ed_visits",
@@ -241,6 +230,7 @@ def test_real_fusion_publication_without_r(
     monkeypatch.setattr(postprocess, "read_tabular", read)
     destination = FitKey("CA", "covid", spec.model_name).directory(tmp_path / "output")
     destination.mkdir(parents=True)
+    write_tabular(pl.DataFrame({".value": [0.9]}), destination / "ci.parquet")
     skip_marker = destination / "_SKIPPED"
     if failure_stage:
         (destination / "_COMPLETE").touch()
@@ -250,19 +240,17 @@ def test_real_fusion_publication_without_r(
     def fail(*args, **kwargs):
         raise OSError("publication failed")
 
-    if failure_stage == "ci":
-        monkeypatch.setattr(plots, "write_tabular", fail)
-    elif failure_stage == "figures":
+    if failure_stage == "figures":
         monkeypatch.setattr(postprocess, "write_forecast_figures", fail)
-    elif failure_stage == "hubverse":
+    elif failure_stage:
         write = postprocess.write_tabular
 
-        def fail_hub(table, path):
-            if path.name == "hubverse_table.parquet":
+        def fail_write(table, path):
+            if path.stem == {"ci": "ci", "hubverse": "hubverse_table"}[failure_stage]:
                 fail()
             write(table, path)
 
-        monkeypatch.setattr(postprocess, "write_tabular", fail_hub)
+        monkeypatch.setattr(postprocess, "write_tabular", fail_write)
     if failure_stage:
         with pytest.raises(OSError, match="publication failed"):
             fusion.materialize_fusion(spec, inputs, tmp_path / "output", "CA", "covid")
@@ -272,6 +260,9 @@ def test_real_fusion_publication_without_r(
     read.assert_called_once_with(destination / "samples.parquet")
     assert (destination / "_COMPLETE").is_file()
     assert not skip_marker.exists()
-    assert (destination / "ci.parquet").is_file()
+    ci = read_tabular(destination / "ci.parquet")
+    assert ci[".value"].to_list() == pytest.approx(
+        [0.2] * len(dates) * len(plots.CI_WIDTHS)
+    )
     hub = read_tabular(destination / "hubverse_table.parquet")
     assert hub["value"].to_list() == pytest.approx([0.2] * len(dates))

@@ -4,7 +4,7 @@ from pathlib import Path
 
 import polarbayes as pb
 import polars as pl
-from cfa.stf.forecasttools import read_tabular, write_tabular
+from cfa.stf.forecasttools import read_tabular
 from mizani.labels import label_number, label_percent
 from plotnine import (
     aes,
@@ -52,26 +52,6 @@ def summarize_intervals(samples: pl.DataFrame) -> pl.DataFrame:
         pl.col("prob").alias(".width"),
         pl.col("point", "interval").name.prefix("."),
     )
-
-
-def get_ci(
-    model_fit_dir: Path,
-    save: bool = False,
-    *,
-    samples: pl.DataFrame | None = None,
-) -> pl.DataFrame:
-    """Reuse saved intervals, or summarize samples when no interval file exists."""
-    directory = Path(model_fit_dir)
-    path = directory / "ci.parquet"
-    if path.is_file():
-        ci = read_tabular(path)
-    else:
-        if samples is None:
-            samples = read_tabular(directory / "samples.parquet")
-        ci = summarize_intervals(samples)
-    if save:
-        write_tabular(ci, path)
-    return ci
 
 
 def make_forecast_figure(

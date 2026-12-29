@@ -53,23 +53,60 @@ def samples():
     )
 
 
-def test_hubverse_sample_output(samples, tmp_path):
+def test_hubverse_export_preserves_sample_identity_and_target_meaning(tmp_path):
+    historical_date = dt.date(2026, 8, 29)
+    future_date = dt.date(2026, 9, 5)
+    samples = pl.DataFrame(
+        {
+            "date": [historical_date, ORIGIN, ORIGIN, future_date],
+            ".draw": [1, 2, 3, 4],
+            ".value": [11.0, 13.0, 97.0, 0.09],
+            "geo_value": ["CA", "US", "NY", "WA"],
+            "disease": ["covid", "flu", "rsv", "covid"],
+            "resolution": ["epiweekly", "daily", "daily", "epiweekly"],
+            ".variable": [
+                "observed_hospital_admissions",
+                "observed_ed_visits",
+                "other_ed_visits",
+                "prop_disease_ed_visits",
+            ],
+        }
+    )
     directory = tmp_path / "test_model"
     directory.mkdir()
     write_tabular(samples, directory / "samples.parquet")
+
     postprocess.model_fit_dir_to_hub_tbl(directory, ORIGIN)
+
     actual = read_tabular(directory / "hubverse_table.parquet")
-    assert actual.schema["output_type_id"] == pl.Int32
-    assert actual.schema["value"] == pl.Float64
-    assert actual.schema["horizon"] == pl.Float64
-    assert actual.schema["reference_date"] == pl.Date
-    assert actual.schema["target_end_date"] == pl.Date
-    assert set(actual["reference_date"]) == {ORIGIN}
-    assert set(actual["horizon"]) == {-4.0, 0.0, 3.0}
-    assert actual.height == samples.height
-    assert set(actual["output_type"]) == {"sample"}
-    assert actual["output_type_id"].to_list() == samples[".draw"].to_list()
-    assert actual["value"].to_list() == samples[".value"].to_list()
+    expected = pl.DataFrame(
+        {
+            "model_id": ["test_model"] * 4,
+            "output_type": ["sample"] * 4,
+            "output_type_id": pl.Series([1, 2, 3, 4], dtype=pl.Int32),
+            "value": [11.0, 13.0, 97.0, 0.09],
+            "reference_date": [ORIGIN] * 4,
+            "target": [
+                "wk inc covid hosp",
+                "inc flu ed visits",
+                "inc other ed visits",
+                "wk inc covid prop ed visits",
+            ],
+            "horizon": [-4.0, 0.0, 0.0, 3.0],
+            "target_end_date": [historical_date, ORIGIN, ORIGIN, future_date],
+            "location": ["CA", "US", "NY", "WA"],
+            "horizon_timescale": ["days"] * 4,
+            "resolution": ["epiweekly", "daily", "daily", "epiweekly"],
+            "disease": ["covid", "flu", "rsv", "covid"],
+        }
+    )
+    assert_frame_equal(
+        actual,
+        expected,
+        check_exact=True,
+        check_row_order=False,
+        check_column_order=False,
+    )
 
 
 def test_intervals_use_linear_quantiles_and_pool_chains(samples):
@@ -142,17 +179,6 @@ def test_integer_samples_and_single_draw_groups(samples):
     hub = postprocess.samples_to_hubverse(samples, "test", ORIGIN)
     assert hub.schema["value"] == pl.Float64
     assert hub.schema["output_type_id"] == pl.Int32
-
-
-def test_get_ci_reuses_cache_and_save_flags(samples, tmp_path):
-    write_tabular(samples, tmp_path / "samples.parquet")
-    plots.get_ci(tmp_path, save=False)
-    assert not (tmp_path / "ci.parquet").exists()
-    plots.get_ci(tmp_path, save=True)
-    cached = read_tabular(tmp_path / "ci.parquet")
-    (tmp_path / "samples.parquet").unlink()
-    assert_frame_equal(plots.get_ci(tmp_path, save=True), cached)
-    assert not (tmp_path / "figures").exists()
 
 
 def test_forecast_figures_render_from_retained_observations(samples, tmp_path):
@@ -241,6 +267,7 @@ def test_real_fusion_publication_without_r(
     monkeypatch.setattr(postprocess, "read_tabular", read)
     destination = FitKey("CA", "covid", spec.model_name).directory(tmp_path / "output")
     destination.mkdir(parents=True)
+    write_tabular(pl.DataFrame({".value": [0.9]}), destination / "ci.parquet")
     skip_marker = destination / "_SKIPPED"
     if failure_stage:
         (destination / "_COMPLETE").touch()
@@ -250,19 +277,17 @@ def test_real_fusion_publication_without_r(
     def fail(*args, **kwargs):
         raise OSError("publication failed")
 
-    if failure_stage == "ci":
-        monkeypatch.setattr(plots, "write_tabular", fail)
-    elif failure_stage == "figures":
+    if failure_stage == "figures":
         monkeypatch.setattr(postprocess, "write_forecast_figures", fail)
-    elif failure_stage == "hubverse":
+    elif failure_stage:
         write = postprocess.write_tabular
 
-        def fail_hub(table, path):
-            if path.name == "hubverse_table.parquet":
+        def fail_write(table, path):
+            if path.stem == {"ci": "ci", "hubverse": "hubverse_table"}[failure_stage]:
                 fail()
             write(table, path)
 
-        monkeypatch.setattr(postprocess, "write_tabular", fail_hub)
+        monkeypatch.setattr(postprocess, "write_tabular", fail_write)
     if failure_stage:
         with pytest.raises(OSError, match="publication failed"):
             fusion.materialize_fusion(spec, inputs, tmp_path / "output", "CA", "covid")
@@ -272,6 +297,9 @@ def test_real_fusion_publication_without_r(
     read.assert_called_once_with(destination / "samples.parquet")
     assert (destination / "_COMPLETE").is_file()
     assert not skip_marker.exists()
-    assert (destination / "ci.parquet").is_file()
+    ci = read_tabular(destination / "ci.parquet")
+    assert ci[".value"].to_list() == pytest.approx(
+        [0.2] * len(dates) * len(plots.CI_WIDTHS)
+    )
     hub = read_tabular(destination / "hubverse_table.parquet")
     assert hub["value"].to_list() == pytest.approx([0.2] * len(dates))
